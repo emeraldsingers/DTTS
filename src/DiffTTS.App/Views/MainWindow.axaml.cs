@@ -317,15 +317,25 @@ public sealed partial class MainWindow : Window
         {
             DefaultExtension = ".wav",
             SuggestedFileName = Path.GetFileNameWithoutExtension(Model.ScriptPath ?? "difftts") + ".wav",
-            FileTypeChoices =
-            [
-                new FilePickerFileType(Strings.Get("Dialog.Wav")) { Patterns = ["*.wav"] },
-                new FilePickerFileType(Strings.Get("Dialog.Ustx")) { Patterns = ["*.ustx"] },
-            ],
+            FileTypeChoices = [new FilePickerFileType(Strings.Get("Dialog.Wav")) { Patterns = ["*.wav"] }],
         });
         if (file?.TryGetLocalPath() is { } path)
         {
             await Model.Export(path);
+        }
+    }
+
+    private async void OnExportUstx(object? sender, RoutedEventArgs e)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            DefaultExtension = ".ustx",
+            SuggestedFileName = Path.GetFileNameWithoutExtension(Model.ScriptPath ?? "difftts") + ".ustx",
+            FileTypeChoices = [new FilePickerFileType(Strings.Get("Dialog.Ustx")) { Patterns = ["*.ustx"] }],
+        });
+        if (file?.TryGetLocalPath() is { } path)
+        {
+            await Model.Export(path.EndsWith(".ustx", StringComparison.OrdinalIgnoreCase) ? path : path + ".ustx");
         }
     }
 

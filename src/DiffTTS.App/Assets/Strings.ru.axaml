@@ -8,7 +8,8 @@
   <x:String x:Key="Tool.AddLine">Новая строка</x:String>
   <x:String x:Key="Tool.Open">Открыть сценарий</x:String>
   <x:String x:Key="Tool.Save">Сохранить сценарий</x:String>
-  <x:String x:Key="Tool.Export">Экспорт: WAV или проект OpenUtau</x:String>
+  <x:String x:Key="Tool.ExportUstx">Экспорт проекта OpenUtau (.ustx)</x:String>
+  <x:String x:Key="Tool.Export">Экспорт WAV</x:String>
   <x:String x:Key="Tool.AddVoice">Голос</x:String>
   <x:String x:Key="Tool.AddVoiceTip">Добавить голос из папки сингера</x:String>
   <x:String x:Key="Tool.Settings">Настройки</x:String>

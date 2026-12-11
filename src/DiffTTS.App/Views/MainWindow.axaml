@@ -53,7 +53,13 @@
           <Button Classes="tool" Click="OnExport" ToolTip.Tip="{DynamicResource Tool.Export}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource Icon.Export}" />
-              <TextBlock Text="WAV / USTX" VerticalAlignment="Center" />
+              <TextBlock Text="WAV" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="tool" Click="OnExportUstx" ToolTip.Tip="{DynamicResource Tool.ExportUstx}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource Icon.Export}" />
+              <TextBlock Text="USTX" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Rectangle Classes="divider" />
