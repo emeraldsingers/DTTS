@@ -1,0 +1,817 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "id": "rmvpe",
+      "title": "RMVPE pitch extractor (ONNX)",
+      "kind": "model",
+      "group": "pitch",
+      "description": "Fundamental frequency extractor used to read the pitch of TTS audio. Required for every TTS prosody source.",
+      "license": {
+        "name": "No license published",
+        "url": "https://github.com/yxlllc/RMVPE",
+        "notice": "The yxlllc/RMVPE repository has no license file. The ONNX weights are downloaded from its release as published; check with the author before redistributing them."
+      },
+      "target": "rmvpe",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "zip",
+          "stripRoot": false,
+          "files": [
+            {
+              "url": "https://github.com/yxlllc/RMVPE/releases/download/230917/rmvpe-onnx.zip",
+              "size": 334213248,
+              "sha256": "72b7cfda722bd2697cab537b38ece2698dfe18d8f3487735608d62e82a583ed8"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "rmvpe.onnx"
+      ],
+      "settings": [
+        {
+          "field": "rmvpe",
+          "path": "rmvpe.onnx"
+        }
+      ]
+    },
+    {
+      "id": "piper-ru-denis",
+      "title": "Piper voice: Russian, denis (medium)",
+      "kind": "model",
+      "group": "piper",
+      "description": "Piper voice packaged for sherpa-onnx; runs in the TTS host.",
+      "license": {
+        "name": "CC0",
+        "url": "https://github.com/NabuCasa/voice-datasets",
+        "notice": "Voice dataset license: CC0."
+      },
+      "target": "tts/vits-piper-ru_RU-denis-medium",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "tar.bz2",
+          "stripRoot": true,
+          "files": [
+            {
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ru_RU-denis-medium.tar.bz2",
+              "size": 67190991,
+              "sha256": "efa4c18e0b5e32b81d1b6df36b9d312831e5d545200e27848ef926a4cd930300"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "ru_RU-denis-medium.onnx",
+        "tokens.txt"
+      ],
+      "settings": [
+        {
+          "field": "ttsModels",
+          "path": "..",
+          "mode": "add"
+        }
+      ]
+    },
+    {
+      "id": "piper-ru-irina",
+      "title": "Piper voice: Russian, irina (medium)",
+      "kind": "model",
+      "group": "piper",
+      "description": "Piper voice packaged for sherpa-onnx; runs in the TTS host.",
+      "license": {
+        "name": "Unknown (RHVoice dataset)",
+        "url": "https://github.com/RHVoice/RHVoice",
+        "notice": "The model card lists the dataset license as Unknown. Fine for personal use; check before shipping audio commercially."
+      },
+      "target": "tts/vits-piper-ru_RU-irina-medium",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "tar.bz2",
+          "stripRoot": true,
+          "files": [
+            {
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ru_RU-irina-medium.tar.bz2",
+              "size": 67153308,
+              "sha256": "1fc0f54e5e084fe287c07909f2f6e0ba6d857864cf800e3ab80286a4e8233008"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "ru_RU-irina-medium.onnx",
+        "tokens.txt"
+      ],
+      "settings": [
+        {
+          "field": "ttsModels",
+          "path": "..",
+          "mode": "add"
+        }
+      ]
+    },
+    {
+      "id": "piper-en-lessac",
+      "title": "Piper voice: English (US), lessac (medium)",
+      "kind": "model",
+      "group": "piper",
+      "description": "Piper voice packaged for sherpa-onnx; runs in the TTS host.",
+      "license": {
+        "name": "Blizzard 2013 Lessac license",
+        "url": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html",
+        "notice": "Dataset license is the Blizzard Challenge 2013 license; read it before commercial use."
+      },
+      "target": "tts/vits-piper-en_US-lessac-medium",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "tar.bz2",
+          "stripRoot": true,
+          "files": [
+            {
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-lessac-medium.tar.bz2",
+              "size": 67230653,
+              "sha256": "9e3febfacf0abf4270172d2958bcec246032b7e88efc2720840cc80c93de334e"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "en_US-lessac-medium.onnx",
+        "tokens.txt"
+      ],
+      "settings": [
+        {
+          "field": "ttsModels",
+          "path": "..",
+          "mode": "add"
+        }
+      ]
+    },
+    {
+      "id": "piper-zh-huayan",
+      "title": "Piper voice: Chinese, huayan (medium)",
+      "kind": "model",
+      "group": "piper",
+      "description": "Piper voice packaged for sherpa-onnx; runs in the TTS host.",
+      "license": {
+        "name": "Unknown (HuaYan_TTS dataset)",
+        "url": "https://github.com/PlayVoice/HuaYan_TTS",
+        "notice": "The model card lists the dataset license as Unknown. Fine for personal use; check before shipping audio commercially."
+      },
+      "target": "tts/vits-piper-zh_CN-huayan-medium",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "tar.bz2",
+          "stripRoot": true,
+          "files": [
+            {
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-zh_CN-huayan-medium.tar.bz2",
+              "size": 67255926,
+              "sha256": "dbdfec42b91d9cee31cce9ff4b3e9c305eb6fbf60546d071f7e46273554cce6b"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "zh_CN-huayan-medium.onnx",
+        "tokens.txt"
+      ],
+      "settings": [
+        {
+          "field": "ttsModels",
+          "path": "..",
+          "mode": "add"
+        }
+      ]
+    },
+    {
+      "id": "kokoro-int8-multi-lang",
+      "title": "Kokoro 82M, int8, multi-language (v1.0)",
+      "kind": "model",
+      "group": "kokoro",
+      "description": "Kokoro TTS packaged for sherpa-onnx (English, Chinese and more); runs in the TTS host.",
+      "license": {
+        "name": "Apache-2.0",
+        "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "notice": null
+      },
+      "target": "tts/kokoro-int8-multi-lang-v1_0",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "tar.bz2",
+          "stripRoot": true,
+          "files": [
+            {
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2",
+              "size": 132353410,
+              "sha256": "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "model.int8.onnx",
+        "voices.bin",
+        "tokens.txt"
+      ],
+      "settings": [
+        {
+          "field": "ttsModels",
+          "path": "..",
+          "mode": "add"
+        }
+      ]
+    },
+    {
+      "id": "qwen3-0.6b-customvoice",
+      "title": "Qwen3-TTS 0.6B CustomVoice (9 preset voices, 10 languages)",
+      "kind": "model",
+      "group": "qwen3-tts",
+      "description": "ONNX export of Qwen3-TTS 12Hz; runs in the Qwen host (no Python). Pick one size. The files come from the Hugging Face repo elbruno/Qwen3-TTS-12Hz-0.6B-CustomVoice-ONNX.",
+      "license": {
+        "name": "Apache-2.0",
+        "url": "https://huggingface.co/elbruno/Qwen3-TTS-12Hz-0.6B-CustomVoice-ONNX",
+        "notice": null
+      },
+      "target": "qwen3-tts/0.6b-customvoice",
+      "approxBytes": 5883191176,
+      "steps": [
+        {
+          "type": "huggingface",
+          "repo": "elbruno/Qwen3-TTS-12Hz-0.6B-CustomVoice-ONNX",
+          "revision": "main",
+          "exclude": [
+            ".gitattributes"
+          ]
+        }
+      ],
+      "markers": [
+        "talker_prefill.onnx",
+        "talker_prefill.onnx.data",
+        "talker_decode.onnx",
+        "talker_decode.onnx.data",
+        "code_predictor.onnx",
+        "vocoder.onnx",
+        "vocoder.onnx.data",
+        "embeddings/speaker_ids.json",
+        "embeddings/text_embedding.npy",
+        "tokenizer/vocab.json"
+      ],
+      "settings": [
+        {
+          "field": "ttsModels",
+          "path": "..",
+          "mode": "add"
+        }
+      ]
+    },
+    {
+      "id": "qwen3-1.7b-customvoice",
+      "title": "Qwen3-TTS 1.7B CustomVoice (9 preset voices, larger, better quality)",
+      "kind": "model",
+      "group": "qwen3-tts",
+      "description": "ONNX export of Qwen3-TTS 12Hz; runs in the Qwen host (no Python). Pick one size. The files come from the Hugging Face repo elbruno/Qwen3-TTS-12Hz-1.7B-CustomVoice-ONNX.",
+      "license": {
+        "name": "Apache-2.0",
+        "url": "https://huggingface.co/elbruno/Qwen3-TTS-12Hz-1.7B-CustomVoice-ONNX",
+        "notice": null
+      },
+      "target": "qwen3-tts/1.7b-customvoice",
+      "approxBytes": 13821596616,
+      "steps": [
+        {
+          "type": "huggingface",
+          "repo": "elbruno/Qwen3-TTS-12Hz-1.7B-CustomVoice-ONNX",
+          "revision": "main",
+          "exclude": [
+            ".gitattributes"
+          ]
+        }
+      ],
+      "markers": [
+        "talker_prefill.onnx",
+        "talker_prefill.onnx.data",
+        "talker_decode.onnx",
+        "talker_decode.onnx.data",
+        "code_predictor.onnx",
+        "code_predictor.onnx.data",
+        "vocoder.onnx",
+        "vocoder.onnx.data",
+        "embeddings/speaker_ids.json",
+        "embeddings/text_embedding.npy",
+        "tokenizer/vocab.json"
+      ],
+      "settings": [
+        {
+          "field": "ttsModels",
+          "path": "..",
+          "mode": "add"
+        }
+      ]
+    },
+    {
+      "id": "qwen3-0.6b-base",
+      "title": "Qwen3-TTS 0.6B Base (voice cloning from a sample)",
+      "kind": "model",
+      "group": "qwen3-tts",
+      "description": "ONNX export of Qwen3-TTS 12Hz; runs in the Qwen host (no Python). Pick one size. The files come from the Hugging Face repo elbruno/Qwen3-TTS-12Hz-0.6B-Base-ONNX.",
+      "license": {
+        "name": "Apache-2.0",
+        "url": "https://huggingface.co/elbruno/Qwen3-TTS-12Hz-0.6B-Base-ONNX",
+        "notice": null
+      },
+      "target": "qwen3-tts/0.6b-base",
+      "approxBytes": 5919111726,
+      "steps": [
+        {
+          "type": "huggingface",
+          "repo": "elbruno/Qwen3-TTS-12Hz-0.6B-Base-ONNX",
+          "revision": "main",
+          "exclude": [
+            ".gitattributes"
+          ]
+        }
+      ],
+      "markers": [
+        "talker_prefill.onnx",
+        "talker_prefill.onnx.data",
+        "talker_decode.onnx",
+        "talker_decode.onnx.data",
+        "code_predictor.onnx",
+        "vocoder.onnx",
+        "vocoder.onnx.data",
+        "speaker_encoder.onnx",
+        "embeddings/text_embedding.npy",
+        "tokenizer/vocab.json"
+      ],
+      "settings": [
+        {
+          "field": "ttsModels",
+          "path": "..",
+          "mode": "add"
+        }
+      ]
+    },
+    {
+      "id": "voicevox-linux-cpu",
+      "title": "VOICEVOX Engine 0.26.2, Linux CPU",
+      "kind": "engine",
+      "group": "voicevox",
+      "description": "Japanese speech engine used as a prosody source. Started only when a VOICEVOX voice is used and stopped afterwards.",
+      "license": {
+        "name": "LGPL-3.0 (engine); voices have their own terms",
+        "url": "https://github.com/VOICEVOX/voicevox_engine/blob/master/LICENSE",
+        "notice": "Each VOICEVOX voice has its own terms and requires credit in published audio, for example \"VOICEVOX:Zundamon\". See the terms of use of the character you pick: https://voicevox.hiroshiba.jp/term/"
+      },
+      "platforms": [
+        "linux-x64"
+      ],
+      "target": "voicevox/engine/linux-cpu-x64",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "7z",
+          "stripRoot": true,
+          "executables": [
+            "run"
+          ],
+          "files": [
+            {
+              "url": "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-linux-cpu-x64-0.26.2.7z.001",
+              "size": 1908622427,
+              "sha256": "483633de02700cd918731538543a22ce895877aeb09450a990ff38af6e4c26c0"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "run",
+        "engine_manifest.json"
+      ],
+      "settings": [
+        {
+          "field": "voicevoxEngine",
+          "path": "run"
+        }
+      ]
+    },
+    {
+      "id": "voicevox-linux-nvidia",
+      "title": "VOICEVOX Engine 0.26.2, Linux NVIDIA GPU",
+      "kind": "engine",
+      "group": "voicevox",
+      "description": "Japanese speech engine used as a prosody source. Started only when a VOICEVOX voice is used and stopped afterwards.",
+      "license": {
+        "name": "LGPL-3.0 (engine); voices have their own terms",
+        "url": "https://github.com/VOICEVOX/voicevox_engine/blob/master/LICENSE",
+        "notice": "Each VOICEVOX voice has its own terms and requires credit in published audio, for example \"VOICEVOX:Zundamon\". See the terms of use of the character you pick: https://voicevox.hiroshiba.jp/term/"
+      },
+      "platforms": [
+        "linux-x64"
+      ],
+      "target": "voicevox/engine/linux-nvidia",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "7z",
+          "stripRoot": true,
+          "executables": [
+            "run"
+          ],
+          "files": [
+            {
+              "url": "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-linux-nvidia-0.26.2.7z.001",
+              "size": 1992294400,
+              "sha256": "5450878e6544d966c2f4438cf34f1657e2823c0ae8191e9ff57ea9b6d44f0109"
+            },
+            {
+              "url": "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-linux-nvidia-0.26.2.7z.002",
+              "size": 1054965498,
+              "sha256": "bf143819ecf9ae5435e29f1e8d2a04cbd280a13598d6d98a853c5074c092f433"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "run",
+        "engine_manifest.json"
+      ],
+      "settings": [
+        {
+          "field": "voicevoxEngine",
+          "path": "run"
+        }
+      ]
+    },
+    {
+      "id": "voicevox-windows-cpu",
+      "title": "VOICEVOX Engine 0.26.2, Windows CPU",
+      "kind": "engine",
+      "group": "voicevox",
+      "description": "Japanese speech engine used as a prosody source. Started only when a VOICEVOX voice is used and stopped afterwards.",
+      "license": {
+        "name": "LGPL-3.0 (engine); voices have their own terms",
+        "url": "https://github.com/VOICEVOX/voicevox_engine/blob/master/LICENSE",
+        "notice": "Each VOICEVOX voice has its own terms and requires credit in published audio, for example \"VOICEVOX:Zundamon\". See the terms of use of the character you pick: https://voicevox.hiroshiba.jp/term/"
+      },
+      "platforms": [
+        "win-x64"
+      ],
+      "target": "voicevox/engine/windows-cpu",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "7z",
+          "stripRoot": true,
+          "executables": [
+            "run.exe"
+          ],
+          "files": [
+            {
+              "url": "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-windows-cpu-0.26.2.7z.001",
+              "size": 1894232642,
+              "sha256": "55824ce0267a121c5d8f47c7d5d82a08b5c072f8417fddd20dc4096ac47aeaaa"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "run.exe",
+        "engine_manifest.json"
+      ],
+      "settings": [
+        {
+          "field": "voicevoxEngine",
+          "path": "run.exe"
+        }
+      ]
+    },
+    {
+      "id": "voicevox-windows-directml",
+      "title": "VOICEVOX Engine 0.26.2, Windows DirectML",
+      "kind": "engine",
+      "group": "voicevox",
+      "description": "Japanese speech engine used as a prosody source. Started only when a VOICEVOX voice is used and stopped afterwards.",
+      "license": {
+        "name": "LGPL-3.0 (engine); voices have their own terms",
+        "url": "https://github.com/VOICEVOX/voicevox_engine/blob/master/LICENSE",
+        "notice": "Each VOICEVOX voice has its own terms and requires credit in published audio, for example \"VOICEVOX:Zundamon\". See the terms of use of the character you pick: https://voicevox.hiroshiba.jp/term/"
+      },
+      "platforms": [
+        "win-x64"
+      ],
+      "target": "voicevox/engine/windows-directml",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "7z",
+          "stripRoot": true,
+          "executables": [
+            "run.exe"
+          ],
+          "files": [
+            {
+              "url": "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-windows-directml-0.26.2.7z.001",
+              "size": 1903367709,
+              "sha256": "aa89863610f717412a9e55eb1d0c5978d9a5a7fb62414a3db0475f7c86ce635a"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "run.exe",
+        "engine_manifest.json"
+      ],
+      "settings": [
+        {
+          "field": "voicevoxEngine",
+          "path": "run.exe"
+        }
+      ]
+    },
+    {
+      "id": "voicevox-windows-cuda",
+      "title": "VOICEVOX Engine 0.26.2, Windows NVIDIA CUDA",
+      "kind": "engine",
+      "group": "voicevox",
+      "description": "Japanese speech engine used as a prosody source. Started only when a VOICEVOX voice is used and stopped afterwards.",
+      "license": {
+        "name": "LGPL-3.0 (engine); voices have their own terms",
+        "url": "https://github.com/VOICEVOX/voicevox_engine/blob/master/LICENSE",
+        "notice": "Each VOICEVOX voice has its own terms and requires credit in published audio, for example \"VOICEVOX:Zundamon\". See the terms of use of the character you pick: https://voicevox.hiroshiba.jp/term/"
+      },
+      "platforms": [
+        "win-x64"
+      ],
+      "target": "voicevox/engine/windows-nvidia",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "7z",
+          "stripRoot": true,
+          "executables": [
+            "run.exe"
+          ],
+          "files": [
+            {
+              "url": "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-windows-nvidia-0.26.2.7z.001",
+              "size": 1992294400,
+              "sha256": "bd13511611e480bc8299b0b905251ae18fd2ef5b856082933c23dd5e94d9e4c3"
+            },
+            {
+              "url": "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/voicevox_engine-windows-nvidia-0.26.2.7z.002",
+              "size": 1005246500,
+              "sha256": "729dacb4afbd326844193713260933e66e7991a3a7ccc16dc60a6b69f5b8b9b5"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "run.exe",
+        "engine_manifest.json"
+      ],
+      "settings": [
+        {
+          "field": "voicevoxEngine",
+          "path": "run.exe"
+        }
+      ]
+    },
+    {
+      "id": "mfa-engine",
+      "title": "Montreal Forced Aligner 3.4.5 (micromamba + conda environment)",
+      "kind": "tool",
+      "group": "mfa",
+      "description": "Aligner that times TTS audio against the voice's phonemes. Installs micromamba, then an isolated conda environment with montreal-forced-aligner from conda-forge (about 2.5 GB on disk after install). Needs internet access to conda-forge.",
+      "license": {
+        "name": "MIT (MFA), BSD-3-Clause (micromamba), conda-forge packages keep their own licenses",
+        "url": "https://github.com/MontrealCorpusTools/Montreal-Forced-Aligner/blob/main/LICENSE",
+        "notice": null
+      },
+      "target": "mfa",
+      "approxBytes": 1500000000,
+      "platforms": [
+        "linux-x64",
+        "win-x64"
+      ],
+      "steps": [
+        {
+          "type": "files",
+          "os": "linux",
+          "executables": [
+            "bin/micromamba"
+          ],
+          "files": [
+            {
+              "url": "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-64",
+              "size": 19028608,
+              "sha256": "701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd",
+              "path": "bin/micromamba"
+            }
+          ]
+        },
+        {
+          "type": "files",
+          "os": "windows",
+          "files": [
+            {
+              "url": "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-win-64",
+              "size": 11723264,
+              "sha256": "f8b4284bd4eb1134122eaf93b3ea6c7be567e596de5829e1a6f478e34e41974a",
+              "path": "bin/micromamba.exe"
+            }
+          ]
+        },
+        {
+          "type": "mambaEnv",
+          "path": "env",
+          "root": "root",
+          "channel": "conda-forge",
+          "packages": [
+            "montreal-forced-aligner=3.4.5"
+          ]
+        },
+        {
+          "type": "directory",
+          "path": "home"
+        }
+      ],
+      "markers": [
+        "env/conda-meta",
+        "home"
+      ],
+      "settings": [
+        {
+          "field": "mfaEnv",
+          "path": "env"
+        },
+        {
+          "field": "mfaRoot",
+          "path": "home"
+        }
+      ]
+    },
+    {
+      "id": "mfa-model-ru",
+      "title": "MFA Russian acoustic model (russian_mfa 3.1.0)",
+      "kind": "model",
+      "group": "mfa",
+      "description": "Acoustic model of the Montreal Forced Aligner for language ru.",
+      "license": {
+        "name": "CC BY 4.0",
+        "url": "https://mfa-models.readthedocs.io/en/latest/acoustic/index.html",
+        "notice": "The corpora behind the model may add their own conditions; see the model card."
+      },
+      "target": "mfa",
+      "requires": [
+        "mfa-engine"
+      ],
+      "steps": [
+        {
+          "type": "files",
+          "files": [
+            {
+              "url": "https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-russian_mfa-v3.1.0/russian_mfa.zip",
+              "size": 91909566,
+              "sha256": "bf2cdc58f3ce2cd15ee2ef1f33a56f3c901b28707b3c3fd896129050c03b3bf4",
+              "path": "home/pretrained_models/acoustic/russian_mfa.zip"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "home/pretrained_models/acoustic/russian_mfa.zip"
+      ],
+      "settings": [
+        {
+          "field": "mfaAcoustic",
+          "key": "ru",
+          "path": "home/pretrained_models/acoustic/russian_mfa.zip"
+        }
+      ]
+    },
+    {
+      "id": "mfa-model-en",
+      "title": "MFA English acoustic model (english_us_arpa 3.0.0)",
+      "kind": "model",
+      "group": "mfa",
+      "description": "Acoustic model of the Montreal Forced Aligner for language en.",
+      "license": {
+        "name": "CC BY 4.0",
+        "url": "https://mfa-models.readthedocs.io/en/latest/acoustic/index.html",
+        "notice": "The corpora behind the model may add their own conditions; see the model card."
+      },
+      "target": "mfa",
+      "requires": [
+        "mfa-engine"
+      ],
+      "steps": [
+        {
+          "type": "files",
+          "files": [
+            {
+              "url": "https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-english_us_arpa-v3.0.0/english_us_arpa.zip",
+              "size": 91928208,
+              "sha256": "d35ce271ded357d833d2f4b8d1041dc3748b9538567ba13f2c697f4e4126711b",
+              "path": "home/pretrained_models/acoustic/english_us_arpa.zip"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "home/pretrained_models/acoustic/english_us_arpa.zip"
+      ],
+      "settings": [
+        {
+          "field": "mfaAcoustic",
+          "key": "en",
+          "path": "home/pretrained_models/acoustic/english_us_arpa.zip"
+        }
+      ]
+    },
+    {
+      "id": "mfa-model-ja",
+      "title": "MFA Japanese acoustic model (japanese_mfa 3.0.0)",
+      "kind": "model",
+      "group": "mfa",
+      "description": "Acoustic model of the Montreal Forced Aligner for language ja.",
+      "license": {
+        "name": "CC BY 4.0",
+        "url": "https://mfa-models.readthedocs.io/en/latest/acoustic/index.html",
+        "notice": "The corpora behind the model may add their own conditions; see the model card."
+      },
+      "target": "mfa",
+      "requires": [
+        "mfa-engine"
+      ],
+      "steps": [
+        {
+          "type": "files",
+          "files": [
+            {
+              "url": "https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-japanese_mfa-v3.0.0/japanese_mfa.zip",
+              "size": 92191596,
+              "sha256": "85928ffb1024486872a677a92e1fa94d2f997462d0b84c73a58aa9bb0e35179a",
+              "path": "home/pretrained_models/acoustic/japanese_mfa.zip"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "home/pretrained_models/acoustic/japanese_mfa.zip"
+      ],
+      "settings": [
+        {
+          "field": "mfaAcoustic",
+          "key": "ja",
+          "path": "home/pretrained_models/acoustic/japanese_mfa.zip"
+        }
+      ]
+    },
+    {
+      "id": "mfa-model-zh",
+      "title": "MFA Mandarin acoustic model (mandarin_mfa 3.0.0)",
+      "kind": "model",
+      "group": "mfa",
+      "description": "Acoustic model of the Montreal Forced Aligner for language zh.",
+      "license": {
+        "name": "CC BY 4.0",
+        "url": "https://mfa-models.readthedocs.io/en/latest/acoustic/index.html",
+        "notice": "The corpora behind the model may add their own conditions; see the model card."
+      },
+      "target": "mfa",
+      "requires": [
+        "mfa-engine"
+      ],
+      "steps": [
+        {
+          "type": "files",
+          "files": [
+            {
+              "url": "https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-mandarin_mfa-v3.0.0/mandarin_mfa.zip",
+              "size": 92103335,
+              "sha256": "c4c91c499ada0de35346481d4af69c7328075ddb0ce16a8cfb19fc74d0401199",
+              "path": "home/pretrained_models/acoustic/mandarin_mfa.zip"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "home/pretrained_models/acoustic/mandarin_mfa.zip"
+      ],
+      "settings": [
+        {
+          "field": "mfaAcoustic",
+          "key": "zh",
+          "path": "home/pretrained_models/acoustic/mandarin_mfa.zip"
+        }
+      ]
+    }
+  ]
+}

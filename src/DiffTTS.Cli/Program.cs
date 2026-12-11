@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using DiffTTS.Core.Audio;
+using DiffTTS.Core.Components;
 using DiffTTS.Core.DiffSinger;
 using DiffTTS.Core.Onnx;
 using DiffTTS.Core.Prosody;
@@ -17,6 +18,9 @@ const string Usage = """
                            [--variance-speaker s] [--pitch-speaker s] [--dur-speaker s] [--midi 57] [--force]
       difftts voice list
       difftts voicevox styles [--url http://127.0.0.1:50021]
+      difftts deps list
+      difftts deps install <id>... [--yes] [--force]
+      difftts deps verify [<id>...] [--full]
       difftts voice check <name|preset.json>
       difftts render (--voice <name|preset.json> | --singer <dir> [--speaker s] [--lang ru]) --text "..." [--speed 1.0] [--midi 57] --out out.wav
                      [--rhythm <tts>] [--intonation <tts>] [--rhythm-<lang> <tts>] [--intonation-<lang> <tts>] [--dur-mode aligned|groups] [--pitch-mode tts|dsPitch|blend] [--range 1.0]
@@ -47,17 +51,31 @@ try
         ["voice", "speakers"] => VoiceSpeakers(options),
         ["voice", "create"] => VoiceCreate(options, store, deps),
         ["voice", "list"] => VoiceList(store),
-        ["voicevox", "styles"] => VoicevoxStyles(options),
+        ["voicevox", "styles"] => VoicevoxStyles(options, tools),
+        ["deps", "list"] => DepsCommands.List(new ComponentManager(ToolPaths.Home)),
+        ["deps", "install", .. var ids] => await DepsCommands.InstallAsync(new ComponentManager(ToolPaths.Home), ids, options.ContainsKey("yes"), options.ContainsKey("force"), Cancellation()),
+        ["deps", "verify", .. var ids] => await DepsCommands.VerifyAsync(new ComponentManager(ToolPaths.Home), ids, options.ContainsKey("full"), Cancellation()),
         ["voice", "check", var name] => VoiceCheck(store.Load(name), deps),
         ["render"] => RenderText(options, store, deps, tools),
         ["render-phonemes"] => RenderPhonemes(options),
         _ => Fail($"Unknown command: {string.Join(" ", positional)}\n{Usage}"),
     };
 }
-catch (Exception e) when (e is ArgumentException or InvalidDataException or IOException or InvalidOperationException or NotSupportedException)
+catch (Exception e) when (e is ArgumentException or InvalidDataException or IOException or InvalidOperationException or NotSupportedException or HttpRequestException)
 {
     Log.Error("{Message}", e.Message);
     return 1;
+}
+
+static CancellationToken Cancellation()
+{
+    var source = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) =>
+    {
+        e.Cancel = true;
+        source.Cancel();
+    };
+    return source.Token;
 }
 
 static int Fail(string message)
@@ -124,11 +142,13 @@ static int VoiceCreate(Dictionary<string, string> options, PresetStore store, st
     return issues.Any(i => i.Severity == IssueSeverity.Error) ? 1 : 0;
 }
 
-static int VoicevoxStyles(Dictionary<string, string> options)
+static int VoicevoxStyles(Dictionary<string, string> options, ToolPaths tools)
 {
-    foreach (var (id, name) in VoicevoxRunReader.Styles(options.GetValueOrDefault("url", VoicevoxRunReader.DefaultUrl)))
+    // Starts the configured engine when nothing answers, and stops it again afterwards.
+    using var services = new ProsodyServices(tools);
+    foreach (var style in services.VoicevoxStyles(options.GetValueOrDefault("url")))
     {
-        Console.WriteLine($"{id,4}  {name}");
+        Console.WriteLine($"{style.Id,4}  {style.Name}");
     }
     return 0;
 }

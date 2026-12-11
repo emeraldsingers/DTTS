@@ -14,6 +14,7 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
     private TtsHostClient? qwen;
     private MfaAligner? aligner;
     private Rmvpe? rmvpe;
+    private VoicevoxEngineHost? voicevox;
     private readonly Dictionary<string, IAlignerLexicon> maps = [];
 
     public ToolPaths Paths { get; } = paths;
@@ -26,7 +27,8 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
         rmvpe ??= new Rmvpe(Paths.Rmvpe ?? throw new InvalidOperationException("rmvpe is not set in settings.json."));
         if (voice.Engine == VoicevoxRunReader.Engine)
         {
-            return new VoicevoxRunReader(rmvpe, Lexicon);
+            Voicevox.EnsureRunning(voice.Model.Length > 0 ? voice.Model : VoicevoxUrl);
+            return new VoicevoxRunReader(rmvpe, Lexicon, VoicevoxUrl);
         }
         aligner ??= new MfaAligner(Paths);
         return new MfaRunReader(HostFor(voice.Engine), aligner, rmvpe, Aligner);
@@ -44,6 +46,17 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
     }
 
     public const string QwenEngine = "qwen3";
+
+    /// <summary>URL VOICEVOX voices without their own address talk to.</summary>
+    public string VoicevoxUrl => Paths.Voicevox ?? VoicevoxRunReader.DefaultUrl;
+
+    /// <summary>Starts the configured VOICEVOX engine when a voice needs it and nothing answers; stops it with these services.</summary>
+    public VoicevoxEngineHost Voicevox => voicevox ??= new VoicevoxEngineHost(Paths.VoicevoxEngine);
+
+    /// <summary>Styles of the VOICEVOX engine, starting it first when it is not running.</summary>
+    public Task<IReadOnlyList<VoicevoxStyle>> VoicevoxStylesAsync(string? url = null, CancellationToken ct = default) => Voicevox.StylesAsync(url ?? VoicevoxUrl, ct);
+
+    public IReadOnlyList<VoicevoxStyle> VoicevoxStyles(string? url = null) => VoicevoxStylesAsync(url).GetAwaiter().GetResult();
 
     /// <summary>G2P set of the voice being rendered, needed by readers that phonemize the TTS reading themselves.</summary>
     public G2p.G2pSet? Lexicon { get; set; }
@@ -76,6 +89,7 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
         qwen?.Dispose();
         aligner?.Dispose();
         rmvpe?.Dispose();
+        voicevox?.Dispose();
     }
 }
 

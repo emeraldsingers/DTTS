@@ -28,6 +28,9 @@ public sealed record ToolPaths
     /// <summary>VOICEVOX engine URL; null means the default local port.</summary>
     public string? Voicevox { get; init; }
 
+    /// <summary>VOICEVOX engine executable (run / run.exe). Started on demand when the URL does not answer.</summary>
+    public string? VoicevoxEngine { get; init; }
+
     /// <summary>Folder with mfa-&lt;lang&gt;.tsv phoneme tables. Default: data/aligners next to the executable.</summary>
     public string? AlignerTables { get; init; }
 
@@ -36,11 +39,14 @@ public sealed record ToolPaths
 
     public static string Home => Environment.GetEnvironmentVariable("DIFFTTS_HOME") ?? AppContext.BaseDirectory;
 
-    public static ToolPaths Load()
+    public static ToolPaths Load() => Load(Home);
+
+    /// <summary>Settings of the given home folder; relative paths are resolved against it.</summary>
+    public static ToolPaths Load(string home)
     {
-        var path = Path.Combine(Home, "settings.json");
+        var path = Path.Combine(home, "settings.json");
         var paths = File.Exists(path) ? JsonSerializer.Deserialize<ToolPaths>(File.ReadAllText(path), Voices.VoicePreset.JsonOptions) ?? new ToolPaths() : new ToolPaths();
-        return paths.Resolved();
+        return paths.Resolved(home);
     }
 
     public void Save()
@@ -49,9 +55,9 @@ public sealed record ToolPaths
         File.WriteAllText(Path.Combine(Home, "settings.json"), JsonSerializer.Serialize(this, Voices.VoicePreset.JsonOptions));
     }
 
-    private ToolPaths Resolved()
+    private ToolPaths Resolved(string home)
     {
-        string? Full(string? p) => p is null ? null : Path.GetFullPath(p, Home);
+        string? Full(string? p) => p is null ? null : Path.GetFullPath(p, home);
         return this with
         {
             TtsHost = Full(TtsHost) ?? Path.Combine(AppContext.BaseDirectory, "tts-host", OperatingSystem.IsWindows() ? "difftts-tts-host.exe" : "difftts-tts-host"),
@@ -60,6 +66,7 @@ public sealed record ToolPaths
             MfaRoot = Full(MfaRoot),
             MfaAcoustic = MfaAcoustic.ToDictionary(kv => kv.Key, kv => Full(kv.Value)!),
             Rmvpe = Full(Rmvpe),
+            VoicevoxEngine = Full(VoicevoxEngine),
             TtsModels = [.. TtsModels.Select(p => Full(p)!)],
             AlignerTables = Full(AlignerTables) ?? Path.Combine(AppContext.BaseDirectory, "data", "aligners"),
             OpenUtauDependencies = Full(OpenUtauDependencies),
