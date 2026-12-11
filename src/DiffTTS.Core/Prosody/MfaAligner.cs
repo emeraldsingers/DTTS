@@ -10,7 +10,7 @@ public sealed record AlignedPhone(string Phone, double Start, double End);
 public sealed record AlignedWord(string Id, double Start, double End, IReadOnlyList<AlignedPhone> Phones);
 
 /// <summary>DiffSinger phoneme to aligner phones for one language (data/aligners/mfa-&lt;lang&gt;.tsv). A phoneme maps to zero, one or several aligner phones.</summary>
-public sealed class AlignerPhoneMap
+public sealed class AlignerPhoneMap : IAlignerLexicon
 {
     private readonly Dictionary<string, string[]> map;
 
@@ -30,6 +30,8 @@ public sealed class AlignerPhoneMap
         }
         return new AlignerPhoneMap(map);
     }
+
+    public IReadOnlyList<string>[] PhonesFor(Synthesis.LaidWord word) => [.. word.Phonemes.Select(Map)];
 
     /// <summary>Aligner phones for a DiffSinger phoneme, trying its aliases; empty when it has no counterpart. Throws for phonemes missing from the table.</summary>
     public IReadOnlyList<string> Map(string phoneme)

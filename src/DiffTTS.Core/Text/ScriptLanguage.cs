@@ -61,11 +61,11 @@ public static class ScriptLanguage
 
     private static Script Of(char c) => c switch
     {
-        >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= 'À' and <= 'ɏ' => Script.Latin,
-        >= 'Ѐ' and <= 'ӿ' => Script.Cyrillic,
-        >= '぀' and <= 'ヿ' or >= 'ㇰ' and <= 'ㇿ' or >= 'ｦ' and <= 'ﾟ' => Script.Kana,
-        >= '一' and <= '鿿' or >= '㐀' and <= '䶿' or '々' => Script.Han,
-        >= '가' and <= '힯' or >= 'ᄀ' and <= 'ᇿ' or >= '㄰' and <= '㆏' => Script.Hangul,
+        >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '\u00C0' and <= '\u024F' => Script.Latin,
+        >= '\u0400' and <= '\u04FF' => Script.Cyrillic,
+        >= '\u3040' and <= '\u30FF' or >= '\u31F0' and <= '\u31FF' or >= '\uFF66' and <= '\uFF9F' => Script.Kana,
+        >= '\u4E00' and <= '\u9FFF' or >= '\u3400' and <= '\u4DBF' or '\u3005' => Script.Han,
+        >= '\uAC00' and <= '\uD7AF' or >= '\u1100' and <= '\u11FF' or >= '\u3130' and <= '\u318F' => Script.Hangul,
         _ => Script.Other,
     };
 }

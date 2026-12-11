@@ -1,0 +1,106 @@
+# Pinyin to MFA mandarin_mfa phones. Checked against the mandarin_mfa dictionary.
+# T marks where the tone mark goes. Sections: [initial], [glide] (y/w spellings as standard finals),
+# [final], [final-after] (final, initials it follows, phones), [tone] (tone number, mark), [onset] (zero-initial onset).
+[initial]
+b	p
+p	pʰ
+m	m
+f	f
+d	t
+t	tʰ
+n	n
+l	l
+g	k
+k	kʰ
+h	x
+j	tɕ
+q	tɕʰ
+x	ɕ
+zh	ʈʂ
+ch	ʈʂʰ
+sh	ʂ
+r	ʐ
+z	ts
+c	tsʰ
+s	s
+[glide]
+yi	i
+ya	ia
+ye	ie
+yao	iao
+you	iu
+yan	ian
+yin	in
+yang	iang
+ying	ing
+yong	iong
+yu	v
+yue	ve
+yuan	van
+yun	vn
+yv	v
+yve	ve
+yvan	van
+yvn	vn
+yo	io
+wu	u
+wa	ua
+wo	uo
+wai	uai
+wei	ui
+wan	uan
+wen	un
+wang	uang
+weng	ueng
+[final]
+a	aT
+o	oT
+e	oT
+ai	ajT
+ei	ejT
+ao	awT
+ou	owT
+an	aT n
+en	əT n
+ang	aT ŋ
+eng	oT ŋ
+ong	uT ŋ
+er	oT ɻ
+i	iT
+ia	j aT
+ie	j eT
+iao	j awT
+iu	j owT
+ian	j eT n
+in	iT n
+iang	j aT ŋ
+ing	iT ŋ
+iong	j uT ŋ
+io	j oT
+u	uT
+ua	w aT
+uo	w oT
+uai	w ajT
+ui	w ejT
+uan	w aT n
+un	w əT n
+uang	w aT ŋ
+ueng	w oT ŋ
+v	yT
+ve	ɥ eT
+van	ɥ eT n
+vn	yT n
+[final-after]
+i	zh ch sh r	ʐ̩T
+i	z c s	z̩T
+o	b p m f	w oT
+[tone]
+1	˥
+2	˧˥
+3	˨˩˦
+4	˥˩
+5	˧
+[neutral]
+e	əT
+[onset]
+ʔ

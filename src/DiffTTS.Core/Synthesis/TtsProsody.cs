@@ -14,7 +14,7 @@ public enum DurationMode
 /// <summary>Timing for a layout from aligned TTS takes. The layout must already contain the pauses of the rhythm take (<see cref="ProsodyTransfer.MatchPauses"/>).</summary>
 public static class TtsProsody
 {
-    public static TimedPhrase Time(PhraseLayout layout, SourceTake rhythm, SourceTake pitch, Func<string, AlignerPhoneMap> mapFor, DurationMode mode, DsDuration? dur, DsOnlySettings settings, string? durSpeaker)
+    public static TimedPhrase Time(PhraseLayout layout, SourceTake rhythm, SourceTake pitch, Func<string, IAlignerLexicon> mapFor, DurationMode mode, DsDuration? dur, DsOnlySettings settings, string? durSpeaker)
     {
         var spans = ProsodyTransfer.Spans(layout, rhythm, mapFor);
         var anchored = ProsodyTransfer.Anchor(ReferenceEquals(rhythm, pitch) ? spans : ProsodyTransfer.Spans(layout, pitch, mapFor), pitch.F0);

@@ -12,7 +12,7 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
     private TtsHostClient? tts;
     private MfaAligner? aligner;
     private Rmvpe? rmvpe;
-    private readonly Dictionary<string, AlignerPhoneMap> maps = [];
+    private readonly Dictionary<string, IAlignerLexicon> maps = [];
 
     public ToolPaths Paths { get; } = paths;
 
@@ -30,12 +30,17 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
         return new LanguageAligner(model, PhoneMap(language));
     }
 
-    public AlignerPhoneMap PhoneMap(string language)
+    /// <summary>Aligner lexicon of a language: rules from pinyin for Mandarin, a phoneme table otherwise.</summary>
+    public IAlignerLexicon PhoneMap(string language)
     {
         if (!maps.TryGetValue(language, out var map))
         {
             var path = Path.Combine(Paths.AlignerTables!, $"mfa-{language}.tsv");
-            map = File.Exists(path) ? AlignerPhoneMap.Load(path) : throw new FileNotFoundException($"No aligner phoneme table for \"{language}\": {path}");
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException($"No aligner phoneme table for \"{language}\": {path}");
+            }
+            map = language == "zh" ? new MandarinAlignerLexicon(path) : AlignerPhoneMap.Load(path);
             maps[language] = map;
         }
         return map;

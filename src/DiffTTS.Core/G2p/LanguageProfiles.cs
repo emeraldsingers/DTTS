@@ -11,8 +11,12 @@ public static partial class LanguageProfiles
     /// <summary>dsdict.yaml only, no language prefix (OpenUtau DiffSingerPhonemizer).</summary>
     public static readonly LanguageProfile Generic = new("DiffSingerPhonemizer", "", "dsdict.yaml", null, [], []);
 
+    /// <summary>Japanese and Mandarin use dsdict entries only (kana and pinyin); the text frontends produce the readings.</summary>
+    public static readonly LanguageProfile Japanese = new("DiffSingerJapanesePhonemizer", "ja", "dsdict-ja.yaml", null, [], []);
+    public static readonly LanguageProfile Chinese = new("DiffSingerChinesePhonemizer", "zh", "dsdict-zh.yaml", null, [], []);
+
     // Lazy: static field order across partial files is undefined, so Generated may not be initialized yet.
-    private static readonly Lazy<LanguageProfile[]> AllProfiles = new(() => [Generic, .. Generated]);
+    private static readonly Lazy<LanguageProfile[]> AllProfiles = new(() => [Generic, Japanese, Chinese, .. Generated]);
 
     public static IReadOnlyList<LanguageProfile> All => AllProfiles.Value;
 

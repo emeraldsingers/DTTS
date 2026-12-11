@@ -103,6 +103,43 @@ public class VoicebankIntegrationTests
         Assert.Equal(phrase.TotalFrames * 512, samples.Length);
     }
 
+    [Fact]
+    public void EveryBankPinyinSyllableMapsToMandarinMfaPhones()
+    {
+        var mfaZip = Environment.GetEnvironmentVariable("DIFFTTS_MFA_MANDARIN");
+        if (Bank is null || mfaZip is null)
+        {
+            return;
+        }
+        using var zip = System.IO.Compression.ZipFile.OpenRead(mfaZip);
+        using var meta = zip.Entries.First(e => e.Name == "meta.json").Open();
+        var phoneSet = System.Text.Json.JsonDocument.Parse(meta).RootElement.GetProperty("phone_mapping").EnumerateObject().Select(p => p.Name).ToHashSet();
+        var lexicon = new DiffTTS.Core.Prosody.MandarinAlignerLexicon(Path.Combine(AppContext.BaseDirectory, "data", "aligners", "mfa-zh.tsv"));
+        var dict = File.ReadAllLines(Path.Combine(Bank, "files/dsdur/dsdict-zh.yaml"));
+        var syllables = dict.Select(l => System.Text.RegularExpressions.Regex.Match(l, @"grapheme: ([a-z]+), phonemes: \[zh/")).Where(m => m.Success).Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.True(syllables.Count > 300, $"only {syllables.Count} pinyin entries found");
+        var missing = new SortedSet<string>();
+        foreach (var syllable in syllables)
+        {
+            foreach (var tone in new[] { "1", "2", "3", "4", "" })
+            {
+                try
+                {
+                    var (consonant, final) = lexicon.Syllable(syllable + tone);
+                    foreach (var phone in consonant.Concat(final).Where(p => !phoneSet.Contains(p)))
+                    {
+                        missing.Add($"{syllable}{tone}:{phone}");
+                    }
+                }
+                catch (ArgumentException)
+                {
+                    missing.Add($"{syllable}: no rule");
+                }
+            }
+        }
+        Assert.Empty(missing);
+    }
+
     private static double EstimateF0(float[] x, int sampleRate)
     {
         var mean = x.Average();

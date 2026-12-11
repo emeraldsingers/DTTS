@@ -12,7 +12,8 @@ public sealed record LaidPhoneme(string Symbol, int WordIndex, bool IsVowel, boo
 public sealed record PhonemeGroup(IReadOnlyList<int> PhonemeIndexes, bool IsRest);
 
 /// <param name="Lang">Language the word was converted with (its G2P and aligner).</param>
-public sealed record LaidWord(string Text, TokenKind Kind, string[] Phonemes, string[] Rejected, string Lang = "");
+/// <param name="Reading">How the word is read when it differs from the text: hiragana for Japanese, pinyin with tone numbers for Mandarin.</param>
+public sealed record LaidWord(string Text, TokenKind Kind, string[] Phonemes, string[] Rejected, string Lang = "", string? Reading = null);
 
 /// <summary>Phonemes of one sentence and their grouping, before any timing is known.</summary>
 public sealed class PhraseLayout
@@ -35,18 +36,34 @@ public sealed class PhraseLayout
     public static PhraseLayout Build(Sentence sentence, G2pSet g2p)
     {
         var hasKana = sentence.Tokens.Any(t => ScriptLanguage.HasKana(t.Text));
-        var words = sentence.Tokens.Select(token =>
+        var words = new List<LaidWord>();
+        LaidWord Convert(string text, TokenKind kind, string lang, string? reading = null)
+        {
+            var wordG2p = g2p.TryFor(lang) ?? g2p.For(g2p.Primary);
+            lang = wordG2p.Profile.LangCode.Length > 0 ? wordG2p.Profile.LangCode : lang;
+            var result = kind == TokenKind.PhonemeHint ? wordG2p.Hint(text)
+                : lang == "ja" ? JapaneseFrontend.Phonemize(reading ?? JapaneseFrontend.ToHiragana(text), wordG2p)
+                : lang == "zh" ? wordG2p.Word(ChineseFrontend.WithoutTone(reading ?? text))
+                : wordG2p.Word(text);
+            return new LaidWord(text, kind, result.Phonemes, result.Rejected, lang, reading);
+        }
+        foreach (var token in sentence.Tokens)
         {
             if (token.Kind == TokenKind.Pause)
             {
-                return new LaidWord(token.Text, token.Kind, ["SP"], [], token.Lang ?? g2p.Primary);
+                words.Add(new LaidWord(token.Text, token.Kind, ["SP"], [], token.Lang ?? g2p.Primary));
+                continue;
             }
             var lang = token.Lang ?? (token.Kind == TokenKind.Word ? ScriptLanguage.Detect(token.Text, g2p.Primary, hasKana) : g2p.Primary);
-            var wordG2p = g2p.TryFor(lang) ?? g2p.For(g2p.Primary);
-            lang = wordG2p.Profile.LangCode.Length > 0 ? wordG2p.Profile.LangCode : lang;
-            var result = token.Kind == TokenKind.PhonemeHint ? wordG2p.Hint(token.Text) : wordG2p.Word(token.Text);
-            return new LaidWord(token.Text, token.Kind, result.Phonemes, result.Rejected, lang);
-        }).ToList();
+            if (token.Kind == TokenKind.Word && lang is "ja" or "zh")
+            {
+                // Unspaced CJK text: the language frontend splits it into words and gives their readings.
+                var parts = lang == "ja" ? JapaneseFrontend.Words(token.Text) : ChineseFrontend.Words(token.Text);
+                words.AddRange(parts.Select(p => Convert(p.Surface, TokenKind.Word, p.Lang ?? lang, p.Lang is null ? p.Reading : null)));
+                continue;
+            }
+            words.Add(Convert(token.Text, token.Kind, lang));
+        }
         return FromWords(words, g2p, sentence.EndMark);
     }
 

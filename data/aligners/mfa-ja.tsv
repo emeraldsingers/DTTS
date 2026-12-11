@@ -1,0 +1,55 @@
+# DiffSinger phoneme (smok bank naming)	MFA japanese_mfa phones (space-separated; empty: no counterpart, merged with a neighbour)
+# cl (sokuon) has no phone of its own: MFA writes geminates as long consonants, the closure is merged with its neighbour.
+ja/a	a
+ja/i	i
+ja/u	ɯ
+ja/e	e
+ja/o	o
+ja/I	i̥
+ja/U	ɯ̥
+ja/N	ɴ
+ja/k	k
+ja/ky	c
+ja/g	ɡ
+ja/gy	ɟ
+ja/s	s
+ja/sh	ɕ
+ja/z	dz
+ja/j	dʑ
+ja/t	t
+ja/ty	tʲ
+ja/ch	tɕ
+ja/ts	ts
+ja/d	d
+ja/dy	dʲ
+ja/n	n
+ja/ny	ɲ
+ja/h	h
+ja/hy	ç
+ja/f	ɸ
+ja/fy	ɸʲ
+ja/b	b
+ja/by	bʲ
+ja/p	p
+ja/py	pʲ
+ja/m	m
+ja/my	mʲ
+ja/y	j
+ja/r	ɾ
+ja/ry	ɾʲ
+ja/rr	ɾ
+ja/l	ɾ
+ja/w	w
+ja/wy	w
+ja/v	v
+ja/P
+ja/ban
+ja/vtrash
+ja/рр
+SP
+AP
+cl
+vf
+hh
+exh
+q

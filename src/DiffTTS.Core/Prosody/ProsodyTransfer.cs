@@ -22,7 +22,7 @@ public sealed record AnchoredPitch(float[][] PerPhoneme)
 }
 
 /// <summary>Aligner model and phoneme table of one language.</summary>
-public sealed record LanguageAligner(string AcousticModel, AlignerPhoneMap Map);
+public sealed record LanguageAligner(string AcousticModel, IAlignerLexicon Lexicon);
 
 /// <summary>Synthesizes and aligns sentences. A sentence with words in several languages is read run by run, each run by the TTS voice and aligner of its language.</summary>
 public sealed class TakeBuilder(TtsHostClient tts, MfaAligner aligner, Rmvpe rmvpe, Func<string, LanguageAligner> alignerFor)
@@ -92,7 +92,7 @@ public sealed class TakeBuilder(TtsHostClient tts, MfaAligner aligner, Rmvpe rmv
         var request = new List<(string Id, IReadOnlyList<string> Phones)>();
         for (var k = 0; k < run.Words.Count; k++)
         {
-            var phones = run.Words[k].Phonemes.SelectMany(lang.Map.Map).ToList();
+            var phones = lang.Lexicon.PhonesFor(run.Words[k]).SelectMany(p => p).ToList();
             if (phones.Count > 0)
             {
                 request.Add(($"w{k}", phones));
@@ -234,7 +234,7 @@ public static class ProsodyTransfer
     }
 
     /// <summary>Start and end (seconds in the take) of every layout phoneme. Unaligned spans are interpolated from neighbours.</summary>
-    public static (double[] Start, double[] End) Spans(PhraseLayout layout, SourceTake take, Func<string, AlignerPhoneMap> mapFor)
+    public static (double[] Start, double[] End) Spans(PhraseLayout layout, SourceTake take, Func<string, IAlignerLexicon> lexiconFor)
     {
         var n = layout.Phonemes.Count;
         var start = Enumerable.Repeat(double.NaN, n).ToArray();
@@ -252,9 +252,12 @@ public static class ProsodyTransfer
             {
                 continue;
             }
-            var map = mapFor(layout.Words[w].Lang);
             var indexes = Enumerable.Range(0, n).Where(i => layout.Phonemes[i].WordIndex == w).ToList();
-            var counts = indexes.Select(i => map.Map(layout.Phonemes[i].Symbol).Count).ToList();
+            var counts = lexiconFor(layout.Words[w].Lang).PhonesFor(layout.Words[w]).Select(p => p.Count).ToList();
+            if (counts.Count != indexes.Count)
+            {
+                throw new InvalidDataException($"Word \"{layout.Words[w].Text}\" has {indexes.Count} phonemes in the layout but {counts.Count} in the word.");
+            }
             if (counts.Sum() != aligned.Phones.Count)
             {
                 throw new InvalidDataException($"Aligner returned {aligned.Phones.Count} phones for \"{layout.Words[w].Text}\", expected {counts.Sum()}.");

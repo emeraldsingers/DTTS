@@ -20,8 +20,9 @@ public sealed record Sentence(IReadOnlyList<TextToken> Tokens, char EndMark);
 /// <summary>Splits text into sentences, words, phoneme hints and pauses. &lt;en&gt;...&lt;/en&gt; marks the language of the enclosed words.</summary>
 public static class TextSplitter
 {
-    private const string SentenceEnds = ".!?\u2026";
-    private const string PauseMarks = ",;:\u2014\u2013()\"\u00ab\u00bb";
+    // Includes the CJK full stop, full-width ! and ?, the ideographic comma and full-width punctuation.
+    private const string SentenceEnds = ".!?\u2026\u3002\uFF01\uFF1F";
+    private const string PauseMarks = ",;:\u2014\u2013()\"\u00ab\u00bb\u3001\uFF0C\uFF1B\uFF1A\u300C\u300D\u300E\u300F\uFF08\uFF09";
 
     public static IReadOnlyList<Sentence> Split(string text)
     {
@@ -86,8 +87,13 @@ public static class TextSplitter
                 }
                 i = end;
             }
-            else if (char.IsLetterOrDigit(c) || c == '\'' || c == '\u2019' || (c == '-' && word.Length > 0 && i + 1 < text.Length && char.IsLetter(text[i + 1])))
+            else if (char.IsLetterOrDigit(c) || c == '\'' || c == '\u2019' || c == '\u30FC' || (c == '-' && word.Length > 0 && i + 1 < text.Length && char.IsLetter(text[i + 1])))
             {
+                // CJK text has no spaces: a switch between CJK and other scripts ends the word.
+                if (word.Length > 0 && IsCjk(word[^1]) != IsCjk(c))
+                {
+                    FlushWord();
+                }
                 word.Append(c);
             }
             else if (SentenceEnds.Contains(c, StringComparison.Ordinal))
@@ -119,6 +125,8 @@ public static class TextSplitter
         EndSentence('.');
         return sentences;
     }
+
+    private static bool IsCjk(char c) => c is >= '\u3040' and <= '\u30FF' or >= '\u3400' and <= '\u9FFF' or '\u3005' or >= '\uFF66' and <= '\uFF9F';
 
     /// <summary>Reads "&lt;xx&gt;" (sets the language) or "&lt;/xx&gt;" (clears it) at <paramref name="start"/>.</summary>
     private static bool TryReadTag(string text, int start, out string? lang, out int end)

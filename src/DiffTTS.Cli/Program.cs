@@ -264,7 +264,8 @@ static void DumpPhrase(TimedPhrase timed)
     {
         var parts = Enumerable.Range(0, layout.Phonemes.Count).Where(i => layout.Phonemes[i].WordIndex == w)
             .Select(i => string.Create(CultureInfo.InvariantCulture, $"{layout.Phonemes[i].Symbol}:{timed.DurationsMs[i]:F0}"));
-        Console.WriteLine($"  {layout.Words[w].Text,-14} [{layout.Words[w].Lang}] {string.Join(" ", parts)}");
+        var reading = layout.Words[w].Reading is { } r ? $" ({r})" : "";
+        Console.WriteLine($"  {layout.Words[w].Text + reading,-18} [{layout.Words[w].Lang}] {string.Join(" ", parts)}");
     }
 }
 
