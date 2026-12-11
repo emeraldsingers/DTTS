@@ -206,6 +206,15 @@
     </Style.Animations>
   </Style>
 
+  <Style Selector="ListBox.suggest">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBox.suggest ListBoxItem">
+    <Setter Property="Padding" Value="6,3" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+
   <!-- Voice rail cards -->
   <Style Selector="ListBox.rail">
     <Setter Property="Background" Value="Transparent" />

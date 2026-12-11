@@ -17,7 +17,8 @@ public sealed partial class EditorPanel : UserControl
     private LineViewModel? line;
     private (int Phrase, int Index)? editing;
     private bool committing;
-    private bool opening;
+    private IReadOnlyList<string> symbols = [];
+    private bool listing;
     private bool needFit = true;
 
     public EditorPanel()
@@ -43,16 +44,23 @@ public sealed partial class EditorPanel : UserControl
         Editor.PhonemeActivated += OnPhonemeActivated;
         Editor.ColorRequested += OnColorRequested;
         Editor.WordActivated += OnWordActivated;
-        PhonemeBox.KeyDown += (_, e) => OnBoxKey(e, () => CommitPhoneme(PhonemeBox.Text));
-        PhonemeBox.SelectionChanged += (_, _) =>
+        PhonemeText.KeyDown += OnPhonemeKey;
+        PhonemeText.TextChanged += (_, _) => Filter();
+        Suggestions.SelectionChanged += (_, _) =>
         {
-            if (!opening && PhonemeBox.SelectedItem is string chosen)
+            if (!listing && Suggestions.SelectedItem is string chosen)
             {
                 CommitPhoneme(chosen);
             }
         };
+        PhonemeText.LostFocus += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (!PhonemePanel.IsKeyboardFocusWithin)
+            {
+                Hide();
+            }
+        }, DispatcherPriority.Background);
         WordBox.KeyDown += (_, e) => OnBoxKey(e, () => CommitWord(WordBox.Text));
-        PhonemeBox.LostFocus += (_, _) => Hide();
         WordBox.LostFocus += (_, _) => Hide();
     }
 
@@ -217,14 +225,16 @@ public sealed partial class EditorPanel : UserControl
         }
         var list = await model.PhonemesAsync(line);
         editing = (phrase, index);
-        opening = true;
-        Place(PhonemeBox, rect);
-        PhonemeBox.ItemsSource = list;
-        PhonemeBox.Text = timed.Layout.Phonemes[index].Symbol;
-        PhonemeBox.IsVisible = true;
-        PhonemeBox.Focus();
-        PhonemeBox.IsDropDownOpen = true;
-        Dispatcher.UIThread.Post(() => opening = false, DispatcherPriority.Background);
+        symbols = list;
+        Place(PhonemePanel, rect);
+        PhonemePanel.Width = Math.Max(PhonemePanel.Width, 150);
+        Canvas.SetLeft(PhonemePanel, Math.Max(0, Math.Min(Canvas.GetLeft(PhonemePanel), Overlay.Bounds.Width - PhonemePanel.Width - 8)));
+        Suggestions.MaxHeight = Math.Max(60, Overlay.Bounds.Height - Canvas.GetTop(PhonemePanel) - 50);
+        PhonemeText.Text = timed.Layout.Phonemes[index].Symbol;
+        Filter();
+        PhonemePanel.IsVisible = true;
+        PhonemeText.Focus();
+        PhonemeText.SelectAll();
     }
 
     private void OnWordActivated(int phrase, int word, Rect rect)
@@ -249,9 +259,55 @@ public sealed partial class EditorPanel : UserControl
         box.Width = Math.Max(rect.Width, 120);
     }
 
+    /// <summary>Lists the symbols that contain what was typed, best matches (starting with it) first.</summary>
+    private void Filter()
+    {
+        var typed = (PhonemeText.Text ?? "").Trim();
+        listing = true;
+        Suggestions.ItemsSource = typed.Length == 0 ? symbols.Take(60).ToList()
+            : symbols.Where(x => x.Contains(typed, StringComparison.OrdinalIgnoreCase)).OrderBy(x => !ShortName(x).StartsWith(typed, StringComparison.OrdinalIgnoreCase)).ThenBy(x => x.Length).Take(60).ToList();
+        Suggestions.SelectedItem = null;
+        listing = false;
+    }
+
+    private static string ShortName(string symbol) => symbol[(symbol.IndexOf('/', StringComparison.Ordinal) + 1)..];
+
+    /// <summary>Up and Down walk the suggestions, Enter takes the highlighted one or what was typed, Escape cancels.</summary>
+    private void OnPhonemeKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Down or Key.Up && Suggestions.ItemCount > 0)
+        {
+            e.Handled = true;
+            listing = true;
+            var next = Suggestions.SelectedIndex + (e.Key == Key.Down ? 1 : -1);
+            Suggestions.SelectedIndex = Math.Clamp(next, 0, Suggestions.ItemCount - 1);
+            if (Suggestions.SelectedItem is string shown)
+            {
+                Suggestions.ScrollIntoView(shown);
+            }
+            listing = false;
+        }
+        else
+        {
+            OnBoxKey(e, () => CommitPhoneme(Suggestions.SelectedItem as string ?? PhonemeText.Text));
+        }
+    }
+
+    /// <summary>"sh" means the voice's "ru/sh" when only one symbol has that short name.</summary>
+    private string Resolve(string typed)
+    {
+        typed = typed.Trim();
+        if (symbols.Contains(typed))
+        {
+            return typed;
+        }
+        var matches = symbols.Where(x => string.Equals(ShortName(x), typed, StringComparison.OrdinalIgnoreCase)).ToList();
+        return matches.Count == 1 ? matches[0] : typed;
+    }
+
     private void Hide()
     {
-        PhonemeBox.IsVisible = false;
+        PhonemePanel.IsVisible = false;
         WordBox.IsVisible = false;
         editing = null;
     }
@@ -282,8 +338,9 @@ public sealed partial class EditorPanel : UserControl
         Hide();
         try
         {
-            if (symbol.Trim() != timed.Layout.Phonemes[target.Index].Symbol
-                && await model.EditAsync(current, g2p => PhraseEdits.ReplacePhoneme(timed, target.Index, symbol.Trim(), g2p)) is { } edited && current == line)
+            var resolved = Resolve(symbol);
+            if (resolved != timed.Layout.Phonemes[target.Index].Symbol
+                && await model.EditAsync(current, g2p => PhraseEdits.ReplacePhoneme(timed, target.Index, resolved, g2p)) is { } edited && current == line)
             {
                 Editor.Replace(target.Phrase, edited);
             }
