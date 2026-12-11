@@ -44,6 +44,24 @@ public class ArchiveExtractorTests
     }
 
     [Fact]
+    public void SevenZipKeepsUnixModesAndSymbolicLinksThatStayInside()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        using var dir = new TempDir();
+        var files = ArchiveExtractor.Extract(ArchiveFormat.SevenZip, [Fixtures.ArchivePath("sample.7z")], dir.Combine("out"), null, default);
+
+        Assert.True(File.GetUnixFileMode(dir.Combine("out", "sample-root", "run")).HasFlag(UnixFileMode.UserExecute));
+        Assert.False(File.GetUnixFileMode(dir.Combine("out", "sample-root", "readme.txt")).HasFlag(UnixFileMode.UserExecute));
+        Assert.Equal("readme.txt", new FileInfo(dir.Combine("out", "sample-root", "link-ok")).LinkTarget);
+        Assert.Null(new FileInfo(dir.Combine("out", "sample-root", "link-out")).LinkTarget);
+        Assert.False(File.Exists(dir.Combine("out", "sample-root", "link-out")));
+        Assert.DoesNotContain(files, f => f.Path.EndsWith("link-ok", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void SplitSevenZipVolumesReadAsOneArchive()
     {
         using var dir = new TempDir();

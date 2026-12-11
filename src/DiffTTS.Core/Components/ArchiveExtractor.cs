@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using Serilog;
 using SharpCompress.Archives;
+using SharpCompress.Archives.SevenZip;
 using SharpCompress.Compressors.BZip2;
 
 namespace DiffTTS.Core.Components;
@@ -60,7 +61,7 @@ public static class ArchiveExtractor
     private static void ExtractTar(VolumeStream source, Sink sink, Action<long, long>? progress, CancellationToken ct)
     {
         // SharpCompress only decompresses bzip2 here; the BCL tar reader keeps file modes and links.
-        using var bzip2 = new BZip2Stream(source, SharpCompress.Compressors.CompressionMode.Decompress, decompressConcatenated: true);
+        using var bzip2 = BZip2Stream.Create(source, SharpCompress.Compressors.CompressionMode.Decompress, decompressConcatenated: true, leaveOpen: true);
         using var tar = new TarReader(bzip2);
         while (tar.GetNextEntry() is { } entry)
         {
@@ -88,16 +89,33 @@ public static class ArchiveExtractor
     private static void ExtractSevenZip(VolumeStream source, Sink sink, Action<long, long>? progress, CancellationToken ct)
     {
         // A solid 7z archive has to be read in order, so entries are taken from the sequential reader.
-        using var archive = ArchiveFactory.Open(source);
+        using var archive = ArchiveFactory.OpenArchive(source);
+        // 7-Zip on Unix keeps the file mode in the high half of the attributes (flag 0x8000); the sequential reader does not expose it.
+        var attributes = archive.Entries.OfType<SevenZipArchiveEntry>().Where(e => e.Key is not null).GroupBy(e => e.Key!).ToDictionary(g => g.Key, g => g.First().ExtendedAttrib ?? 0);
         using var reader = archive.ExtractAllEntries();
         while (reader.MoveToNextEntry())
         {
             ct.ThrowIfCancellationRequested();
             var entry = reader.Entry;
-            // SharpCompress does not report Unix modes of 7z entries; executables are listed in the manifest instead.
-            var isLink = entry.LinkTarget is not null;
-            using var content = entry.IsDirectory || isLink ? null : reader.OpenEntryStream();
-            sink.Add(entry.Key ?? "", entry.IsDirectory, entry.LinkTarget, 0, content, ct);
+            var key = entry.Key ?? "";
+            var extended = attributes.GetValueOrDefault(key);
+            var mode = (extended & 0x8000) != 0 ? (int)((uint)extended >> 16) : 0;
+            if (entry.IsDirectory)
+            {
+                sink.Add(key, true, null, 0, null, ct);
+            }
+            else if ((mode & 0xF000) == 0xA000)
+            {
+                // A symbolic link is stored as a file whose content is the link target.
+                using var content = reader.OpenEntryStream();
+                using var text = new StreamReader(content, System.Text.Encoding.UTF8);
+                sink.Add(key, false, text.ReadToEnd(), 0, null, ct);
+            }
+            else
+            {
+                using var content = reader.OpenEntryStream();
+                sink.Add(key, false, null, mode & 0xFFF, content, ct);
+            }
             progress?.Invoke(source.Position, source.Length);
         }
     }
