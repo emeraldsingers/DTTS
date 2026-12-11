@@ -12,7 +12,7 @@ public sealed class DsVocoder : IDisposable
     public DsVocoder(string vocoderYamlPath)
     {
         YamlPath = Path.GetFullPath(vocoderYamlPath);
-        Config = Yaml.Deserializer.Deserialize<DsVocoderConfig>(File.ReadAllText(YamlPath)) ?? new DsVocoderConfig();
+        Config = LoadConfig(YamlPath);
         if (Config.NumMelBins is < 1 or > DsVocoderConfig.MaxMelBins)
         {
             throw new InvalidDataException($"{YamlPath}: num_mel_bins must be between 1 and {DsVocoderConfig.MaxMelBins}, got {Config.NumMelBins}.");
@@ -43,7 +43,16 @@ public sealed class DsVocoder : IDisposable
     /// <summary>Throws when the vocoder cannot consume the acoustic model's mel spectrogram (mel_base differences are converted).</summary>
     public void CheckCompatible(DsConfig acoustic)
     {
-        var v = Config;
+        var problems = Incompatibilities(Config, acoustic);
+        if (problems.Count > 0)
+        {
+            throw new InvalidDataException($"Vocoder {YamlPath} does not match the acoustic model: {string.Join("; ", problems)}.");
+        }
+    }
+
+    /// <summary>Mel settings that differ between a vocoder and an acoustic model (OpenUtau DiffSingerRenderer checks).</summary>
+    public static IReadOnlyList<string> Incompatibilities(DsVocoderConfig v, DsConfig acoustic)
+    {
         var problems = new List<string>();
         void Check(bool ok, string what, object a, object b)
         {
@@ -62,11 +71,11 @@ public sealed class DsVocoder : IDisposable
         Check(v.MelScale == acoustic.MelScale, "mel_scale", v.MelScale, acoustic.MelScale);
         Check(v.MelBase is "10" or "e", "mel_base", v.MelBase, "10 or e");
         Check(acoustic.MelBase is "10" or "e", "mel_base", "10 or e", acoustic.MelBase);
-        if (problems.Count > 0)
-        {
-            throw new InvalidDataException($"Vocoder {YamlPath} does not match the acoustic model: {string.Join("; ", problems)}.");
-        }
+        return problems;
     }
+
+    public static DsVocoderConfig LoadConfig(string vocoderYamlPath) =>
+        Yaml.Deserializer.Deserialize<DsVocoderConfig>(File.ReadAllText(vocoderYamlPath)) ?? new DsVocoderConfig();
 
     /// <summary>Converts mel_base if needed and runs the vocoder. Returns mono samples at <see cref="DsVocoderConfig.SampleRate"/>.</summary>
     public float[] Run(Mel mel, string acousticMelBase, float[] f0Hz)

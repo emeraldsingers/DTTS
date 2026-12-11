@@ -80,7 +80,7 @@ public class VoicebankIntegrationTests
         var timed = DsOnlyProsody.Time(PhraseLayout.Build(sentence, g2p), voice.Duration!, new DsOnlySettings { BaseMidi = 50 }, null);
         Assert.All(timed.DurationsMs.Skip(1), ms => Assert.InRange(ms, 20, 400));
         var settings = new DsRenderSettings { Steps = 4, PitchSteps = 4, VarianceSteps = 4 };
-        var phrase = PhraseRenderer.ToFrames(timed, voice, null, settings);
+        var phrase = PhraseRenderer.ToFrames(timed, voice, SpeakerSelection.Same(null), settings);
         var voicedPitch = phrase.PitchMidi[(phrase.TotalFrames / 3)..(2 * phrase.TotalFrames / 3)];
         Assert.InRange(voicedPitch.Average(), 44, 56);
         var samples = voice.Synthesizer.Render(phrase, settings);

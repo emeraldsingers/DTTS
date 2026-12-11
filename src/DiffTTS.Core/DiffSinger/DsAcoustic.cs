@@ -97,7 +97,7 @@ public sealed class DsAcoustic : IDisposable
         }
         if (Files.Speakers is { } speakers)
         {
-            feed.Add("spk_embed", DsSpeakers.ByFrame(speakers, phrase), 1, total, speakers.HiddenSize);
+            feed.Add("spk_embed", DsSpeakers.ByFrame(speakers, phrase, ModelRole.Acoustic), 1, total, speakers.HiddenSize);
         }
         if (config.UseKeyShiftEmbed)
         {

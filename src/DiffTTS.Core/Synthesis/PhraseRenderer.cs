@@ -5,14 +5,14 @@ namespace DiffTTS.Core.Synthesis;
 /// <summary>Lays a timed phrase onto the frame grid, builds pitch and renders audio.</summary>
 public static class PhraseRenderer
 {
-    public static DsPhrase ToFrames(TimedPhrase timed, DsVoice voice, string? speaker, DsRenderSettings settings)
+    public static DsPhrase ToFrames(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings)
     {
         var layout = timed.Layout;
         var frameMs = voice.Synthesizer.FrameMs;
         // The leading SP of group 0 is model context only; the 8 head frames already give silence.
         var rendered = Enumerable.Range(1, layout.Phonemes.Count - 1).ToList();
         var phrase = DsPhrase.FromMilliseconds([.. rendered.Select(i => (layout.Phonemes[i].Symbol, timed.DurationsMs[i]))], frameMs, timed.GroupMidi[0]);
-        phrase.Speaker = speaker;
+        phrase.Speakers = speakers;
 
         var notes = Notes(timed, phrase);
         phrase.PitchMidi = voice.Pitch is { } pitchModel
@@ -21,8 +21,8 @@ public static class PhraseRenderer
         return phrase;
     }
 
-    public static float[] Render(TimedPhrase timed, DsVoice voice, string? speaker, DsRenderSettings settings) =>
-        voice.Synthesizer.Render(ToFrames(timed, voice, speaker, settings), settings);
+    public static float[] Render(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings) =>
+        voice.Synthesizer.Render(ToFrames(timed, voice, speakers, settings), settings);
 
     /// <summary>One note per group from its first phoneme; the head padding and group 0 consonants form a leading rest, like OpenUtau's PaddedNoteTimeline.</summary>
     private static DsNotes Notes(TimedPhrase timed, DsPhrase phrase)

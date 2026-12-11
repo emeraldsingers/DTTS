@@ -26,8 +26,8 @@ public sealed class DsPhrase
     /// <summary>Pitch in MIDI semitones (fractional) per frame.</summary>
     public float[] PitchMidi { get; set; }
 
-    /// <summary>Speaker name as written in the acoustic dsconfig (matched by <see cref="SpeakerTable.Key"/> in other models).</summary>
-    public string? Speaker { get; set; }
+    /// <summary>Speaker of each model; names are matched exactly, then by <see cref="SpeakerTable.Key"/>.</summary>
+    public SpeakerSelection Speakers { get; set; } = SpeakerSelection.Same(null);
 
     /// <summary>OpenUtau curve values per frame (GENC, VELC, SHFC, TENC, BREC, VOIC, ENE). Missing curves use OpenUtau defaults.</summary>
     public Dictionary<string, float[]> Curves { get; } = new(StringComparer.Ordinal);

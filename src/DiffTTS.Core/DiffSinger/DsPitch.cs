@@ -38,7 +38,7 @@ public sealed class DsPitch : IDisposable
         {
             throw new NotSupportedException($"{Files.ConfigPath}: pitch linguistic in word mode (predict_dur: true) is not supported yet.");
         }
-        var (encoderOut, _) = DsLinguistic.RunPhonemeMode(Files, linguistic, phonemes, phDur);
+        var (encoderOut, _) = DsLinguistic.RunPhonemeMode(Files, linguistic, phonemes, phDur, tolerant: true);
         var total = phrase.TotalFrames;
         var feed = new OnnxFeed(pitch, pitchPath);
         feed.Add(NamedOnnxValue.CreateFromTensor("encoder_out", encoderOut));
@@ -62,7 +62,7 @@ public sealed class DsPitch : IDisposable
         }
         if (Files.Speakers is { } speakers)
         {
-            feed.Add("spk_embed", DsSpeakers.ByFrame(speakers, phrase), 1, total, speakers.HiddenSize);
+            feed.Add("spk_embed", DsSpeakers.ByFrame(speakers, phrase, ModelRole.Pitch), 1, total, speakers.HiddenSize);
         }
         if (config.UseContinuousAcceleration)
         {

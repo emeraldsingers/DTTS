@@ -63,9 +63,9 @@ public sealed class DsVoice : IDisposable
     {
         var dictModel = Duration?.Files ?? Synthesizer.Acoustic.Files;
         var dir = Spec.DictionaryDir ?? dictModel.Directory;
+        // The pitch model is left out: it substitutes phonemes it does not know (DsModelFiles.TokenOrClosest).
         var models = new List<DsModelFiles> { Synthesizer.Acoustic.Files };
         if (Duration is not null) { models.Add(Duration.Files); }
-        if (Pitch is not null) { models.Add(Pitch.Files); }
         if (Synthesizer.Variance is not null) { models.Add(Synthesizer.Variance.Files); }
         return new DsG2p(dir, profile, symbol => models.All(m => m.HasPhoneme(symbol)), dictModel.Config.UseLangId);
     }

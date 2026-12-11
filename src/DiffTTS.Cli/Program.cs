@@ -1,104 +1,203 @@
-﻿using DiffTTS.Core.Audio;
+﻿using System.Globalization;
+using DiffTTS.Core.Audio;
 using DiffTTS.Core.DiffSinger;
-using DiffTTS.Core.G2p;
-using DiffTTS.Core.Synthesis;
-using DiffTTS.Core.Text;
 using DiffTTS.Core.Onnx;
+using DiffTTS.Core.Synthesis;
+using DiffTTS.Core.Voices;
 using Serilog;
-using System.Globalization;
 
 Log.Logger = new LoggerConfiguration().WriteTo.Console(standardErrorFromLevel: Serilog.Events.LogEventLevel.Verbose, formatProvider: CultureInfo.InvariantCulture).CreateLogger();
 
+const string Usage = """
+    Usage:
+      difftts voice speakers --singer <OpenUtau singer dir>
+      difftts voice create --singer <dir> --name <name> [--speaker <acoustic speaker>] [--lang ru]
+                           [--variance <dsconfig>] [--pitch <dsconfig>] [--dur <dsconfig>] [--vocoder <vocoder.yaml>]
+                           [--variance-speaker s] [--pitch-speaker s] [--dur-speaker s] [--midi 57] [--force]
+      difftts voice list
+      difftts voice check <name|preset.json>
+      difftts render (--voice <name|preset.json> | --singer <dir> [--speaker s] [--lang ru]) --text "..." [--speed 1.0] [--midi 57] --out out.wav
+      difftts render-phonemes --acoustic <dsconfig> [--variance <dsconfig>] [--vocoder <yaml>] --phonemes "..." [--dur-ms 120] [--midi 57] --out out.wav
+
+    Common options: --runner cpu|cuda|directml, --deps <OpenUtau Dependencies dir>, --voices <dir> (default DIFFTTS_HOME/voices or next to the executable)
+    """;
+
 if (args.Length == 0 || args[0] is "-h" or "--help")
 {
-    Console.WriteLine("""
-        Usage:
-          difftts render --singer <OpenUtau singer dir> --text "..." [--lang ru] [--speaker name] [--midi 57] [--speed 1.0]
-                         [--steps 20] [--runner cpu|cuda|directml] --out out.wav
-          difftts render-phonemes --acoustic <dsconfig.yaml> [--variance <dsconfig.yaml>] [--vocoder <vocoder.yaml>]
-                                  --phonemes "SP ru/p ru/rr ..." [--dur-ms 120 | --dur-ms "80,120,..."] [--midi 57]
-                                  [--speaker name] [--steps 20] [--runner cpu|cuda|directml] --out out.wav
-        """);
+    Console.WriteLine(Usage);
     return 0;
 }
 
-var options = ParseOptions(args.Skip(1));
+var positional = args.TakeWhile(a => !a.StartsWith("--", StringComparison.Ordinal)).ToArray();
+var options = ParseOptions(args.Skip(positional.Length));
 OnnxSessions.Runner = Enum.Parse<OnnxRunner>(options.GetValueOrDefault("runner", "cpu"), ignoreCase: true);
+var store = options.TryGetValue("voices", out var voicesDir) ? new PresetStore(voicesDir) : PresetStore.Default();
+var deps = options.GetValueOrDefault("deps");
 
-switch (args[0])
+try
 {
-    case "render":
-        RenderText(options);
-        return 0;
-    case "render-phonemes":
-        RenderPhonemes(options);
-        return 0;
-    default:
-        Console.Error.WriteLine($"Unknown command {args[0]}");
-        return 2;
+    return positional switch
+    {
+        ["voice", "speakers"] => VoiceSpeakers(options),
+        ["voice", "create"] => VoiceCreate(options, store, deps),
+        ["voice", "list"] => VoiceList(store),
+        ["voice", "check", var name] => VoiceCheck(store.Load(name), deps),
+        ["render"] => RenderText(options, store, deps),
+        ["render-phonemes"] => RenderPhonemes(options),
+        _ => Fail($"Unknown command: {string.Join(" ", positional)}\n{Usage}"),
+    };
+}
+catch (Exception e) when (e is ArgumentException or InvalidDataException or IOException or InvalidOperationException or NotSupportedException)
+{
+    Log.Error("{Message}", e.Message);
+    return 1;
 }
 
-static void RenderPhonemes(Dictionary<string, string> options)
+static int Fail(string message)
+{
+    Console.Error.WriteLine(message);
+    return 2;
+}
+
+static int VoiceSpeakers(Dictionary<string, string> options)
+{
+    var singer = Required(options, "singer");
+    var spec = DsVoiceSpec.FromOpenUtauSinger(singer);
+    Console.WriteLine($"Singer: {OpenUtauSinger.DisplayName(singer) ?? singer}");
+    foreach (var sub in OpenUtauSinger.Subbanks(singer))
+    {
+        Console.WriteLine($"  subbank \"{sub.Color}\" -> {sub.Suffix}");
+    }
+    foreach (var (role, path) in new[] { ("acoustic", spec.Acoustic), ("variance", spec.Variance), ("pitch", spec.Pitch), ("dur", spec.Dur) })
+    {
+        if (path is null)
+        {
+            continue;
+        }
+        var names = DsModelFiles.Load(path).Speakers?.Names ?? [];
+        Console.WriteLine($"{role}: {path}\n  speakers: {(names.Count == 0 ? "(single speaker)" : string.Join(", ", names))}");
+    }
+    return 0;
+}
+
+static int VoiceCreate(Dictionary<string, string> options, PresetStore store, string? deps)
+{
+    var singer = Required(options, "singer");
+    var name = Required(options, "name");
+    var lang = options.GetValueOrDefault("lang", "ru");
+    var basePreset = OpenUtauSinger.CreatePreset(singer, name, null, lang);
+    var models = basePreset.Models with
+    {
+        Variance = Full(options.GetValueOrDefault("variance")) ?? basePreset.Models.Variance,
+        Pitch = Full(options.GetValueOrDefault("pitch")) ?? basePreset.Models.Pitch,
+        Dur = Full(options.GetValueOrDefault("dur")) ?? basePreset.Models.Dur,
+        Vocoder = Full(options.GetValueOrDefault("vocoder")) ?? basePreset.Models.Vocoder,
+    };
+    var overrides = new SpeakerSelection(null, options.GetValueOrDefault("variance-speaker"), options.GetValueOrDefault("pitch-speaker"), options.GetValueOrDefault("dur-speaker"));
+    var report = SpeakerMatcher.Match(models, options.GetValueOrDefault("speaker"), overrides);
+    foreach (var m in report.Models)
+    {
+        Console.WriteLine($"  {m.Role,-8} speaker: {m.Chosen ?? "(none)"}{(m.Matched ? "" : "  <- no embed with that name, fell back to the first")}");
+    }
+    var preset = basePreset with
+    {
+        Models = models,
+        Speakers = report.Selection,
+        Prosody = basePreset.Prosody with { BaseMidi = float.Parse(options.GetValueOrDefault("midi", "57"), CultureInfo.InvariantCulture) },
+    };
+    var path = store.PathFor(name);
+    if (File.Exists(path) && !options.ContainsKey("force"))
+    {
+        return Fail($"{path} exists; pass --force to overwrite.");
+    }
+    var issues = VoiceValidator.Validate(preset, deps);
+    PrintIssues(issues);
+    store.Save(preset);
+    Console.WriteLine($"Saved {path}");
+    return issues.Any(i => i.Severity == IssueSeverity.Error) ? 1 : 0;
+}
+
+static int VoiceList(PresetStore store)
+{
+    foreach (var name in store.Names())
+    {
+        var preset = store.Load(name);
+        Console.WriteLine($"{name}: {preset.Language}, speaker {preset.Speakers.Acoustic ?? "-"}, {preset.Models.Acoustic}");
+    }
+    return 0;
+}
+
+static int VoiceCheck(VoicePreset preset, string? deps)
+{
+    var issues = VoiceValidator.Validate(preset, deps);
+    PrintIssues(issues);
+    if (issues.Count == 0)
+    {
+        Console.WriteLine("OK");
+    }
+    return issues.Any(i => i.Severity == IssueSeverity.Error) ? 1 : 0;
+}
+
+static int RenderText(Dictionary<string, string> options, PresetStore store, string? deps)
+{
+    var preset = options.TryGetValue("voice", out var voice)
+        ? store.Load(voice)
+        : OpenUtauSinger.CreatePreset(Required(options, "singer"), "adhoc", options.GetValueOrDefault("speaker"), options.GetValueOrDefault("lang", "ru"));
+    preset = preset with
+    {
+        Prosody = preset.Prosody with
+        {
+            Speed = options.TryGetValue("speed", out var speed) ? double.Parse(speed, CultureInfo.InvariantCulture) : preset.Prosody.Speed,
+            BaseMidi = options.TryGetValue("midi", out var midi) ? float.Parse(midi, CultureInfo.InvariantCulture) : preset.Prosody.BaseMidi,
+        },
+        Render = preset.Render with { Steps = options.TryGetValue("steps", out var steps) ? int.Parse(steps, CultureInfo.InvariantCulture) : preset.Render.Steps },
+    };
+    var errors = VoiceValidator.Validate(preset, deps).Where(i => i.Severity == IssueSeverity.Error).ToList();
+    if (errors.Count > 0)
+    {
+        PrintIssues(errors);
+        return 1;
+    }
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    using var tts = new TextToSpeech(preset, deps);
+    var audio = tts.Render(Required(options, "text"), w => Log.Warning("Word {Word}: unsupported phonemes [{Rejected}]", w.Text, string.Join(" ", w.Rejected)));
+    var outPath = Required(options, "out");
+    Wav.WriteMono16(outPath, audio, tts.SampleRate);
+    Log.Information("Wrote {Path}: {Seconds:F2} s of audio in {Elapsed} ms", outPath, audio.Length / (double)tts.SampleRate, sw.ElapsedMilliseconds);
+    return 0;
+}
+
+static int RenderPhonemes(Dictionary<string, string> options)
 {
     var acousticFiles = DsModelFiles.Load(Required(options, "acoustic"));
-    var vocoderPath = options.GetValueOrDefault("vocoder") ?? DsVocoder.Locate(acousticFiles, null)
+    var vocoderPath = options.GetValueOrDefault("vocoder") ?? DsVocoder.Locate(acousticFiles, options.GetValueOrDefault("deps"))
         ?? throw new InvalidOperationException("No vocoder found next to the acoustic dsconfig; pass --vocoder.");
     var variance = options.TryGetValue("variance", out var variancePath) ? new DsVariance(DsModelFiles.Load(variancePath)) : null;
     using var synth = new DsSynthesizer(new DsAcoustic(acousticFiles), new DsVocoder(vocoderPath), variance);
 
     var phonemes = Required(options, "phonemes").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-    var durText = options.GetValueOrDefault("dur-ms", "120");
-    var durs = durText.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+    var durs = options.GetValueOrDefault("dur-ms", "120").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
     if (durs.Length != 1 && durs.Length != phonemes.Length)
     {
         throw new ArgumentException($"--dur-ms has {durs.Length} values for {phonemes.Length} phonemes.");
     }
     var phones = phonemes.Select((p, i) => (p, durs.Length == 1 ? durs[0] : durs[i])).ToList();
     var phrase = DsPhrase.FromMilliseconds(phones, synth.FrameMs, float.Parse(options.GetValueOrDefault("midi", "57"), CultureInfo.InvariantCulture));
-    phrase.Speaker = options.GetValueOrDefault("speaker");
-    var settings = new DsRenderSettings { Steps = int.Parse(options.GetValueOrDefault("steps", "20"), CultureInfo.InvariantCulture) };
-
-    var sw = System.Diagnostics.Stopwatch.StartNew();
-    var samples = synth.Render(phrase, settings);
-    var outPath = Required(options, "out");
-    Wav.WriteMono16(outPath, samples, synth.SampleRate);
-    Log.Information("Wrote {Path}: {Seconds:F2} s of audio in {Elapsed} ms", outPath, samples.Length / (double)synth.SampleRate, sw.ElapsedMilliseconds);
+    phrase.Speakers = SpeakerSelection.Same(options.GetValueOrDefault("speaker"));
+    var samples = synth.Render(phrase, new DsRenderSettings { Steps = int.Parse(options.GetValueOrDefault("steps", "20"), CultureInfo.InvariantCulture) });
+    Wav.WriteMono16(Required(options, "out"), samples, synth.SampleRate);
+    return 0;
 }
 
-static void RenderText(Dictionary<string, string> options)
+static void PrintIssues(IEnumerable<VoiceIssue> issues)
 {
-    using var voice = DsVoice.Load(DsVoiceSpec.FromOpenUtauSinger(Required(options, "singer")));
-    if (voice.Duration is null)
+    foreach (var issue in issues)
     {
-        throw new InvalidOperationException("This singer has no dsdur model; DS-only rendering needs one.");
+        Console.WriteLine($"  {issue}");
     }
-    var g2p = voice.CreateG2p(LanguageProfiles.ForLanguage(options.GetValueOrDefault("lang", "ru")));
-    var speaker = options.GetValueOrDefault("speaker");
-    var prosody = new DsOnlySettings
-    {
-        BaseMidi = float.Parse(options.GetValueOrDefault("midi", "57"), CultureInfo.InvariantCulture),
-        Speed = double.Parse(options.GetValueOrDefault("speed", "1.0"), CultureInfo.InvariantCulture),
-    };
-    var settings = new DsRenderSettings { Steps = int.Parse(options.GetValueOrDefault("steps", "20"), CultureInfo.InvariantCulture) };
-    var sw = System.Diagnostics.Stopwatch.StartNew();
-    var audio = new List<float>();
-    var gap = new float[voice.Synthesizer.SampleRate * 3 / 10];
-    foreach (var sentence in TextSplitter.Split(Required(options, "text")))
-    {
-        var layout = PhraseLayout.Build(sentence, g2p);
-        foreach (var word in layout.Words.Where(w => w.Rejected.Length > 0 || w.Phonemes.Length == 0))
-        {
-            Log.Warning("Word {Word}: rejected [{Rejected}]", word.Text, string.Join(" ", word.Rejected));
-        }
-        var timed = DsOnlyProsody.Time(layout, voice.Duration, prosody, speaker);
-        Log.Information("{Phonemes}", string.Join(" ", layout.Phonemes.Skip(1).Select((p, i) => $"{p.Symbol}:{timed.DurationsMs[i + 1]:F0}")));
-        audio.AddRange(PhraseRenderer.Render(timed, voice, speaker, settings));
-        audio.AddRange(gap);
-    }
-    var outPath = Required(options, "out");
-    Wav.WriteMono16(outPath, [.. audio], voice.Synthesizer.SampleRate);
-    Log.Information("Wrote {Path}: {Seconds:F2} s of audio in {Elapsed} ms", outPath, audio.Count / (double)voice.Synthesizer.SampleRate, sw.ElapsedMilliseconds);
 }
+
+static string? Full(string? path) => path is null ? null : Path.GetFullPath(path);
 
 static string Required(Dictionary<string, string> options, string name) =>
     options.TryGetValue(name, out var value) ? value : throw new ArgumentException($"--{name} is required.");

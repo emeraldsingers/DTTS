@@ -8,9 +8,10 @@ namespace DiffTTS.Core.DiffSinger;
 internal static class DsLinguistic
 {
     /// <summary>Phoneme mode: tokens + ph_dur (predict_dur false).</summary>
-    public static (DenseTensor<float> EncoderOut, DenseTensor<bool> XMasks) RunPhonemeMode(DsModelFiles files, InferenceSession session, IReadOnlyList<string> phonemes, long[] phDur)
+    /// <param name="tolerant">Substitute unknown phonemes instead of failing (pitch models with an older phoneme set).</param>
+    public static (DenseTensor<float> EncoderOut, DenseTensor<bool> XMasks) RunPhonemeMode(DsModelFiles files, InferenceSession session, IReadOnlyList<string> phonemes, long[] phDur, bool tolerant = false)
     {
-        var feed = Base(files, session, phonemes);
+        var feed = Base(files, session, phonemes, tolerant);
         feed.Add("ph_dur", phDur, 1, phDur.Length);
         return Run(feed);
     }
@@ -24,10 +25,11 @@ internal static class DsLinguistic
         return Run(feed);
     }
 
-    private static OnnxFeed Base(DsModelFiles files, InferenceSession session, IReadOnlyList<string> phonemes)
+    private static OnnxFeed Base(DsModelFiles files, InferenceSession session, IReadOnlyList<string> phonemes, bool tolerant = false)
     {
         var feed = new OnnxFeed(session, files.ResolveFile(files.Config.Linguistic, "linguistic"));
-        feed.Add("tokens", phonemes.Select(files.Token).ToArray(), 1, phonemes.Count);
+        Func<string, long> token = tolerant ? files.TokenOrClosest : files.Token;
+        feed.Add("tokens", phonemes.Select(token).ToArray(), 1, phonemes.Count);
         if (files.Config.UseLangId)
         {
             feed.Add("languages", phonemes.Select(files.LanguageId).ToArray(), 1, phonemes.Count);

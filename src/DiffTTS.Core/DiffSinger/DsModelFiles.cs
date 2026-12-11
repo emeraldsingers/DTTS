@@ -50,10 +50,67 @@ public sealed class DsModelFiles
         return PathResolver.ResolveOrThrow(Directory, relative, what);
     }
 
-    public bool HasPhoneme(string phoneme) => Phonemes.ContainsKey(phoneme);
+    /// <summary>Whether the model knows the phoneme under its own name or an alias (<see cref="PhonemeAliases"/>).</summary>
+    public bool HasPhoneme(string phoneme) => TryToken(phoneme, out _);
 
     public long Token(string phoneme) =>
-        Phonemes.TryGetValue(phoneme, out var id) ? id : throw new InvalidDataException($"Phoneme \"{phoneme}\" is not in the phoneme table of {ConfigPath}.");
+        TryToken(phoneme, out var id) ? id : throw new InvalidDataException($"Phoneme \"{phoneme}\" is not in the phoneme table of {ConfigPath}.");
+
+    private bool TryToken(string phoneme, out long id)
+    {
+        if (Phonemes.TryGetValue(phoneme, out var exact))
+        {
+            id = exact;
+            return true;
+        }
+        foreach (var alias in PhonemeAliases.Of(phoneme))
+        {
+            if (Phonemes.TryGetValue(alias, out var aliased))
+            {
+                id = aliased;
+                return true;
+            }
+        }
+        id = 0;
+        return false;
+    }
+
+    /// <summary>
+    /// Token for a phoneme this model may not know (used by pitch models trained on an older phoneme set): the same-language phoneme with the longest common prefix, else SP.
+    /// </summary>
+    public long TokenOrClosest(string phoneme)
+    {
+        if (TryToken(phoneme, out var id))
+        {
+            return id;
+        }
+        var slash = phoneme.IndexOf('/', StringComparison.Ordinal);
+        var lang = slash >= 0 ? phoneme[..(slash + 1)] : "";
+        var best = Phonemes.Keys
+            .Where(k => lang.Length == 0 ? !k.Contains('/', StringComparison.Ordinal) : k.StartsWith(lang, StringComparison.Ordinal))
+            .Select(k => (Key: k, Common: CommonPrefix(k, phoneme)))
+            .Where(x => x.Common > lang.Length)
+            .OrderByDescending(x => x.Common).ThenBy(x => x.Key.Length).ThenBy(x => x.Key, StringComparer.Ordinal)
+            .Select(x => x.Key)
+            .FirstOrDefault() ?? "SP";
+        if (substitutions.Add(phoneme))
+        {
+            Serilog.Log.Warning("{Config} has no phoneme {Phoneme}, using {Substitute}", ConfigPath, phoneme, best);
+        }
+        return Token(best);
+    }
+
+    private readonly HashSet<string> substitutions = [];
+
+    private static int CommonPrefix(string a, string b)
+    {
+        var n = 0;
+        while (n < a.Length && n < b.Length && a[n] == b[n])
+        {
+            n++;
+        }
+        return n;
+    }
 
     /// <summary>Language id of a "lang/phoneme" symbol; 0 for symbols without a prefix (SP, AP, cl). Ported from OpenUtau DiffSingerUtils.PhonemeLanguage.</summary>
     public long LanguageId(string phoneme)

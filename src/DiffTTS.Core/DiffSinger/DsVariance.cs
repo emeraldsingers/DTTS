@@ -74,7 +74,7 @@ public sealed class DsVariance : IDisposable
         }
         if (Files.Speakers is { } speakers)
         {
-            feed.Add("spk_embed", DsSpeakers.ByFrame(speakers, phrase), 1, total, speakers.HiddenSize);
+            feed.Add("spk_embed", DsSpeakers.ByFrame(speakers, phrase, ModelRole.Variance), 1, total, speakers.HiddenSize);
         }
         using var outputs = feed.Run();
         foreach (var name in names)
