@@ -256,16 +256,30 @@ public sealed partial class LineViewModel : ObservableObject
             .Select(t => t.Lang ?? ScriptLanguage.Detect(t.Text, primary, hasKana)).Distinct().Select(l => l.ToUpperInvariant())];
     }
 
-    partial void OnColorChanged(ColorItem? value) => MarkChanged();
-
-    partial void OnProsodyChanged(ProsodyChoice? value)
+    // A combo box writes null to its source while its items are being replaced; the line keeps the previous choice.
+    partial void OnColorChanged(ColorItem? oldValue, ColorItem? newValue)
     {
-        if (value is not null && !syncingEngine)
+        if (newValue is null && oldValue is not null)
         {
-            var owner = library.EngineOf(value);
+            Color = oldValue;
+            return;
+        }
+        MarkChanged();
+    }
+
+    partial void OnProsodyChanged(ProsodyChoice? oldValue, ProsodyChoice? newValue)
+    {
+        if (newValue is null && oldValue is not null && !syncingEngine)
+        {
+            Prosody = oldValue;
+            return;
+        }
+        if (newValue is not null && !syncingEngine)
+        {
+            var owner = library.EngineOf(newValue);
             if (owner != Engine)
             {
-                SetEngine(owner, value);
+                SetEngine(owner, newValue);
             }
         }
         MarkChanged();
@@ -326,8 +340,13 @@ public sealed partial class LineViewModel : ObservableObject
         syncingEngine = false;
     }
 
-    partial void OnLanguageChanged(LanguageChoice? value)
+    partial void OnLanguageChanged(LanguageChoice? oldValue, LanguageChoice? newValue)
     {
+        if (newValue is null && oldValue is not null)
+        {
+            Language = oldValue;
+            return;
+        }
         UpdateBadges();
         MarkChanged();
     }

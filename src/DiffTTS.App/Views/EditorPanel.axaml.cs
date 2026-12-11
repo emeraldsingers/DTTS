@@ -29,6 +29,9 @@ public sealed partial class EditorPanel : UserControl
             Editor.InvalidateVisual();
         };
         Scroller.AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
+        Editor.GestureRecognizers.Add(new PinchGestureRecognizer());
+        Editor.AddHandler(InputElement.PinchEvent, OnPinch);
+        Editor.AddHandler(InputElement.PinchEndedEvent, (_, _) => lastPinch = 1);
         Editor.Edited += phrases => line?.Edit(phrases);
         Editor.CursorRequested += seconds =>
         {
@@ -123,6 +126,27 @@ public sealed partial class EditorPanel : UserControl
         }
     }
 
+    private void ZoomBy(double factor)
+    {
+        if (!Editor.HasTake)
+        {
+            return;
+        }
+        var offset = Editor.Zoom(factor, Scroller.Offset.X + Scroller.Bounds.Width / 2, Scroller.Offset.X);
+        Dispatcher.UIThread.Post(() => Scroller.Offset = new Vector(Math.Max(0, offset), 0), DispatcherPriority.Loaded);
+    }
+
+    private void OnZoomIn(object? sender, RoutedEventArgs e) => ZoomBy(1.4);
+
+    private void OnZoomOut(object? sender, RoutedEventArgs e) => ZoomBy(1 / 1.4);
+
+    private void OnZoomFit(object? sender, RoutedEventArgs e)
+    {
+        Editor.FitTo(Scroller.Bounds.Width);
+        Scroller.Offset = default;
+    }
+
+    /// <summary>Wheel and touchpad: Ctrl (or a pinch reported as Ctrl+scroll) zooms around the pointer, everything else scrolls along the time line.</summary>
     private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
         if (!Editor.HasTake)
@@ -132,13 +156,29 @@ public sealed partial class EditorPanel : UserControl
         e.Handled = true;
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            var viewX = Scroller.Offset.X;
-            var offset = Editor.Zoom(e.Delta.Y > 0 ? 1.18 : 1 / 1.18, e.GetPosition(Editor).X, viewX);
-            Dispatcher.UIThread.Post(() => Scroller.Offset = new Vector(Math.Max(0, offset), 0), DispatcherPriority.Loaded);
+            ZoomAt(Math.Pow(1.18, e.Delta.Y), e.GetPosition(Editor).X);
         }
         else
         {
-            Scroller.Offset = new Vector(Math.Max(0, Scroller.Offset.X - e.Delta.Y * 80), 0);
+            // A touchpad swipe sends X as well as Y; a mouse wheel only Y.
+            Scroller.Offset = new Vector(Math.Max(0, Scroller.Offset.X - (e.Delta.X + e.Delta.Y) * 80), 0);
+        }
+    }
+
+    private void ZoomAt(double factor, double anchorX)
+    {
+        var offset = Editor.Zoom(factor, anchorX, Scroller.Offset.X);
+        Dispatcher.UIThread.Post(() => Scroller.Offset = new Vector(Math.Max(0, offset), 0), DispatcherPriority.Loaded);
+    }
+
+    private double lastPinch = 1;
+
+    private void OnPinch(object? sender, PinchEventArgs e)
+    {
+        if (Editor.HasTake && e.Scale > 0)
+        {
+            ZoomAt(e.Scale / lastPinch, e.ScaleOrigin.X);
+            lastPinch = e.Scale;
         }
     }
 

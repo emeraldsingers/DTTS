@@ -108,5 +108,9 @@
   <x:String x:Key="Dialog.Wav">WAV</x:String>
   <x:String x:Key="Dialog.PickSinger">Папка сингера DiffSinger (с character.yaml и dsconfig.yaml)</x:String>
 
+  <x:String x:Key="Editor.Hint">Ctrl + колесо — масштаб, колесо — прокрутка, двойной клик по фонеме или слову — правка, ручки внизу — высота</x:String>
+  <x:String x:Key="Editor.ZoomIn">Приблизить</x:String>
+  <x:String x:Key="Editor.ZoomOut">Отдалить</x:String>
+  <x:String x:Key="Editor.ZoomFit">Вписать всю строку</x:String>
   <x:String x:Key="Editor.Empty">Выбери строку и сделай рендер, чтобы править фонемы</x:String>
 </ResourceDictionary>
