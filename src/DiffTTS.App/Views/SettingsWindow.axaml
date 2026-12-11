@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DiffTTS.App.ViewModels"
+        x:Class="DiffTTS.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="{DynamicResource Settings.Title}"
+        Width="420" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="4">
+    <TextBlock Classes="caption" Text="{DynamicResource Settings.Runner}" />
+    <ComboBox ItemsSource="{Binding Runners}" SelectedItem="{Binding Runner}" HorizontalAlignment="Stretch" />
+    <TextBlock Classes="caption" Text="{DynamicResource Settings.Gpu}" />
+    <NumericUpDown Minimum="0" Maximum="16" Increment="1" Value="{Binding GpuDevice}" FormatString="0" />
+    <TextBlock Classes="caption" Text="{DynamicResource Settings.Steps}" />
+    <NumericUpDown Minimum="1" Maximum="200" Increment="1" Value="{Binding Steps}" FormatString="0" />
+    <DockPanel Margin="0,8,0,0">
+      <TextBlock DockPanel.Dock="Right" Text="{Binding Depth, StringFormat={}{0:F2}}" />
+      <TextBlock Text="{DynamicResource Settings.Depth}" />
+    </DockPanel>
+    <Slider Minimum="0.1" Maximum="1" Value="{Binding Depth}" SmallChange="0.05" />
+    <TextBlock Classes="caption" Text="{DynamicResource Settings.ParamsSide}" />
+    <ComboBox ItemsSource="{Binding ParameterSides}" SelectedItem="{Binding ParametersSide}" HorizontalAlignment="Stretch" />
+    <TextBlock Classes="caption" Text="{DynamicResource Settings.PortraitSide}" />
+    <ComboBox ItemsSource="{Binding PortraitSides}" SelectedItem="{Binding PortraitSide}" HorizontalAlignment="Stretch" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
+      <Button Content="{DynamicResource Settings.Ok}" IsDefault="True" Click="OnOk" MinWidth="80" />
+      <Button Content="{DynamicResource Settings.Cancel}" IsCancel="True" Click="OnCancel" MinWidth="80" />
+    </StackPanel>
+  </StackPanel>
+</Window>

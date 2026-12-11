@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/DiffTTS.App/DiffTTS.App.csproj" />
     <Project Path="src/DiffTTS.Cli/DiffTTS.Cli.csproj" />
     <Project Path="src/DiffTTS.Core/DiffTTS.Core.csproj" />
     <Project Path="src/DiffTTS.QwenHost/DiffTTS.QwenHost.csproj" />

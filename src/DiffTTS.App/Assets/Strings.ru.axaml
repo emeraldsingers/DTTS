@@ -1,0 +1,82 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="App.Title">DiffTTS</x:String>
+
+  <x:String x:Key="Tool.PlayAll">▶ Всё</x:String>
+  <x:String x:Key="Tool.Stop">■ Стоп</x:String>
+  <x:String x:Key="Tool.RenderAll">Рендер всех</x:String>
+  <x:String x:Key="Tool.AddLine">+ Строка</x:String>
+  <x:String x:Key="Tool.RemoveLine">Удалить строку</x:String>
+  <x:String x:Key="Tool.MoveUp">↑</x:String>
+  <x:String x:Key="Tool.MoveDown">↓</x:String>
+  <x:String x:Key="Tool.Open">Открыть</x:String>
+  <x:String x:Key="Tool.Save">Сохранить</x:String>
+  <x:String x:Key="Tool.Export">Экспорт WAV</x:String>
+  <x:String x:Key="Tool.AddVoice">+ Голос</x:String>
+  <x:String x:Key="Tool.Settings">Настройки</x:String>
+  <x:String x:Key="Tool.SwapParams">⇄ Панель</x:String>
+  <x:String x:Key="Tool.SwapPortrait">⇄ Портрет</x:String>
+
+  <x:String x:Key="Line.Placeholder">Текст строки. Enter — новая строка</x:String>
+  <x:String x:Key="Line.Play">▶</x:String>
+  <x:String x:Key="Line.Remove">✕</x:String>
+
+  <x:String x:Key="Param.Voice">Голос</x:String>
+  <x:String x:Key="Param.Color">Цвет голоса</x:String>
+  <x:String x:Key="Param.Language">Язык</x:String>
+  <x:String x:Key="Param.Prosody">Ритм и интонация</x:String>
+  <x:String x:Key="Param.Speed">Скорость</x:String>
+  <x:String x:Key="Param.Pitch">Высота, полутоны</x:String>
+  <x:String x:Key="Param.Range">Интонация</x:String>
+  <x:String x:Key="Param.Volume">Громкость</x:String>
+  <x:String x:Key="Param.Pause">Пауза после, мс</x:String>
+  <x:String x:Key="Param.Steps">Шаги акустика (0 — из настроек)</x:String>
+  <x:String x:Key="Param.RenderLine">Рендер строки</x:String>
+  <x:String x:Key="Param.ApplyToAll">Применить ко всем строкам</x:String>
+  <x:String x:Key="Param.NoSelection">Выбери строку</x:String>
+
+  <x:String x:Key="Settings.Title">Настройки</x:String>
+  <x:String x:Key="Settings.Runner">Устройство</x:String>
+  <x:String x:Key="Settings.Gpu">Номер видеокарты</x:String>
+  <x:String x:Key="Settings.Steps">Шаги акустика по умолчанию</x:String>
+  <x:String x:Key="Settings.Depth">Depth (глубина диффузии)</x:String>
+  <x:String x:Key="Settings.ParamsSide">Панель параметров</x:String>
+  <x:String x:Key="Settings.PortraitSide">Портрет</x:String>
+  <x:String x:Key="Settings.Ok">OK</x:String>
+  <x:String x:Key="Settings.Cancel">Отмена</x:String>
+  <x:String x:Key="Side.Left">Слева</x:String>
+  <x:String x:Key="Side.Right">Справа</x:String>
+  <x:String x:Key="Side.Hidden">Скрыт</x:String>
+
+  <x:String x:Key="Prosody.DsOnly">Только DiffSinger (без ТТС)</x:String>
+
+  <x:String x:Key="Lang.auto">Авто (по тексту)</x:String>
+  <x:String x:Key="Lang.ru">Русский</x:String>
+  <x:String x:Key="Lang.en">Английский</x:String>
+  <x:String x:Key="Lang.ja">Японский</x:String>
+  <x:String x:Key="Lang.zh">Китайский</x:String>
+  <x:String x:Key="Lang.ko">Корейский</x:String>
+  <x:String x:Key="Lang.es">Испанский</x:String>
+  <x:String x:Key="Lang.fr">Французский</x:String>
+  <x:String x:Key="Lang.de">Немецкий</x:String>
+  <x:String x:Key="Lang.it">Итальянский</x:String>
+  <x:String x:Key="Lang.pt">Португальский</x:String>
+
+  <x:String x:Key="Status.NoVoices">Нет голосов. Нажми «+ Голос» и выбери папку сингера DiffSinger.</x:String>
+  <x:String x:Key="Status.Ready">Готово. Устройство: {0}</x:String>
+  <x:String x:Key="Status.Rendered">{0:F1} с</x:String>
+  <x:String x:Key="Status.Changed">изменено</x:String>
+  <x:String x:Key="Status.Rendering">рендер…</x:String>
+  <x:String x:Key="Status.RenderingLine">Рендер строки {0} ({1})…</x:String>
+  <x:String x:Key="Status.RenderedLine">Строка {0} готова за {1:F1} с</x:String>
+  <x:String x:Key="Status.Empty">пустая строка</x:String>
+  <x:String x:Key="Status.Error">Ошибка: {0}</x:String>
+  <x:String x:Key="Status.Exported">Сохранено в {0}</x:String>
+  <x:String x:Key="Status.Saved">Сценарий сохранён: {0}</x:String>
+  <x:String x:Key="Status.Opened">Открыт сценарий: {0}</x:String>
+  <x:String x:Key="Status.VoiceAdded">Добавлен голос {0}</x:String>
+
+  <x:String x:Key="Dialog.Script">Сценарий DiffTTS</x:String>
+  <x:String x:Key="Dialog.Wav">WAV</x:String>
+  <x:String x:Key="Dialog.PickSinger">Папка сингера DiffSinger (с character.yaml и dsconfig.yaml)</x:String>
+</ResourceDictionary>

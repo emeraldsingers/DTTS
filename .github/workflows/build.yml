@@ -25,9 +25,10 @@ jobs:
           python-version: "3.10"
       - name: Fetch G2P packs
         run: python -I tools/fetch_g2p.py
-      - name: Publish
-        # TODO(phase 4): publish src/DiffTTS.App instead of the CLI once the GUI exists.
-        run: dotnet publish src/DiffTTS.Cli -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}
+      - name: Publish app and CLI
+        run: |
+          dotnet publish src/DiffTTS.App -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}
+          dotnet publish src/DiffTTS.Cli -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}
       - name: Publish TTS hosts
         # Separate folders: sherpa-onnx and the Qwen3-TTS package bring their own onnxruntime.
         run: |
