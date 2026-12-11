@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using DiffTTS.Core.Voices;
 using Serilog;
@@ -42,6 +43,9 @@ public sealed class VoiceItem
             Log.Warning(e, "Could not read the models of {Voice}", preset.Name);
             Languages = [preset.Language];
         }
+        var hue = HueOf(preset.Name);
+        Chip = new SolidColorBrush(new HslColor(1, hue, 0.55, 0.56).ToRgb());
+        Soft = new SolidColorBrush(new HslColor(0.3, hue, 0.55, 0.56).ToRgb());
         DefaultColor = Colors.FirstOrDefault(c => c.Speaker is not null && own is not null && string.Equals(LastSegment(c.Speaker), LastSegment(own), StringComparison.OrdinalIgnoreCase)) ?? Colors[0];
     }
 
@@ -54,11 +58,26 @@ public sealed class VoiceItem
     public double PortraitOpacity => Singer?.PortraitOpacity is > 0 and var o ? Math.Max(o, 0.35) : 1.0;
     public IReadOnlyList<ColorItem> Colors { get; }
 
+    /// <summary>Stable color of the voice for chips and row stripes, and a see-through version for backgrounds.</summary>
+    public IBrush Chip { get; }
+    public IBrush Soft { get; }
+
     /// <summary>Languages of the acoustic model.</summary>
     public IReadOnlyList<string> Languages { get; }
     public ColorItem DefaultColor { get; }
 
     public override string ToString() => Name;
+
+    /// <summary>Hue in degrees from the name (FNV-1a), the same on every run.</summary>
+    private static double HueOf(string name)
+    {
+        var hash = 2166136261u;
+        foreach (var c in name)
+        {
+            hash = (hash ^ c) * 16777619u;
+        }
+        return hash % 360;
+    }
 
     private static string LastSegment(string speaker) => speaker.Replace('\\', '/').Split('/')[^1];
 

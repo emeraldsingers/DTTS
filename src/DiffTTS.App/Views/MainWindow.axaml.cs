@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DiffTTS.App.Services;
@@ -22,7 +24,8 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Dev check: DIFFTTS_SNAPSHOT=&lt;png&gt; saves an image of this window a few seconds after start and quits.
-    /// DIFFTTS_SNAPSHOT_EXPORT=&lt;wav&gt; first renders every line and exports the mix.
+    /// DIFFTTS_SNAPSHOT_THEME=light|dark and DIFFTTS_SNAPSHOT_SELECT=&lt;line index&gt; set the theme and the selected line first.
+    /// DIFFTTS_SNAPSHOT_EXPORT=&lt;wav&gt; renders every line and exports the mix.
     /// </summary>
     protected override async void OnOpened(EventArgs e)
     {
@@ -30,6 +33,14 @@ public sealed partial class MainWindow : Window
         if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT") is not { Length: > 0 } path)
         {
             return;
+        }
+        if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_THEME") is { Length: > 0 } theme)
+        {
+            Model.Settings = Model.Settings with { Theme = theme == "light" ? AppTheme.Light : AppTheme.Dark };
+        }
+        if (int.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_SELECT"), out var select) && select >= 0 && select < Model.Lines.Count)
+        {
+            Model.SelectedLine = Model.Lines[select];
         }
         if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_EXPORT") is { Length: > 0 } wav)
         {
@@ -50,7 +61,7 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainViewModel model)
         {
             model.PropertyChanged += OnModelChanged;
-            ArrangePanels(model.Settings);
+            Apply(model.Settings);
         }
     }
 
@@ -58,33 +69,43 @@ public sealed partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(MainViewModel.Settings))
         {
-            ArrangePanels(Model.Settings);
+            Apply(Model.Settings);
         }
     }
 
-    /// <summary>Puts the portrait and the parameter panel on the chosen sides of the lines; the portrait sits outside when both share a side.</summary>
+    private void Apply(AppSettings settings)
+    {
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeVariant = settings.Theme == AppTheme.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        }
+        ArrangePanels(settings);
+    }
+
+    /// <summary>Puts the voice rail and the inspector on the chosen sides of the script.</summary>
     private void ArrangePanels(AppSettings settings)
     {
         var left = new List<Control>();
         var right = new List<Control>();
-        if (settings.PortraitSide == PanelSide.Left)
-        {
-            left.Add(PortraitPanel);
-        }
-        (settings.ParametersSide == PanelSide.Left ? left : right).Add(ParamsPanel);
-        if (settings.PortraitSide == PanelSide.Right)
-        {
-            right.Add(PortraitPanel);
-        }
-        PortraitPanel.IsVisible = settings.PortraitSide != PanelSide.Hidden;
-        // A hidden panel must still point at an existing column, or Grid measuring fails.
-        Grid.SetColumn(PortraitPanel, 0);
-        var order = left.Append(LinesPanel).Concat(right).ToList();
+        (settings.RailSide == PanelSide.Left ? left : right).Add(RailPanel);
+        (settings.InspectorSide == PanelSide.Left ? left : right).Add(InspectorPanel);
+        var order = left.Append(ScriptPanel).Concat(right).ToList();
         Body.ColumnDefinitions.Clear();
         foreach (var (panel, column) in order.Select((p, i) => (p, i)))
         {
-            Body.ColumnDefinitions.Add(new ColumnDefinition(panel == LinesPanel ? GridLength.Star : GridLength.Auto));
+            Body.ColumnDefinitions.Add(new ColumnDefinition(panel == ScriptPanel ? GridLength.Star : GridLength.Auto));
             Grid.SetColumn(panel, column);
+        }
+        // The border that separates a panel from the script faces the script.
+        RailPanel.BorderThickness = settings.RailSide == PanelSide.Left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+        InspectorPanel.BorderThickness = settings.InspectorSide == PanelSide.Left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+    }
+
+    private void OnVoicePicked(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is VoiceItem voice && Model.SelectedLine is { } line && line.Voice != voice)
+        {
+            line.Voice = voice;
         }
     }
 

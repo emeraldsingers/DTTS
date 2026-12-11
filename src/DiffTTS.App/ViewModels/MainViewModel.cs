@@ -19,25 +19,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly AudioPlayer player = new();
     private readonly DispatcherTimer playbackTimer;
     private readonly RenderEngine engine;
+    private double playTotal;
 
     public MainViewModel()
     {
         settings = AppSettings.Load();
         engine = new RenderEngine(settings);
         ReloadVoices();
+        Lines.CollectionChanged += (_, _) => OnPropertyChanged(nameof(NoLines));
         ProsodyChoices = [new ProsodyChoice(Strings.Get("Prosody.DsOnly"), null), .. engine.Catalog.Select(e => new ProsodyChoice(e.Label, e.Voice))];
-        _ = Task.Run(() =>
-        {
-            var voicevox = engine.AddVoicevox();
-            Dispatcher.UIThread.Post(() =>
-            {
-                foreach (var entry in voicevox)
-                {
-                    ProsodyChoices.Add(new ProsodyChoice(entry.Label, entry.Voice));
-                }
-            });
-        });
-        playbackTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) => CheckPlayback());
+        playbackTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => CheckPlayback());
         if (settings.LastScript is { } last && File.Exists(last))
         {
             TryOpen(last);
@@ -46,14 +37,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             AddLine();
         }
-        Status = Voices.Count == 0 ? Strings.Get("Status.NoVoices") : Strings.Format("Status.Ready", OnnxSessions.Runner);
+        Status = Voices.Count == 0 ? Strings.Get("Status.NoVoices") : Strings.Get("Status.Ready");
     }
 
     public ObservableCollection<VoiceItem> Voices { get; } = [];
     public ObservableCollection<LineViewModel> Lines { get; } = [];
+    public bool NoLines => Lines.Count == 0;
     public ObservableCollection<ProsodyChoice> ProsodyChoices { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DeviceText))]
     private AppSettings settings;
 
     [ObservableProperty]
@@ -65,6 +58,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool isPlaying;
+
+    [ObservableProperty]
+    private string timeText = FormatTime(0, 0);
+
+    /// <summary>Playback start inside the selected line, set by the phrase editor.</summary>
+    public double CursorSeconds { get; set; }
+
+    public string DeviceText => Strings.Format("Status.Device", Settings.Runner.ToString().ToUpperInvariant());
 
     [ObservableProperty]
     private string? scriptPath;
@@ -126,16 +127,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void MoveDown() => MoveLine(1);
 
-    /// <summary>Moves the parameter panel to the other side of the lines.</summary>
     [RelayCommand]
-    private void SwapParameters() => UpdateSettings(Settings with { ParametersSide = Settings.ParametersSide == PanelSide.Left ? PanelSide.Right : PanelSide.Left });
+    private void SwapInspector() => UpdateSettings(Settings with { InspectorSide = Settings.InspectorSide == PanelSide.Left ? PanelSide.Right : PanelSide.Left });
 
-    /// <summary>Cycles the portrait: left, right, hidden.</summary>
     [RelayCommand]
-    private void SwapPortrait() => UpdateSettings(Settings with
+    private void SwapRail() => UpdateSettings(Settings with { RailSide = Settings.RailSide == PanelSide.Left ? PanelSide.Right : PanelSide.Left });
+
+    [RelayCommand]
+    private void TogglePortrait() => UpdateSettings(Settings with { ShowPortrait = !Settings.ShowPortrait });
+
+    [RelayCommand]
+    private void ToggleTheme() => UpdateSettings(Settings with { Theme = Settings.Theme == AppTheme.Dark ? AppTheme.Light : AppTheme.Dark });
+
+    /// <summary>Gives the selected line the voice of a rail card.</summary>
+    [RelayCommand]
+    private void PickVoice(VoiceItem? voice)
     {
-        PortraitSide = Settings.PortraitSide switch { PanelSide.Left => PanelSide.Right, PanelSide.Right => PanelSide.Hidden, _ => PanelSide.Left },
-    });
+        if (voice is not null && SelectedLine is { } line)
+        {
+            line.Voice = voice;
+        }
+    }
 
     private void MoveLine(int delta)
     {
@@ -198,12 +210,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Plays from the cursor in the selected line to the end of the script.</summary>
     [RelayCommand]
-    private async Task PlayAll()
+    private async Task Play()
     {
-        if (await MixAll() is { } mix)
+        var first = SelectedLine is { } line ? Lines.IndexOf(line) : 0;
+        if (await MixAll(first) is { } mix)
         {
-            Play(mix.Samples, mix.SampleRate);
+            var skip = Math.Clamp((int)(CursorSeconds * mix.SampleRate), 0, Math.Max(0, mix.Samples.Length - 1));
+            Play(mix.Samples[skip..], mix.SampleRate);
         }
     }
 
@@ -375,9 +390,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task<LineAudio?> MixAll()
+    private async Task<LineAudio?> MixAll(int first = 0)
     {
-        var lines = Lines.Where(l => !string.IsNullOrWhiteSpace(l.Text)).ToList();
+        var lines = Lines.Skip(first).Where(l => !string.IsNullOrWhiteSpace(l.Text)).ToList();
         foreach (var line in lines)
         {
             if (!await Render(line))
@@ -396,18 +411,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void Play(float[] samples, int sampleRate)
     {
         player.Play(samples, sampleRate);
+        playTotal = samples.Length / (double)sampleRate;
         IsPlaying = player.IsPlaying;
+        CheckPlayback();
         playbackTimer.Start();
     }
 
     private void CheckPlayback()
     {
         IsPlaying = player.IsPlaying;
+        TimeText = FormatTime(IsPlaying ? player.Position : 0, playTotal);
         if (!IsPlaying)
         {
             playbackTimer.Stop();
         }
     }
+
+    private static string FormatTime(double seconds, double total) =>
+        FormattableString.Invariant($"{(int)seconds / 60:00}:{seconds % 60:00.0} / {(int)total / 60:00}:{total % 60:00.0}");
 
     public void Dispose()
     {

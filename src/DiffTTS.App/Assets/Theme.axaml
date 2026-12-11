@@ -1,0 +1,48 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Neutral grays and one accent; voice colors are made per voice in code. -->
+  <!-- Fluent controls take their accent from these keys; the platform accent is not used. -->
+  <Color x:Key="SystemAccentColor">#4A88E8</Color>
+  <Color x:Key="SystemAccentColorLight1">#7DB0FF</Color>
+  <Color x:Key="SystemAccentColorLight2">#5B9BFF</Color>
+  <Color x:Key="SystemAccentColorLight3">#3F83F0</Color>
+  <Color x:Key="SystemAccentColorDark1">#2F6FE0</Color>
+  <Color x:Key="SystemAccentColorDark2">#2459B8</Color>
+  <Color x:Key="SystemAccentColorDark3">#1B4590</Color>
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="Color.Accent">#5B9BFF</Color>
+      <SolidColorBrush x:Key="Brush.Accent" Color="#5B9BFF" />
+      <SolidColorBrush x:Key="Brush.AccentSoft" Color="#335B9BFF" />
+      <SolidColorBrush x:Key="Brush.OnAccent" Color="#0B1A33" />
+      <SolidColorBrush x:Key="Brush.Bg0" Color="#18181B" />
+      <SolidColorBrush x:Key="Brush.Bg1" Color="#212125" />
+      <SolidColorBrush x:Key="Brush.Bg2" Color="#2A2A2F" />
+      <SolidColorBrush x:Key="Brush.Bg3" Color="#34343A" />
+      <SolidColorBrush x:Key="Brush.Line" Color="#35353B" />
+      <SolidColorBrush x:Key="Brush.Text" Color="#E8E8EB" />
+      <SolidColorBrush x:Key="Brush.TextDim" Color="#9C9CA6" />
+      <SolidColorBrush x:Key="Brush.Selected" Color="#2B3547" />
+      <SolidColorBrush x:Key="Brush.Grid" Color="#26262B" />
+      <SolidColorBrush x:Key="Brush.GridStrong" Color="#303037" />
+      <SolidColorBrush x:Key="Brush.Cursor" Color="#FFB547" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="Color.Accent">#2F6FE0</Color>
+      <SolidColorBrush x:Key="Brush.Accent" Color="#2F6FE0" />
+      <SolidColorBrush x:Key="Brush.AccentSoft" Color="#262F6FE0" />
+      <SolidColorBrush x:Key="Brush.OnAccent" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Bg0" Color="#EFEFF2" />
+      <SolidColorBrush x:Key="Brush.Bg1" Color="#FAFAFB" />
+      <SolidColorBrush x:Key="Brush.Bg2" Color="#E8E8EC" />
+      <SolidColorBrush x:Key="Brush.Bg3" Color="#DADAE0" />
+      <SolidColorBrush x:Key="Brush.Line" Color="#D2D2D9" />
+      <SolidColorBrush x:Key="Brush.Text" Color="#1D1D21" />
+      <SolidColorBrush x:Key="Brush.TextDim" Color="#6B6B75" />
+      <SolidColorBrush x:Key="Brush.Selected" Color="#DCE7FA" />
+      <SolidColorBrush x:Key="Brush.Grid" Color="#E4E4E9" />
+      <SolidColorBrush x:Key="Brush.GridStrong" Color="#D6D6DD" />
+      <SolidColorBrush x:Key="Brush.Cursor" Color="#D9740B" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
