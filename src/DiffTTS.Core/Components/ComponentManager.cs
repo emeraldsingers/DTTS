@@ -453,6 +453,7 @@ public sealed class ComponentManager : IDisposable
     {
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private long last = -1000;
+        private InstallStage? lastStage;
 
         public void Report(InstallStage stage, string? item, long done, long total, bool always = false)
         {
@@ -461,11 +462,12 @@ public sealed class ComponentManager : IDisposable
                 return;
             }
             var now = clock.ElapsedMilliseconds;
-            if (!always && now - last < 100 && done < total)
+            if (!always && lastStage == stage && now - last < 100 && done < total)
             {
                 return;
             }
             last = now;
+            lastStage = stage;
             progress.Report(new InstallProgress(id, stage, item, done, total));
         }
     }

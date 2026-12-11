@@ -1,9 +1,9 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using Serilog;
 using SharpCompress.Archives;
-using SharpCompress.Common;
-using SharpCompress.Readers;
+using SharpCompress.Compressors.BZip2;
 
 namespace DiffTTS.Core.Components;
 
@@ -59,13 +59,28 @@ public static class ArchiveExtractor
 
     private static void ExtractTar(VolumeStream source, Sink sink, Action<long, long>? progress, CancellationToken ct)
     {
-        using var reader = ReaderFactory.Open(source);
-        while (reader.MoveToNextEntry())
+        // SharpCompress only decompresses bzip2 here; the BCL tar reader keeps file modes and links.
+        using var bzip2 = new BZip2Stream(source, SharpCompress.Compressors.CompressionMode.Decompress, decompressConcatenated: true);
+        using var tar = new TarReader(bzip2);
+        while (tar.GetNextEntry() is { } entry)
         {
             ct.ThrowIfCancellationRequested();
-            var entry = reader.Entry;
-            using var content = entry.IsDirectory || entry.LinkTarget is not null ? null : reader.OpenEntryStream();
-            sink.Add(entry.Key ?? "", entry.IsDirectory, entry.LinkTarget, entry.Attrib is { } attrib ? attrib & 0xFFF : 0, content, ct);
+            var mode = (int)entry.Mode;
+            switch (entry.EntryType)
+            {
+                case TarEntryType.Directory:
+                    sink.Add(entry.Name, true, null, 0, null, ct);
+                    break;
+                case TarEntryType.SymbolicLink:
+                    sink.Add(entry.Name, false, entry.LinkName, 0, null, ct);
+                    break;
+                case TarEntryType.RegularFile or TarEntryType.V7RegularFile:
+                    sink.Add(entry.Name, false, null, mode, entry.DataStream, ct);
+                    break;
+                default:
+                    Log.Warning("Skipped tar entry {Entry} of type {Type}.", entry.Name, entry.EntryType);
+                    break;
+            }
             progress?.Invoke(source.Position, source.Length);
         }
     }
@@ -79,12 +94,10 @@ public static class ArchiveExtractor
         {
             ct.ThrowIfCancellationRequested();
             var entry = reader.Entry;
-            var attributes = entry.Attrib ?? 0;
-            // 7-Zip stores the Unix mode in the high half when the 0x8000 flag is set.
-            var mode = (attributes & 0x8000) != 0 ? (attributes >> 16) & 0xFFF : 0;
+            // SharpCompress does not report Unix modes of 7z entries; executables are listed in the manifest instead.
             var isLink = entry.LinkTarget is not null;
             using var content = entry.IsDirectory || isLink ? null : reader.OpenEntryStream();
-            sink.Add(entry.Key ?? "", entry.IsDirectory, entry.LinkTarget, mode, content, ct);
+            sink.Add(entry.Key ?? "", entry.IsDirectory, entry.LinkTarget, 0, content, ct);
             progress?.Invoke(source.Position, source.Length);
         }
     }

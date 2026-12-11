@@ -12,6 +12,9 @@ public sealed class FileDownloader(HttpClient http)
     private const int Attempts = 4;
     private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(60);
 
+    /// <summary>Pause before the first retry; it grows with every attempt.</summary>
+    public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(2);
+
     /// <summary>Called with the bytes written so far to the file (including bytes that were already there) and the hashed share while an existing part is re-read.</summary>
     public delegate void Report(long fileBytes, bool verifying);
 
@@ -57,7 +60,7 @@ public sealed class FileDownloader(HttpClient http)
             catch (Exception e) when (attempt < Attempts && !ct.IsCancellationRequested && e is HttpRequestException or IOException or TimeoutException or OperationCanceledException)
             {
                 Log.Warning("Download of {Url} failed ({Message}); retry {Attempt}/{Attempts} from the partial file.", url, e.Message, attempt, Attempts - 1);
-                await Task.Delay(TimeSpan.FromSeconds(2 * attempt), ct);
+                await Task.Delay(RetryDelay * attempt, ct);
             }
         }
     }
