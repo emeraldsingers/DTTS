@@ -84,27 +84,70 @@ public sealed class TextToSpeech : IDisposable
 {
     private readonly ProsodyServices? services;
 
+    private readonly Dictionary<(string Lang, string? Profile), G2pSet> g2ps = [];
+    private VoicePreset preset;
+
     public TextToSpeech(VoicePreset preset, ProsodyServices? services = null)
     {
-        Preset = preset;
+        this.preset = preset;
         this.services = services;
         Voice = DsVoice.Load(preset.Models.ToSpec(), services?.Paths.OpenUtauDependencies);
-        G2p = new G2pSet(preset.Language, lang => Voice.CreateG2p(
-            lang == preset.Language && preset.G2pProfile is not null ? LanguageProfiles.ByName(preset.G2pProfile) : LanguageProfiles.ForLanguage(lang)));
-        if (services is not null)
+        CheckProsody(preset);
+    }
+
+    /// <summary>
+    /// Settings used by the next render. Can be swapped for a preset with the same models (other speaker, language, prosody or render settings)
+    /// without reloading the models.
+    /// </summary>
+    public VoicePreset Preset
+    {
+        get => preset;
+        set
         {
-            services.Lexicon = G2p;
-        }
-        if ((preset.Prosody.Rhythm is not null || preset.Prosody.Intonation is not null) && services is null)
-        {
-            throw new InvalidOperationException($"Voice {preset.Name} borrows prosody from a TTS voice; prosody services are required.");
+            if (value.Models != preset.Models)
+            {
+                throw new ArgumentException($"Preset {value.Name} uses other models than the loaded voice {preset.Name}.", nameof(value));
+            }
+            CheckProsody(value);
+            preset = value;
         }
     }
 
-    public VoicePreset Preset { get; }
     public DsVoice Voice { get; }
-    public G2pSet G2p { get; }
+
+    /// <summary>G2P for the preset's main language; built once per language and profile.</summary>
+    public G2pSet G2p
+    {
+        get
+        {
+            var key = (preset.Language, preset.G2pProfile);
+            if (!g2ps.TryGetValue(key, out var set))
+            {
+                var (language, profile) = key;
+                set = new G2pSet(language, lang => Voice.CreateG2p(
+                    lang == language && profile is not null ? LanguageProfiles.ByName(profile) : LanguageProfiles.ForLanguage(lang)));
+                g2ps[key] = set;
+            }
+            if (services is not null)
+            {
+                services.Lexicon = set;
+            }
+            return set;
+        }
+    }
+
+    /// <summary>Languages the acoustic model was trained on; a model without a language table speaks the preset's language.</summary>
+    public IReadOnlyCollection<string> Languages => Voice.Synthesizer.Acoustic.Files.Languages.Count > 0 ? [.. Voice.Synthesizer.Acoustic.Files.Languages.Keys] : [preset.Language];
+
     public int SampleRate => Voice.Synthesizer.SampleRate;
+
+    private void CheckProsody(VoicePreset value)
+    {
+        if ((value.Prosody.Rhythm is not null || value.Prosody.Intonation is not null) && services is null)
+        {
+            throw new InvalidOperationException($"Voice {value.Name} borrows prosody from a TTS voice; prosody services are required.");
+        }
+    }
 
     public IReadOnlyList<PhraseLayout> Layout(string text) => [.. TextSplitter.Split(text).Select(s => PhraseLayout.Build(s, G2p))];
 

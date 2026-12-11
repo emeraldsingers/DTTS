@@ -42,6 +42,33 @@ public static class ScriptLanguage
         return candidates[0];
     }
 
+    /// <summary>
+    /// Main language of a text when nobody chose one: the language of the script with the most letters, limited to <paramref name="supported"/>
+    /// (Han without kana is Chinese if supported). Returns <paramref name="fallback"/> when the text has no letters or no supported language matches.
+    /// </summary>
+    public static string GuessPrimary(string text, IReadOnlyCollection<string> supported, string fallback)
+    {
+        var scripts = text.Select(Of).Where(s => s != Script.Other).GroupBy(s => s).OrderByDescending(g => g.Count()).Select(g => g.Key).ToList();
+        if (scripts.Contains(Script.Kana) && scripts.Contains(Script.Han))
+        {
+            scripts.Remove(Script.Han);
+            scripts.Insert(scripts.IndexOf(Script.Kana), Script.Han);
+        }
+        foreach (var script in scripts)
+        {
+            var candidates = script == Script.Han && scripts.Contains(Script.Kana) ? ["ja"] : Languages[script];
+            if (candidates.Contains(fallback))
+            {
+                return fallback;
+            }
+            if (candidates.FirstOrDefault(supported.Contains) is { } lang)
+            {
+                return lang;
+            }
+        }
+        return fallback;
+    }
+
     public static bool HasKana(string text) => text.Any(c => Of(c) == Script.Kana);
 
     private static Script Dominant(string word)

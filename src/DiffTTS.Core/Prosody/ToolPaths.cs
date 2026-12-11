@@ -22,6 +22,12 @@ public sealed record ToolPaths
 
     public string? Rmvpe { get; init; }
 
+    /// <summary>Folders whose subfolders are TTS models (Piper, Kokoro, Qwen3-TTS), listed as prosody sources in the app.</summary>
+    public List<string> TtsModels { get; init; } = [];
+
+    /// <summary>VOICEVOX engine URL; null means the default local port.</summary>
+    public string? Voicevox { get; init; }
+
     /// <summary>Folder with mfa-&lt;lang&gt;.tsv phoneme tables. Default: data/aligners next to the executable.</summary>
     public string? AlignerTables { get; init; }
 
@@ -54,6 +60,7 @@ public sealed record ToolPaths
             MfaRoot = Full(MfaRoot),
             MfaAcoustic = MfaAcoustic.ToDictionary(kv => kv.Key, kv => Full(kv.Value)!),
             Rmvpe = Full(Rmvpe),
+            TtsModels = [.. TtsModels.Select(p => Full(p)!)],
             AlignerTables = Full(AlignerTables) ?? Path.Combine(AppContext.BaseDirectory, "data", "aligners"),
             OpenUtauDependencies = Full(OpenUtauDependencies),
         };
