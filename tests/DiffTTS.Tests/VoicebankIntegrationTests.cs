@@ -1,4 +1,7 @@
 using DiffTTS.Core.DiffSinger;
+using DiffTTS.Core.G2p;
+using DiffTTS.Core.Synthesis;
+using DiffTTS.Core.Text;
 
 namespace DiffTTS.Tests;
 
@@ -42,6 +45,46 @@ public class VoicebankIntegrationTests
         Assert.Equal(phrase.TotalFrames * 512, samples.Length);
         var vowel = samples.AsSpan(samples.Length / 2 - 2048, 4096).ToArray();
         Assert.InRange(EstimateF0(vowel, synth.SampleRate), 210, 230);
+    }
+
+    [Fact]
+    public void RussianWordMapsToVoicePhonemesThroughDsdict()
+    {
+        if (Bank is null)
+        {
+            return;
+        }
+        var dur = DsModelFiles.Load(Path.Combine(Bank, "singers/emerald/dsdur/dsconfig.yaml"));
+        var g2p = new DsG2p(dur.Directory, LanguageProfiles.ForLanguage("ru"), dur.HasPhoneme, dur.Config.UseLangId);
+        Assert.EndsWith("dsdict-ru.yaml", g2p.DictionaryPath);
+        var word = g2p.Word(TestText.Get("ru_privet"));
+        // dsdict-ru maps unstressed "i" to ru/E.
+        Assert.Equal(["ru/p", "ru/rj", "ru/E", "ru/vj", "ru/e", "ru/t"], word.Phonemes);
+        Assert.Empty(word.Rejected);
+        Assert.True(g2p.IsVowel("ru/e"));
+        Assert.False(g2p.IsVowel("ru/t"));
+        Assert.Equal(["ru/a", "SP"], g2p.Hint("a SP bogus").Phonemes);
+    }
+
+    [Fact]
+    public void RendersRussianTextWithDurationAndPitchModels()
+    {
+        if (Bank is null)
+        {
+            return;
+        }
+        using var voice = DsVoice.Load(DsVoiceSpec.FromOpenUtauSinger(Path.Combine(Bank, "singers/asoqwer")));
+        Assert.NotNull(voice.Pitch);
+        var g2p = voice.CreateG2p(LanguageProfiles.ForLanguage("ru"));
+        var sentence = Assert.Single(TextSplitter.Split(TestText.Get("ru_privet") + "!"));
+        var timed = DsOnlyProsody.Time(PhraseLayout.Build(sentence, g2p), voice.Duration!, new DsOnlySettings { BaseMidi = 50 }, null);
+        Assert.All(timed.DurationsMs.Skip(1), ms => Assert.InRange(ms, 20, 400));
+        var settings = new DsRenderSettings { Steps = 4, PitchSteps = 4, VarianceSteps = 4 };
+        var phrase = PhraseRenderer.ToFrames(timed, voice, null, settings);
+        var voicedPitch = phrase.PitchMidi[(phrase.TotalFrames / 3)..(2 * phrase.TotalFrames / 3)];
+        Assert.InRange(voicedPitch.Average(), 44, 56);
+        var samples = voice.Synthesizer.Render(phrase, settings);
+        Assert.Equal(phrase.TotalFrames * 512, samples.Length);
     }
 
     private static double EstimateF0(float[] x, int sampleRate)

@@ -1,5 +1,8 @@
 ﻿using DiffTTS.Core.Audio;
 using DiffTTS.Core.DiffSinger;
+using DiffTTS.Core.G2p;
+using DiffTTS.Core.Synthesis;
+using DiffTTS.Core.Text;
 using DiffTTS.Core.Onnx;
 using Serilog;
 using System.Globalization;
@@ -10,6 +13,8 @@ if (args.Length == 0 || args[0] is "-h" or "--help")
 {
     Console.WriteLine("""
         Usage:
+          difftts render --singer <OpenUtau singer dir> --text "..." [--lang ru] [--speaker name] [--midi 57] [--speed 1.0]
+                         [--steps 20] [--runner cpu|cuda|directml] --out out.wav
           difftts render-phonemes --acoustic <dsconfig.yaml> [--variance <dsconfig.yaml>] [--vocoder <vocoder.yaml>]
                                   --phonemes "SP ru/p ru/rr ..." [--dur-ms 120 | --dur-ms "80,120,..."] [--midi 57]
                                   [--speaker name] [--steps 20] [--runner cpu|cuda|directml] --out out.wav
@@ -22,6 +27,9 @@ OnnxSessions.Runner = Enum.Parse<OnnxRunner>(options.GetValueOrDefault("runner",
 
 switch (args[0])
 {
+    case "render":
+        RenderText(options);
+        return 0;
     case "render-phonemes":
         RenderPhonemes(options);
         return 0;
@@ -55,6 +63,41 @@ static void RenderPhonemes(Dictionary<string, string> options)
     var outPath = Required(options, "out");
     Wav.WriteMono16(outPath, samples, synth.SampleRate);
     Log.Information("Wrote {Path}: {Seconds:F2} s of audio in {Elapsed} ms", outPath, samples.Length / (double)synth.SampleRate, sw.ElapsedMilliseconds);
+}
+
+static void RenderText(Dictionary<string, string> options)
+{
+    using var voice = DsVoice.Load(DsVoiceSpec.FromOpenUtauSinger(Required(options, "singer")));
+    if (voice.Duration is null)
+    {
+        throw new InvalidOperationException("This singer has no dsdur model; DS-only rendering needs one.");
+    }
+    var g2p = voice.CreateG2p(LanguageProfiles.ForLanguage(options.GetValueOrDefault("lang", "ru")));
+    var speaker = options.GetValueOrDefault("speaker");
+    var prosody = new DsOnlySettings
+    {
+        BaseMidi = float.Parse(options.GetValueOrDefault("midi", "57"), CultureInfo.InvariantCulture),
+        Speed = double.Parse(options.GetValueOrDefault("speed", "1.0"), CultureInfo.InvariantCulture),
+    };
+    var settings = new DsRenderSettings { Steps = int.Parse(options.GetValueOrDefault("steps", "20"), CultureInfo.InvariantCulture) };
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var audio = new List<float>();
+    var gap = new float[voice.Synthesizer.SampleRate * 3 / 10];
+    foreach (var sentence in TextSplitter.Split(Required(options, "text")))
+    {
+        var layout = PhraseLayout.Build(sentence, g2p);
+        foreach (var word in layout.Words.Where(w => w.Rejected.Length > 0 || w.Phonemes.Length == 0))
+        {
+            Log.Warning("Word {Word}: rejected [{Rejected}]", word.Text, string.Join(" ", word.Rejected));
+        }
+        var timed = DsOnlyProsody.Time(layout, voice.Duration, prosody, speaker);
+        Log.Information("{Phonemes}", string.Join(" ", layout.Phonemes.Skip(1).Select((p, i) => $"{p.Symbol}:{timed.DurationsMs[i + 1]:F0}")));
+        audio.AddRange(PhraseRenderer.Render(timed, voice, speaker, settings));
+        audio.AddRange(gap);
+    }
+    var outPath = Required(options, "out");
+    Wav.WriteMono16(outPath, [.. audio], voice.Synthesizer.SampleRate);
+    Log.Information("Wrote {Path}: {Seconds:F2} s of audio in {Elapsed} ms", outPath, audio.Count / (double)voice.Synthesizer.SampleRate, sw.ElapsedMilliseconds);
 }
 
 static string Required(Dictionary<string, string> options, string name) =>

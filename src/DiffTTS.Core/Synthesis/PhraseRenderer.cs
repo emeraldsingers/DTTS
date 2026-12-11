@@ -1,0 +1,69 @@
+using DiffTTS.Core.DiffSinger;
+
+namespace DiffTTS.Core.Synthesis;
+
+/// <summary>Lays a timed phrase onto the frame grid, builds pitch and renders audio.</summary>
+public static class PhraseRenderer
+{
+    public static DsPhrase ToFrames(TimedPhrase timed, DsVoice voice, string? speaker, DsRenderSettings settings)
+    {
+        var layout = timed.Layout;
+        var frameMs = voice.Synthesizer.FrameMs;
+        // The leading SP of group 0 is model context only; the 8 head frames already give silence.
+        var rendered = Enumerable.Range(1, layout.Phonemes.Count - 1).ToList();
+        var phrase = DsPhrase.FromMilliseconds([.. rendered.Select(i => (layout.Phonemes[i].Symbol, timed.DurationsMs[i]))], frameMs, timed.GroupMidi[0]);
+        phrase.Speaker = speaker;
+
+        var notes = Notes(timed, phrase);
+        phrase.PitchMidi = voice.Pitch is { } pitchModel
+            ? pitchModel.Predict(phrase, notes, null, settings.PitchSteps)
+            : SmoothSteps(notes, 6);
+        return phrase;
+    }
+
+    public static float[] Render(TimedPhrase timed, DsVoice voice, string? speaker, DsRenderSettings settings) =>
+        voice.Synthesizer.Render(ToFrames(timed, voice, speaker, settings), settings);
+
+    /// <summary>One note per group from its first phoneme; the head padding and group 0 consonants form a leading rest, like OpenUtau's PaddedNoteTimeline.</summary>
+    private static DsNotes Notes(TimedPhrase timed, DsPhrase phrase)
+    {
+        var layout = timed.Layout;
+        // Segment k of the phrase is layout phoneme k (head SP is segment 0, layout phoneme 0 is the dropped SP).
+        var midi = new List<float>();
+        var frames = new List<long>();
+        var rest = new List<bool>();
+        for (var g = 0; g < layout.Groups.Count; g++)
+        {
+            var length = layout.Groups[g].PhonemeIndexes.Sum(i => (long)phrase.Segments[i].Frames);
+            midi.Add(timed.GroupMidi[g]);
+            frames.Add(length);
+            rest.Add(g == 0 || layout.Groups[g].IsRest);
+        }
+        midi.Add(timed.GroupMidi[^1]);
+        frames.Add(phrase.Segments[^1].Frames);
+        rest.Add(true);
+        return new DsNotes([.. midi], [.. frames], [.. rest]);
+    }
+
+    private static float[] SmoothSteps(DsNotes notes, int radius)
+    {
+        var steps = new List<float>();
+        for (var n = 0; n < notes.Midi.Length; n++)
+        {
+            steps.AddRange(Enumerable.Repeat(notes.Midi[n], (int)notes.Frames[n]));
+        }
+        var result = new float[steps.Count];
+        for (var i = 0; i < result.Length; i++)
+        {
+            var from = Math.Max(0, i - radius);
+            var to = Math.Min(result.Length - 1, i + radius);
+            var sum = 0f;
+            for (var j = from; j <= to; j++)
+            {
+                sum += steps[j];
+            }
+            result[i] = sum / (to - from + 1);
+        }
+        return result;
+    }
+}

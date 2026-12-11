@@ -20,3 +20,6 @@ g2p/*.zip
 *.onnx
 *.emb
 TestResults/
+
+*.md
+*.log

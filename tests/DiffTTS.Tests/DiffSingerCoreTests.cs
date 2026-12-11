@@ -56,7 +56,9 @@ public class DiffSingerCoreTests
             Directory.CreateDirectory(Path.Combine(root.FullName, "Embeds"));
             File.WriteAllText(Path.Combine(root.FullName, "Embeds", "Emerald_Power.emb"), "");
             var resolved = PathResolver.Resolve(Path.Combine(root.FullName, "sub", ".."), "embeds/emerald_Power.emb");
-            Assert.Equal(Path.Combine(root.FullName, "Embeds", "Emerald_Power.emb"), resolved);
+            // Case-insensitive file systems (Windows) find the path as written, so only the target must match.
+            Assert.Equal(Path.Combine(root.FullName, "Embeds", "Emerald_Power.emb"), resolved, ignoreCase: OperatingSystem.IsWindows());
+            Assert.True(File.Exists(resolved));
             Assert.Null(PathResolver.Resolve(root.FullName, "embeds/missing.emb"));
         }
         finally
