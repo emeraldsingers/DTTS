@@ -1,0 +1,17 @@
+{
+  "accent_phrases": [
+    {"moras": [
+      {"text": "キョ", "consonant": "ky", "consonant_length": 0.08, "vowel": "o", "vowel_length": 0.12, "pitch": 5.8},
+      {"text": "ー", "consonant": null, "consonant_length": null, "vowel": "o", "vowel_length": 0.10, "pitch": 5.7},
+      {"text": "ワ", "consonant": "w", "consonant_length": 0.05, "vowel": "a", "vowel_length": 0.10, "pitch": 5.6}],
+     "accent": 1,
+     "pause_mora": {"text": "\u3001", "consonant": null, "consonant_length": null, "vowel": "pau", "vowel_length": 0.30, "pitch": 0},
+     "is_interrogative": false},
+    {"moras": [
+      {"text": "ス", "consonant": "s", "consonant_length": 0.07, "vowel": "U", "vowel_length": 0.05, "pitch": 0},
+      {"text": "ッ", "consonant": null, "consonant_length": null, "vowel": "cl", "vowel_length": 0.06, "pitch": 0},
+      {"text": "ト", "consonant": "t", "consonant_length": 0.04, "vowel": "o", "vowel_length": 0.11, "pitch": 5.5}],
+     "accent": 1, "pause_mora": null, "is_interrogative": false}
+  ],
+  "speedScale": 1.0, "prePhonemeLength": 0.1, "postPhonemeLength": 0.1
+}

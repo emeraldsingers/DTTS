@@ -16,13 +16,23 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
 
     public ToolPaths Paths { get; } = paths;
 
-    public TakeBuilder Takes()
+    public TakeBuilder Takes() => new(ReaderFor);
+
+    /// <summary>VOICEVOX times its own readings; every other engine is timed by MFA.</summary>
+    private IRunReader ReaderFor(TtsVoice voice)
     {
+        rmvpe ??= new Rmvpe(Paths.Rmvpe ?? throw new InvalidOperationException("rmvpe is not set in settings.json."));
+        if (voice.Engine == VoicevoxRunReader.Engine)
+        {
+            return new VoicevoxRunReader(rmvpe, Lexicon);
+        }
         tts ??= new TtsHostClient(Paths.TtsHost!);
         aligner ??= new MfaAligner(Paths);
-        rmvpe ??= new Rmvpe(Paths.Rmvpe ?? throw new InvalidOperationException("rmvpe is not set in settings.json."));
-        return new TakeBuilder(tts, aligner, rmvpe, Aligner);
+        return new MfaRunReader(tts, aligner, rmvpe, Aligner);
     }
+
+    /// <summary>G2P set of the voice being rendered, needed by readers that phonemize the TTS reading themselves.</summary>
+    public G2p.G2pSet? Lexicon { get; set; }
 
     public LanguageAligner Aligner(string language)
     {
@@ -66,6 +76,10 @@ public sealed class TextToSpeech : IDisposable
         Voice = DsVoice.Load(preset.Models.ToSpec(), services?.Paths.OpenUtauDependencies);
         G2p = new G2pSet(preset.Language, lang => Voice.CreateG2p(
             lang == preset.Language && preset.G2pProfile is not null ? LanguageProfiles.ByName(preset.G2pProfile) : LanguageProfiles.ForLanguage(lang)));
+        if (services is not null)
+        {
+            services.Lexicon = G2p;
+        }
         if ((preset.Prosody.Rhythm is not null || preset.Prosody.Intonation is not null) && services is null)
         {
             throw new InvalidOperationException($"Voice {preset.Name} borrows prosody from a TTS voice; prosody services are required.");
@@ -89,17 +103,17 @@ public sealed class TextToSpeech : IDisposable
         {
             var takes = services!.Takes();
             var rhythm = takes.Take(layout, lang => prosody.RhythmFor(lang)!);
-            layout = PhraseLayout.Build(ProsodyTransfer.MatchPauses(layout, rhythm), G2p);
+            layout = PhraseLayout.FromWords(ProsodyTransfer.MatchPauses(layout, rhythm), G2p, layout.EndMark);
             var sameVoices = ProsodyTransfer.LanguageRuns(layout).All(r => prosody.IntonationFor(r.Lang) == prosody.RhythmFor(r.Lang));
             var pitch = sameVoices ? rhythm : takes.Take(layout, lang => prosody.IntonationFor(lang)!);
-            return TtsProsody.Time(layout, rhythm, pitch, services.PhoneMap, prosody.DurationMode, Voice.Duration, settings, durSpeaker);
+            return TtsProsody.Time(layout, rhythm, pitch, prosody.DurationMode, Voice.Duration, settings, durSpeaker);
         }
         var dur = Voice.Duration ?? throw new InvalidOperationException($"Voice {Preset.Name} has no duration model and no TTS rhythm voice.");
         var timed = DsOnlyProsody.Time(layout, dur, settings, durSpeaker);
         if (prosody.Intonation is not null)
         {
             var take = services!.Takes().Take(layout, lang => prosody.IntonationFor(lang)!);
-            timed = timed with { Pitch = ProsodyTransfer.Anchor(ProsodyTransfer.Spans(layout, take, services.PhoneMap), take.F0) };
+            timed = timed with { Pitch = ProsodyTransfer.Anchor(ProsodyTransfer.Spans(layout, take), take.F0) };
         }
         return timed;
     }

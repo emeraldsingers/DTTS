@@ -16,10 +16,12 @@ const string Usage = """
                            [--variance <dsconfig>] [--pitch <dsconfig>] [--dur <dsconfig>] [--vocoder <vocoder.yaml>]
                            [--variance-speaker s] [--pitch-speaker s] [--dur-speaker s] [--midi 57] [--force]
       difftts voice list
+      difftts voicevox styles [--url http://127.0.0.1:50021]
       difftts voice check <name|preset.json>
       difftts render (--voice <name|preset.json> | --singer <dir> [--speaker s] [--lang ru]) --text "..." [--speed 1.0] [--midi 57] --out out.wav
                      [--rhythm <tts>] [--intonation <tts>] [--rhythm-<lang> <tts>] [--intonation-<lang> <tts>] [--dur-mode aligned|groups] [--pitch-mode tts|dsPitch|blend] [--range 1.0]
-        <tts> is engine:modelDir[#speaker], e.g. sherpa-vits:/path/vits-piper-ru_RU-denis-medium, or "ds" for DiffSinger only.
+        <tts> is engine:modelDir[#speaker], e.g. sherpa-vits:/path/vits-piper-ru_RU-denis-medium, sherpa-kokoro:/path/kokoro#3,
+              voicevox:http://127.0.0.1:50021#3 (style id), or "ds" for DiffSinger only.
       difftts render-phonemes --acoustic <dsconfig> [--variance <dsconfig>] [--vocoder <yaml>] --phonemes "..." [--dur-ms 120] [--midi 57] --out out.wav
 
     Common options: --runner cpu|cuda|directml, --deps <OpenUtau Dependencies dir>, --voices <dir> (default DIFFTTS_HOME/voices or next to the executable)
@@ -45,6 +47,7 @@ try
         ["voice", "speakers"] => VoiceSpeakers(options),
         ["voice", "create"] => VoiceCreate(options, store, deps),
         ["voice", "list"] => VoiceList(store),
+        ["voicevox", "styles"] => VoicevoxStyles(options),
         ["voice", "check", var name] => VoiceCheck(store.Load(name), deps),
         ["render"] => RenderText(options, store, deps, tools),
         ["render-phonemes"] => RenderPhonemes(options),
@@ -119,6 +122,15 @@ static int VoiceCreate(Dictionary<string, string> options, PresetStore store, st
     store.Save(preset);
     Console.WriteLine($"Saved {path}");
     return issues.Any(i => i.Severity == IssueSeverity.Error) ? 1 : 0;
+}
+
+static int VoicevoxStyles(Dictionary<string, string> options)
+{
+    foreach (var (id, name) in VoicevoxRunReader.Styles(options.GetValueOrDefault("url", VoicevoxRunReader.DefaultUrl)))
+    {
+        Console.WriteLine($"{id,4}  {name}");
+    }
+    return 0;
 }
 
 static int VoiceList(PresetStore store)
@@ -254,7 +266,9 @@ static TtsVoice? ParseTts(string spec)
         speaker = int.Parse(model[(hash + 1)..], CultureInfo.InvariantCulture);
         model = model[..hash];
     }
-    return new TtsVoice { Engine = spec[..colon], Model = Path.GetFullPath(model), Speaker = speaker };
+    var engine = spec[..colon];
+    // VOICEVOX takes an engine URL (empty for the default), the others a model folder.
+    return new TtsVoice { Engine = engine, Model = engine == VoicevoxRunReader.Engine ? model : Path.GetFullPath(model), Speaker = speaker };
 }
 
 static void DumpPhrase(TimedPhrase timed)

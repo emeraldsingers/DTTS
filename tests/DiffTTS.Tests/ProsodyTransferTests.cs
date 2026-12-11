@@ -30,18 +30,23 @@ public class ProsodyTransferTests
         return (new DsG2p(dir, LanguageProfiles.Generic, _ => true, false), AlignerPhoneMap.Load(Path.Combine(dir, "map.tsv")));
     }
 
-    private static SourceTake Take(params AlignedWord?[] words) => new(Voice.Label, words, new F0Track([], [], 0.01));
+    private static SourceTake Take(params WordTiming?[] words) => new(Voice.Label, words, new F0Track([], [], 0.01));
 
-    private static AlignedWord Word(string id, params (string P, double S, double E)[] phones) =>
-        new(id, phones[0].S, phones[^1].E, [.. phones.Select(p => new AlignedPhone(p.P, p.S, p.E))]);
+    /// <summary>Word timing with one span per voicebank phoneme; a negative start means no span.</summary>
+    private static WordTiming Word(params (double S, double E)[] phonemes)
+    {
+        var spans = phonemes.Select(p => p.S < 0 ? ((double, double)?)null : (p.S, p.E)).ToArray();
+        var timed = phonemes.Where(p => p.S >= 0).ToList();
+        return new WordTiming(timed[0].S, timed[^1].E, spans);
+    }
 
     [Fact]
     public void SpansFollowTheAlignmentAndPausesFillGaps()
     {
         var (g2p, map) = Setup();
         var layout = PhraseLayout.Build(new Sentence([new("ta", TokenKind.Word), new(",", TokenKind.Pause), new("on", TokenKind.Word)], '.'), g2p);
-        var take = Take(Word("w0", ("T", 0.1, 0.15), ("S", 0.15, 0.2), ("A", 0.2, 0.4)), Word("w1", ("O", 0.7, 0.9), ("N", 0.9, 1.0)));
-        var (start, end) = ProsodyTransfer.Spans(layout, take, _ => map);
+        var take = Take(Word((0.1, 0.2), (0.2, 0.4)), Word((0.7, 0.9), (0.9, 1.0)));
+        var (start, end) = ProsodyTransfer.Spans(layout, take);
         // layout: SP t a SP o n
         Assert.Equal(["SP", "t", "a", "SP", "o", "n"], layout.Phonemes.Select(p => p.Symbol));
         Assert.Equal([0.1, 0.2, 0.4, 0.7, 0.9], start.Skip(1));
@@ -54,7 +59,7 @@ public class ProsodyTransferTests
     {
         var (g2p, map) = Setup();
         var layout = PhraseLayout.Build(new Sentence([new("cla", TokenKind.Word)], '.'), g2p);
-        var (start, end) = ProsodyTransfer.Spans(layout, Take(Word("w0", ("A", 0.2, 0.6))), _ => map);
+        var (start, end) = ProsodyTransfer.Spans(layout, Take(Word((-1, 0), (0.2, 0.6))));
         Assert.Equal((0.2, 0.4), (start[1], end[1]));
         Assert.Equal((0.4, 0.6), (start[2], end[2]));
     }
@@ -65,9 +70,10 @@ public class ProsodyTransferTests
         var (g2p, _) = Setup();
         var layout = PhraseLayout.Build(new Sentence([new("ta", TokenKind.Word), new(",", TokenKind.Pause), new("on", TokenKind.Word), new("ta", TokenKind.Word)], '.'), g2p);
         // No gap where the text has a comma; a 200 ms gap where it has none.
-        var take = Take(Word("w0", ("T", 0.0, 0.05), ("S", 0.05, 0.1), ("A", 0.1, 0.3)), Word("w1", ("O", 0.3, 0.4), ("N", 0.4, 0.5)), Word("w2", ("T", 0.7, 0.75), ("S", 0.75, 0.8), ("A", 0.8, 0.9)));
-        var sentence = ProsodyTransfer.MatchPauses(layout, take);
-        Assert.Equal(["ta", "on", ",", "ta"], sentence.Tokens.Select(t => t.Text));
+        var take = Take(Word((0.0, 0.1), (0.1, 0.3)), Word((0.3, 0.4), (0.4, 0.5)), Word((0.7, 0.8), (0.8, 0.9)));
+        var words = ProsodyTransfer.MatchPauses(layout, take);
+        Assert.Equal(["ta", "on", ",", "ta"], words.Select(w => w.Text));
+        Assert.Equal(["SP"], words[2].Phonemes);
     }
 
     [Fact]
@@ -75,10 +81,12 @@ public class ProsodyTransferTests
     {
         var (g2p, map) = Setup();
         var layout = PhraseLayout.Build(new Sentence([new("tna", TokenKind.Word)], '.'), g2p);
-        var take = Take(Word("w0", ("T", 0.1, 0.15), ("S", 0.15, 0.25), ("N", 0.25, 0.3), ("A", 0.3, 0.5)));
-        var (start, end) = ProsodyTransfer.Spans(layout, take, _ => map);
-        Assert.Equal((0.1, 0.25), (start[1], end[1]));
-        Assert.Equal((0.25, 0.3), (start[2], end[2]));
+        var word = layout.Words[0];
+        var aligned = new AlignedWord("w0", 0.1, 0.5, [new("T", 0.1, 0.15), new("S", 0.15, 0.25), new("N", 0.25, 0.3), new("A", 0.3, 0.5)]);
+        var timing = MfaRunReader.ToTiming(aligned, map.PhonesFor(word), word.Text);
+        Assert.Equal((0.1, 0.25), timing.Phonemes[0]);
+        Assert.Equal((0.25, 0.3), timing.Phonemes[1]);
+        Assert.Equal((0.3, 0.5), timing.Phonemes[2]);
     }
 
     [Fact]
