@@ -317,7 +317,11 @@ public sealed partial class MainWindow : Window
         {
             DefaultExtension = ".wav",
             SuggestedFileName = Path.GetFileNameWithoutExtension(Model.ScriptPath ?? "difftts") + ".wav",
-            FileTypeChoices = [new FilePickerFileType(Strings.Get("Dialog.Wav")) { Patterns = ["*.wav"] }],
+            FileTypeChoices =
+            [
+                new FilePickerFileType(Strings.Get("Dialog.Wav")) { Patterns = ["*.wav"] },
+                new FilePickerFileType(Strings.Get("Dialog.Ustx")) { Patterns = ["*.ustx"] },
+            ],
         });
         if (file?.TryGetLocalPath() is { } path)
         {

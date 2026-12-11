@@ -8,7 +8,7 @@
   <x:String x:Key="Tool.AddLine">Новая строка</x:String>
   <x:String x:Key="Tool.Open">Открыть сценарий</x:String>
   <x:String x:Key="Tool.Save">Сохранить сценарий</x:String>
-  <x:String x:Key="Tool.Export">Экспорт WAV</x:String>
+  <x:String x:Key="Tool.Export">Экспорт: WAV или проект OpenUtau</x:String>
   <x:String x:Key="Tool.AddVoice">Голос</x:String>
   <x:String x:Key="Tool.AddVoiceTip">Добавить голос из папки сингера</x:String>
   <x:String x:Key="Tool.Settings">Настройки</x:String>
@@ -106,6 +106,7 @@
 
   <x:String x:Key="Dialog.Script">Сценарий DiffTTS</x:String>
   <x:String x:Key="Dialog.Wav">WAV</x:String>
+  <x:String x:Key="Dialog.Ustx">Проект OpenUtau (.ustx)</x:String>
   <x:String x:Key="Dialog.PickSinger">Папка сингера DiffSinger (с character.yaml и dsconfig.yaml)</x:String>
 
   <x:String x:Key="Editor.Hint">Ctrl + колесо — масштаб, колесо — прокрутка, двойной клик по фонеме или слову — правка, ручки внизу — высота, полоса под фонемами — цвет голоса слова</x:String>

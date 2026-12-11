@@ -26,6 +26,7 @@ const string Usage = """
                      [--rhythm <tts>] [--intonation <tts>] [--rhythm-<lang> <tts>] [--intonation-<lang> <tts>] [--dur-mode aligned|groups] [--pitch-mode tts|dsPitch|blend] [--range 1.0]
         <tts> is engine:modelDir[#speaker], e.g. sherpa-vits:/path/vits-piper-ru_RU-denis-medium, sherpa-kokoro:/path/kokoro#3,
               voicevox:http://127.0.0.1:50021#3 (style id), or "ds" for DiffSinger only.
+      difftts ustx --script <script.dttsx> --out <project.ustx>   (needs a script saved with rendered takes)
       difftts render-phonemes --acoustic <dsconfig> [--variance <dsconfig>] [--vocoder <yaml>] --phonemes "..." [--dur-ms 120] [--midi 57] --out out.wav
 
     Common options: --runner cpu|cuda|directml, --deps <OpenUtau Dependencies dir>, --voices <dir> (default DIFFTTS_HOME/voices or next to the executable)
@@ -57,6 +58,7 @@ try
         ["deps", "verify", .. var ids] => await DepsCommands.VerifyAsync(new ComponentManager(ToolPaths.Home), ids, options.ContainsKey("full"), Cancellation()),
         ["voice", "check", var name] => VoiceCheck(store.Load(name), deps),
         ["render"] => RenderText(options, store, deps, tools),
+        ["ustx"] => ExportUstx(options, store, tools),
         ["render-phonemes"] => RenderPhonemes(options),
         _ => Fail($"Unknown command: {string.Join(" ", positional)}\n{Usage}"),
     };
@@ -227,6 +229,34 @@ static int RenderText(Dictionary<string, string> options, PresetStore store, str
     var outPath = Required(options, "out");
     Wav.WriteMono16(outPath, audio, tts.SampleRate);
     Log.Information("Wrote {Path}: {Seconds:F2} s of audio in {Elapsed} ms", outPath, audio.Length / (double)tts.SampleRate, sw.ElapsedMilliseconds);
+    return 0;
+}
+
+static int ExportUstx(Dictionary<string, string> options, PresetStore store, ToolPaths tools)
+{
+    var script = DiffTTS.Core.Editing.DttsScript.Load(Required(options, "script"));
+    var lines = new List<DiffTTS.Core.Editing.UstxLine>();
+    foreach (var line in script.Lines.Where(l => l.Phrases is { Count: > 0 }))
+    {
+        var preset = store.Load(line.Voice);
+        preset = preset with { Language = line.Settings.Language ?? preset.Language };
+        using var services = new ProsodyServices(tools);
+        using var tts = new TextToSpeech(preset, services);
+        var singerDir = SingerInfo.DirectoryOf(preset);
+        var subbanks = OpenUtauSinger.Subbanks(singerDir);
+        var color = line.Settings.Speaker is { } speaker ? subbanks.FirstOrDefault(b => b.Suffix.EndsWith(speaker, StringComparison.OrdinalIgnoreCase))?.Color : null;
+        var shift = line.Settings.PitchShift - line.TakePitchShift;
+        var profile = DiffTTS.Core.G2p.LanguageProfiles.All.FirstOrDefault(p => p.LangCode == preset.Language) ?? DiffTTS.Core.G2p.LanguageProfiles.Generic;
+        lines.Add(new DiffTTS.Core.Editing.UstxLine(singerDir, subbanks, color, profile.Name, line.Text,
+            [.. line.Phrases!.Select(p => p.ToTimed(tts.G2p).Shifted(shift))], line.Settings.PauseAfterMs));
+    }
+    if (lines.Count == 0)
+    {
+        return Fail("The script has no lines with saved takes. Render them in the app and save the script first.");
+    }
+    var path = Required(options, "out");
+    DiffTTS.Core.Editing.UstxExport.Save(path, lines);
+    Log.Information("Wrote {Path}: {Lines} line(s)", path, lines.Count);
     return 0;
 }
 

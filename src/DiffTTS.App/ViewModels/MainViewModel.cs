@@ -256,9 +256,38 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Renders every line and writes them, one after another, to a WAV file.</summary>
     public async Task Export(string path)
     {
-        if (await MixAll() is { } mix)
+        if (path.EndsWith(".ustx", StringComparison.OrdinalIgnoreCase))
+        {
+            await ExportUstx(path);
+        }
+        else if (await MixAll() is { } mix)
         {
             Wav.WriteMono16(path, mix.Samples, mix.SampleRate);
+            Status = Strings.Format("Status.Exported", path);
+        }
+    }
+
+    /// <summary>Renders the timing of every line and writes the script as an OpenUtau project.</summary>
+    private async Task ExportUstx(string path)
+    {
+        var lines = new List<UstxLine>();
+        foreach (var line in Lines.Where(l => !string.IsNullOrWhiteSpace(l.Text)))
+        {
+            if (!await Render(line))
+            {
+                return;
+            }
+            var take = line.Take!;
+            var subbanks = line.Voice.Singer?.Subbanks ?? [];
+            var language = line.Settings.Language ?? line.Voice.Preset.Language;
+            var profile = DiffTTS.Core.G2p.LanguageProfiles.All.FirstOrDefault(p => p.LangCode == language) ?? DiffTTS.Core.G2p.LanguageProfiles.Generic;
+            var color = subbanks.Any(b => b.Color == line.Color?.Label) ? line.Color?.Label : null;
+            lines.Add(new UstxLine(SingerInfo.DirectoryOf(line.Voice.Preset), subbanks, color, profile.Name, line.Text,
+                [.. take.Phrases.Select(p => p.Shifted((float)line.PitchShift - take.PitchShift))], line.PauseAfterMs));
+        }
+        if (lines.Count > 0)
+        {
+            UstxExport.Save(path, lines);
             Status = Strings.Format("Status.Exported", path);
         }
     }
