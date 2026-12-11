@@ -1,0 +1,116 @@
+using DiffTTS.Core.DiffSinger;
+using DiffTTS.Core.Editing;
+using DiffTTS.Core.G2p;
+using DiffTTS.Core.Synthesis;
+using DiffTTS.Core.Text;
+
+namespace DiffTTS.Tests;
+
+public class VoiceColorTests
+{
+    private static DsG2p G2p()
+    {
+        var dir = Directory.CreateTempSubdirectory("difftts-color").FullName;
+        File.WriteAllText(Path.Combine(dir, "dsdict.yaml"), """
+            symbols:
+              - {symbol: a, type: vowel}
+              - {symbol: o, type: vowel}
+              - {symbol: t, type: stop}
+              - {symbol: n, type: nasal}
+            entries:
+              - {grapheme: ta, phonemes: [t, a]}
+              - {grapheme: on, phonemes: [o, n]}
+            """);
+        return new DsG2p(dir, LanguageProfiles.Generic, _ => true, false);
+    }
+
+    /// <summary>SP t a o n, 100 ms each; words "ta" (0) and "on" (1).</summary>
+    private static (TimedPhrase Timed, DsG2p G2p) Phrase()
+    {
+        var g2p = G2p();
+        var layout = PhraseLayout.Build(new Sentence([new("ta", TokenKind.Word), new("on", TokenKind.Word)], '.'), g2p);
+        return (new TimedPhrase(layout, [0, 100, 100, 100, 100], [.. layout.Groups.Select(_ => 60f)]), g2p);
+    }
+
+    private static SpeakerTable Table()
+    {
+        var dir = Directory.CreateTempSubdirectory("difftts-spk").FullName;
+        string[] names = ["base", "power", "soft"];
+        for (var s = 0; s < names.Length; s++)
+        {
+            var bytes = new byte[2 * sizeof(float)];
+            BitConverter.GetBytes((float)(s + 1)).CopyTo(bytes, 0);
+            BitConverter.GetBytes(10f * (s + 1)).CopyTo(bytes, sizeof(float));
+            File.WriteAllBytes(Path.Combine(dir, names[s] + ".emb"), bytes);
+        }
+        return SpeakerTable.Load(dir, names, 2);
+    }
+
+    private static DsPhrase Frames(TimedPhrase timed) =>
+        DsPhrase.FromMilliseconds([.. Enumerable.Range(1, timed.Layout.Phonemes.Count - 1).Select(i => (timed.Layout.Phonemes[i].Symbol, timed.DurationsMs[i]))], 10, 60);
+
+    [Fact]
+    public void WordColorsCrossFadeWithTheBaseSpeakerAndEveryFrameSumsToOne()
+    {
+        var (timed, _) = Phrase();
+        timed = PhraseEdits.SetWordColor(timed, 1, "power");
+        var phrase = Frames(timed);
+        phrase.Speakers = new SpeakerSelection("base");
+        phrase.Colors = PhraseRenderer.WordColorCurves(timed, [.. phrase.Segments.Select(s => s.Frames)], n => new SpeakerSelection(n));
+        var table = Table();
+        var rows = DsSpeakers.Weights(table, phrase, ModelRole.Acoustic, 0);
+        Assert.Equal(phrase.TotalFrames, rows.Count);
+        Assert.All(rows, r => Assert.Equal(1f, r.Sum(), 4));
+        Assert.Equal(0f, rows[0][1], 3);
+        Assert.True(rows[^1][1] > 0.99f, "the last word is fully 'power'");
+        Assert.True(rows[12][0] > 0.99f, "the first word keeps the base speaker");
+        // Across the join the weight of "power" rises monotonically between 0 and 1.
+        var power = rows.Select(r => r[1]).ToArray();
+        Assert.Equal(power.Order(), power);
+        Assert.Contains(power, w => w is > 0.1f and < 0.9f);
+        // The embedding of a fully colored frame is that speaker's embedding.
+        var embed = DsSpeakers.ByFrame(table, phrase, ModelRole.Acoustic);
+        Assert.Equal(phrase.TotalFrames * 2, embed.Length);
+        Assert.Equal(2f, embed[(phrase.TotalFrames - 1) * 2], 2);
+        Assert.Equal(20f, embed[(phrase.TotalFrames - 1) * 2 + 1], 2);
+    }
+
+    [Fact]
+    public void ColorsAboveOneAreNormalized()
+    {
+        var (timed, _) = Phrase();
+        var phrase = Frames(timed);
+        phrase.Colors = [new SpeakerColor(new SpeakerSelection("power"), Enumerable.Repeat(0.9f, phrase.TotalFrames).ToArray()), new SpeakerColor(new SpeakerSelection("soft"), Enumerable.Repeat(0.9f, phrase.TotalFrames).ToArray())];
+        var rows = DsSpeakers.Weights(Table(), phrase, ModelRole.Acoustic, 0);
+        Assert.All(rows, r =>
+        {
+            Assert.Equal(0f, r[0], 4);
+            Assert.Equal(0.5f, r[1], 4);
+            Assert.Equal(0.5f, r[2], 4);
+        });
+    }
+
+    [Fact]
+    public void WithoutColorsTheBaseSpeakerIsRepeated()
+    {
+        var (timed, _) = Phrase();
+        var phrase = Frames(timed);
+        phrase.Speakers = new SpeakerSelection("soft");
+        var embed = DsSpeakers.ByFrame(Table(), phrase, ModelRole.Acoustic);
+        Assert.All(Enumerable.Range(0, phrase.TotalFrames), f => Assert.Equal(3f, embed[f * 2]));
+    }
+
+    [Fact]
+    public void WordColorEditsSurviveWordEditsAndSaving()
+    {
+        var (timed, g2p) = Phrase();
+        Assert.Null(timed.WordColors);
+        var colored = PhraseEdits.SetWordColor(timed, 0, "soft");
+        Assert.Equal("soft,", string.Join(",", colored.WordColors!));
+        Assert.Null(PhraseEdits.SetWordColor(colored, 0, null).WordColors);
+        var longer = PhraseEdits.SetWordPhonemes(colored, 0, ["t", "a", "n", "a"], g2p);
+        Assert.Equal("soft,", string.Join(",", longer.WordColors!));
+        var restored = ProjectPhrase.From(longer).ToTimed(g2p);
+        Assert.Equal("soft,", string.Join(",", restored.WordColors!));
+    }
+}

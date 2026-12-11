@@ -1,3 +1,5 @@
+using DiffTTS.Core.DiffSinger;
+using DiffTTS.Core.Editing;
 using DiffTTS.Core.Onnx;
 using DiffTTS.Core.Prosody;
 using DiffTTS.Core.Synthesis;
@@ -6,10 +8,30 @@ using Serilog;
 
 namespace DiffTTS.App.Services;
 
-/// <summary>Rendered audio of one line.</summary>
-public sealed record LineAudio(float[] Samples, int SampleRate)
+/// <summary>Rendered audio of one line; <see cref="StartsMs"/> is where each sentence's phoneme timeline starts in it.</summary>
+public sealed record LineAudio(float[] Samples, int SampleRate, IReadOnlyList<double>? StartsMs = null)
 {
     public double Seconds => Samples.Length / (double)SampleRate;
+}
+
+/// <summary>
+/// Timings of a line's sentences (with any edits). <see cref="PitchShift"/> is the shift of the line when the take was made;
+/// <see cref="FrameMs"/> and <see cref="GapMs"/> place the sentences on a time line.
+/// </summary>
+public sealed record LineTake(IReadOnlyList<TimedPhrase> Phrases, float PitchShift, double FrameMs, double GapMs)
+{
+    /// <summary>Start of each sentence's phoneme time line, from the start of the line's audio.</summary>
+    public IReadOnlyList<double> Starts()
+    {
+        var starts = new List<double>();
+        var at = 0.0;
+        foreach (var phrase in Phrases)
+        {
+            starts.Add(at + DsPhrase.HeadFrames * FrameMs);
+            at += (DsPhrase.HeadFrames + DsPhrase.TailFrames) * FrameMs + phrase.DurationsMs.Sum() + GapMs;
+        }
+        return starts;
+    }
 }
 
 /// <summary>
@@ -85,13 +107,48 @@ public sealed class RenderEngine : IDisposable
     /// <summary>Languages a voice speaks; loads the voice.</summary>
     public async Task<IReadOnlyCollection<string>> LanguagesAsync(VoicePreset preset) => await Locked(() => Voice(preset).Languages).ConfigureAwait(false);
 
-    public Task<LineAudio> RenderAsync(VoicePreset preset, LineSettings line, string text) => Locked(() =>
+    /// <summary>Times the sentences of a line with its prosody source: this is the TTS take, kept until text, voice, source, language or speed change.</summary>
+    public Task<LineTake> TakeAsync(VoicePreset preset, LineSettings line, string text) => Locked(() =>
     {
+        var tts = Prepare(preset, line, text);
+        Log.Information("Timing \"{Text}\" with {Voice} ({Language}, prosody {Prosody})", text, preset.Name, tts.Preset.Language, line.Prosody?.Label ?? "DiffSinger");
+        var phrases = tts.Take(text, w => Log.Warning("Word {Word}: unsupported phonemes [{Rejected}]", w.Text, string.Join(" ", w.Rejected)));
+        return Take(tts, phrases, line.PitchShift);
+    });
+
+    /// <summary>Takes saved in a script, checked against the voice's dictionary.</summary>
+    public Task<LineTake> RestoreAsync(VoicePreset preset, LineSettings line, string text, IReadOnlyList<ProjectPhrase> saved, float pitchShift) => Locked(() =>
+    {
+        var tts = Prepare(preset, line, text);
+        var g2p = tts.G2p;
+        return Take(tts, [.. saved.Select(p => p.ToTimed(g2p))], pitchShift);
+    });
+
+    /// <summary>Renders a take with the line's current pitch, range, color and steps; the TTS is not asked again.</summary>
+    public Task<LineAudio> RenderAsync(VoicePreset preset, LineSettings line, string text, LineTake take) => Locked(() =>
+    {
+        var tts = Prepare(preset, line, text);
+        Log.Information("Rendering \"{Text}\" with {Voice} (steps {Steps})", text, preset.Name, tts.Preset.Render.Steps);
+        var audio = tts.Render([.. take.Phrases.Select(p => p.Shifted(line.PitchShift - take.PitchShift))]);
+        return new LineAudio(audio.Samples, tts.SampleRate, audio.StartsMs);
+    });
+
+    /// <summary>Runs work that needs the loaded voice set up for a line (phoneme edits, symbol lists).</summary>
+    public Task<T> WithVoiceAsync<T>(VoicePreset preset, LineSettings line, string text, Func<TextToSpeech, T> work) => Locked(() => work(Prepare(preset, line, text)));
+
+    private static LineTake Take(TextToSpeech tts, IReadOnlyList<TimedPhrase> phrases, float pitchShift) =>
+        new(phrases, pitchShift, tts.Voice.Synthesizer.FrameMs, tts.Preset.Prosody.SentencePauseMs);
+
+    private TextToSpeech Prepare(VoicePreset preset, LineSettings line, string text)
+    {
+        if (line.Prosody is { Engine: VoicevoxRunReader.Engine } voice && Catalog.All(e => e.Voice != voice))
+        {
+            AddVoicevox();
+        }
         var tts = Voice(preset);
         tts.Preset = line.Apply(preset, text, tts.Languages, Catalog);
-        Log.Information("Rendering \"{Text}\" with {Voice} ({Language}, prosody {Prosody})", text, preset.Name, tts.Preset.Language, line.Prosody?.Label ?? "DiffSinger");
-        return new LineAudio(tts.Render(text, w => Log.Warning("Word {Word}: unsupported phonemes [{Rejected}]", w.Text, string.Join(" ", w.Rejected))), tts.SampleRate);
-    });
+        return tts;
+    }
 
     private TextToSpeech Voice(VoicePreset preset)
     {

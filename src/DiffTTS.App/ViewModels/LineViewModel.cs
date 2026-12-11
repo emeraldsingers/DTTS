@@ -1,18 +1,29 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DiffTTS.App.Services;
+using DiffTTS.Core.Editing;
 using DiffTTS.Core.Synthesis;
+using DiffTTS.Core.Text;
 
 namespace DiffTTS.App.ViewModels;
 
 /// <summary>One line of the script: voice, text, per-line settings and its rendered audio.</summary>
 public sealed partial class LineViewModel : ObservableObject
 {
-    public LineViewModel(VoiceItem voice)
+    private readonly ProsodyLibrary library;
+    private bool syncingEngine;
+
+    public LineViewModel(VoiceItem voice, ProsodyLibrary library)
     {
+        this.library = library;
         this.voice = voice;
         color = voice.DefaultColor;
         language = LanguageChoices[0];
+        prosody = library.DsOnlyChoice;
+        engine = library.Engines[0];
+        engineVoices = [];
     }
+
+    public IReadOnlyList<EngineChoice> Engines => library.Engines;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Colors))]
@@ -28,8 +39,27 @@ public sealed partial class LineViewModel : ObservableObject
     [ObservableProperty]
     private LanguageChoice? language;
 
+    /// <summary>Prosody engine; its voices are in <see cref="EngineVoices"/> and the picked one is <see cref="Prosody"/>.</summary>
     [ObservableProperty]
+    private EngineChoice engine;
+
+    [ObservableProperty]
+    private IReadOnlyList<ProsodyChoice> engineVoices;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEngineVoices))]
     private ProsodyChoice? prosody;
+
+    [ObservableProperty]
+    private bool isEngineLoading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEngineHint))]
+    private string engineHint = "";
+
+    public bool HasEngineHint => EngineHint.Length > 0;
+
+    public bool HasEngineVoices => Engine.Id != ProsodyLibrary.DsOnly;
 
     [ObservableProperty]
     private double pitchShift;
@@ -48,7 +78,15 @@ public sealed partial class LineViewModel : ObservableObject
 
     /// <summary>Acoustic steps of this line; 0 uses the app default.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StepsValue))]
     private decimal? steps = 0;
+
+    /// <summary>Steps for a slider.</summary>
+    public double StepsValue
+    {
+        get => (double)(Steps ?? 0);
+        set => Steps = (decimal)Math.Round(value);
+    }
 
     [ObservableProperty]
     private string status = "";
@@ -58,6 +96,13 @@ public sealed partial class LineViewModel : ObservableObject
 
     [ObservableProperty]
     private bool isSelected;
+
+    [ObservableProperty]
+    private bool isDragging;
+
+    /// <summary>Languages of the words of the text, in order of appearance.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<string> languageBadges = [];
 
     /// <summary>Audio of the last render, or null when the line changed since.</summary>
     public LineAudio? Audio { get; private set; }
@@ -83,11 +128,38 @@ public sealed partial class LineViewModel : ObservableObject
         Steps = Steps is > 0 ? (int)Steps : null,
     };
 
-    /// <summary>What decides the sound of the line; volume and pause are applied at playback and do not need a new render.</summary>
-    public string RenderKey(int defaultSteps, double depth) =>
-        System.Text.Json.JsonSerializer.Serialize(new { Voice.Name, Text, Settings = Settings with { Volume = 1, PauseAfterMs = 0 }, defaultSteps, depth }, Core.Voices.VoicePreset.JsonOptions);
+    private static readonly System.Text.Json.JsonSerializerOptions KeyOptions = Core.Voices.VoicePreset.JsonOptions;
+    private int takeId;
+    private int editVersion;
 
-    public bool IsRendered(int defaultSteps, double depth) => Audio is not null && renderedKey == RenderKey(defaultSteps, depth);
+    /// <summary>What a TTS take depends on: text, voice, prosody source, language and speed. Anything else re-renders DiffSinger only.</summary>
+    public string TakeKey() =>
+        System.Text.Json.JsonSerializer.Serialize(new { Voice.Name, Text, Language = Language?.Code, Prosody = Prosody?.Voice, Speed }, KeyOptions);
+
+    /// <summary>What decides the audio of a take: the take and its edits, color, pitch, range and steps. Volume and pause are applied at playback.</summary>
+    public string RenderKey(int defaultSteps, double depth) =>
+        System.Text.Json.JsonSerializer.Serialize(new { takeId, editVersion, Voice.Name, Color?.Speaker, PitchShift, Range, Steps, defaultSteps, depth }, KeyOptions);
+
+    /// <summary>Timings of the line's sentences with the user's edits; null before the first render.</summary>
+    public LineTake? Take { get; private set; }
+
+    private string? takeKey;
+    private IReadOnlyList<ProjectPhrase>? pendingPhrases;
+    private float pendingShift;
+    private string? pendingKey;
+
+    /// <summary>The render in progress, if any.</summary>
+    public Task<bool>? RenderTask { get; set; }
+
+    /// <summary>Raised after the user edited the take (boundaries, phonemes, pitch).</summary>
+    public event EventHandler? EditsChanged;
+
+    public bool HasCurrentTake => Take is not null && takeKey == TakeKey();
+
+    /// <summary>A take saved in a script that still fits the line.</summary>
+    public bool CanRestore => Take is null && pendingPhrases is not null && pendingKey == TakeKey();
+
+    public bool IsRendered(int defaultSteps, double depth) => Audio is not null && HasCurrentTake && renderedKey == RenderKey(defaultSteps, depth);
 
     public void SetAudio(LineAudio audio, string key, (int Steps, double Depth) defaults)
     {
@@ -95,6 +167,53 @@ public sealed partial class LineViewModel : ObservableObject
         renderedKey = key;
         renderedDefaults = defaults;
         Status = Strings.Format("Status.Rendered", audio.Seconds);
+    }
+
+    public void SetTake(LineTake take)
+    {
+        Take = take;
+        takeKey = TakeKey();
+        takeId++;
+        editVersion = 0;
+        pendingPhrases = null;
+        OnPropertyChanged(nameof(Take));
+    }
+
+    /// <summary>Remembers phrases read from a script until the first render needs them.</summary>
+    public void SetPending(IReadOnlyList<ProjectPhrase> phrases, float pitchShift)
+    {
+        pendingPhrases = phrases;
+        pendingShift = pitchShift;
+        pendingKey = TakeKey();
+    }
+
+    public (IReadOnlyList<ProjectPhrase> Phrases, float PitchShift)? PendingTake => CanRestore ? (pendingPhrases!, pendingShift) : null;
+
+    /// <summary>The take as saved in a script: the current one, or one that was loaded and not used yet; null when the line changed since.</summary>
+    public (IReadOnlyList<ProjectPhrase> Phrases, float PitchShift)? SavedTake =>
+        HasCurrentTake ? ([.. Take!.Phrases.Select(ProjectPhrase.From)], Take.PitchShift) : PendingTake;
+
+    /// <summary>Replaces the sentences of the take after an edit; the audio is stale until the next render.</summary>
+    public void Edit(IReadOnlyList<TimedPhrase> phrases)
+    {
+        if (Take is null)
+        {
+            return;
+        }
+        Take = Take with { Phrases = phrases };
+        editVersion++;
+        OnPropertyChanged(nameof(Take));
+        Status = Strings.Get("Status.Changed");
+        EditsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Drops the take so the next render asks the TTS again.</summary>
+    public void Invalidate()
+    {
+        Take = null;
+        pendingPhrases = null;
+        OnPropertyChanged(nameof(Take));
+        Status = Strings.Get("Status.Changed");
     }
 
     public void CopySettingsFrom(LineViewModel other)
@@ -113,16 +232,124 @@ public sealed partial class LineViewModel : ObservableObject
     {
         Color = value.DefaultColor;
         Language = LanguageChoices.FirstOrDefault(c => c.Code == Language?.Code) ?? LanguageChoices[0];
+        UpdateBadges();
         MarkChanged();
     }
 
-    partial void OnTextChanged(string value) => MarkChanged();
+    partial void OnTextChanged(string value)
+    {
+        UpdateBadges();
+        MarkChanged();
+    }
 
-    partial void OnColorChanged(ColorItem? value) => MarkChanged();
+    private void UpdateBadges()
+    {
+        if (string.IsNullOrWhiteSpace(Text))
+        {
+            LanguageBadges = [];
+            return;
+        }
+        var voiceLanguages = Voice.Languages;
+        var primary = Language?.Code ?? ScriptLanguage.GuessPrimary(Text, voiceLanguages, voiceLanguages.Count > 0 ? voiceLanguages[0] : "en");
+        var hasKana = ScriptLanguage.HasKana(Text);
+        LanguageBadges = [.. TextSplitter.Split(Text).SelectMany(s => s.Tokens).Where(t => t.Kind == TokenKind.Word)
+            .Select(t => t.Lang ?? ScriptLanguage.Detect(t.Text, primary, hasKana)).Distinct().Select(l => l.ToUpperInvariant())];
+    }
 
-    partial void OnProsodyChanged(ProsodyChoice? value) => MarkChanged();
+    // A combo box writes null to its source while its items are being replaced; the line keeps the previous choice.
+    partial void OnColorChanged(ColorItem? oldValue, ColorItem? newValue)
+    {
+        if (newValue is null && oldValue is not null)
+        {
+            Color = oldValue;
+            return;
+        }
+        MarkChanged();
+    }
 
-    partial void OnLanguageChanged(LanguageChoice? value) => MarkChanged();
+    partial void OnProsodyChanged(ProsodyChoice? oldValue, ProsodyChoice? newValue)
+    {
+        if (newValue is null && oldValue is not null && !syncingEngine)
+        {
+            Prosody = oldValue;
+            return;
+        }
+        if (newValue is not null && !syncingEngine)
+        {
+            var owner = library.EngineOf(newValue);
+            if (owner != Engine)
+            {
+                SetEngine(owner, newValue);
+            }
+        }
+        MarkChanged();
+    }
+
+    partial void OnEngineChanged(EngineChoice value)
+    {
+        if (!syncingEngine)
+        {
+            SetEngine(value, null);
+        }
+        OnPropertyChanged(nameof(HasEngineVoices));
+    }
+
+    private void SetEngine(EngineChoice value, ProsodyChoice? keep)
+    {
+        syncingEngine = true;
+        try
+        {
+            Engine = value;
+            EngineVoices = value.Id == ProsodyLibrary.DsOnly ? [] : library.VoicesOf(value.Id);
+            Prosody = keep ?? (value.Id == ProsodyLibrary.DsOnly ? library.DsOnlyChoice : EngineVoices.Count > 0 ? EngineVoices[0] : null);
+            EngineHint = "";
+        }
+        finally
+        {
+            syncingEngine = false;
+        }
+        OnPropertyChanged(nameof(HasEngineVoices));
+        if (ProsodyLibrary.IsVoicevox(value) && EngineVoices.Count == 0)
+        {
+            _ = LoadVoicevoxAsync(value);
+        }
+    }
+
+    /// <summary>Looks for the VOICEVOX engine only now that somebody picked it.</summary>
+    private async Task LoadVoicevoxAsync(EngineChoice picked)
+    {
+        IsEngineLoading = true;
+        EngineHint = Strings.Get("Engine.Loading");
+        await library.LoadVoicevoxAsync();
+        IsEngineLoading = false;
+        if (Engine != picked)
+        {
+            return;
+        }
+        var voices = library.VoicesOf(picked.Id);
+        if (voices.Count == 0)
+        {
+            library.ForgetVoicevox();
+            EngineHint = Strings.Get("Engine.NoVoicevox");
+            return;
+        }
+        EngineHint = "";
+        EngineVoices = voices;
+        syncingEngine = true;
+        Prosody = voices[0];
+        syncingEngine = false;
+    }
+
+    partial void OnLanguageChanged(LanguageChoice? oldValue, LanguageChoice? newValue)
+    {
+        if (newValue is null && oldValue is not null)
+        {
+            Language = oldValue;
+            return;
+        }
+        UpdateBadges();
+        MarkChanged();
+    }
 
     partial void OnPitchShiftChanged(double value) => MarkChanged();
 
@@ -134,10 +361,10 @@ public sealed partial class LineViewModel : ObservableObject
 
     private void MarkChanged()
     {
-        // Controls write back equal values (a number box re-sends 0), so only a different render key counts as a change.
-        if (Audio is not null && !IsBusy && RenderKey(renderedDefaults.Steps, renderedDefaults.Depth) != renderedKey)
+        // Controls write back values while they are rebound (a combo box clears its selection when its items change), so the status follows the keys both ways.
+        if (Audio is not null && !IsBusy)
         {
-            Status = Strings.Get("Status.Changed");
+            Status = IsRendered(renderedDefaults.Steps, renderedDefaults.Depth) ? Strings.Format("Status.Rendered", Audio.Seconds) : Strings.Get("Status.Changed");
         }
     }
 }

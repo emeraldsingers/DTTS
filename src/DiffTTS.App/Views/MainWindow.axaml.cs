@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DiffTTS.App.Services;
@@ -16,13 +18,21 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LinesList.PointerMoved += OnListPointerMoved;
+        LinesList.PointerReleased += OnListPointerReleased;
     }
 
     private MainViewModel Model => (MainViewModel)DataContext!;
 
     /// <summary>
     /// Dev check: DIFFTTS_SNAPSHOT=&lt;png&gt; saves an image of this window a few seconds after start and quits.
-    /// DIFFTTS_SNAPSHOT_EXPORT=&lt;wav&gt; first renders every line and exports the mix.
+    /// DIFFTTS_SNAPSHOT_THEME=light|dark and DIFFTTS_SNAPSHOT_SELECT=&lt;line index&gt; set the theme and the selected line first.
+    /// DIFFTTS_SNAPSHOT_EDITOR=&lt;height&gt; sets the height of the phrase editor.
+    /// DIFFTTS_SNAPSHOT_RENDER=1 renders the selected line, then DIFFTTS_SNAPSHOT_PITCH=&lt;semitones&gt; changes its pitch and renders again.
+    /// DIFFTTS_SNAPSHOT_EDIT=1 edits the rendered line (phoneme, boundary, pitch handle) and renders it again.
+    /// DIFFTTS_SNAPSHOT_CURSOR=&lt;ms&gt; and DIFFTTS_SNAPSHOT_PLAYHEAD=&lt;ms&gt; draw the editor's start cursor and playhead.
+    /// DIFFTTS_SNAPSHOT_SAVE=&lt;dttsx&gt; saves the script after that.
+    /// DIFFTTS_SNAPSHOT_EXPORT=&lt;wav&gt; renders every line and exports the mix.
     /// </summary>
     protected override async void OnOpened(EventArgs e)
     {
@@ -31,10 +41,65 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_THEME") is { Length: > 0 } theme)
+        {
+            Model.Settings = Model.Settings with { Theme = theme == "light" ? AppTheme.Light : AppTheme.Dark };
+        }
+        if (int.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_SELECT"), out var select) && select >= 0 && select < Model.Lines.Count)
+        {
+            Model.SelectedLine = Model.Lines[select];
+        }
+        if (double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_EDITOR"), System.Globalization.CultureInfo.InvariantCulture, out var editor))
+        {
+            Workspace.RowDefinitions[2].Height = new GridLength(editor);
+        }
+        if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_RENDER") == "1" && Model.SelectedLine is { } toRender)
+        {
+            await Model.RenderLineCommand.ExecuteAsync(toRender);
+            if (double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_PITCH"), System.Globalization.CultureInfo.InvariantCulture, out var pitch))
+            {
+                toRender.PitchShift = pitch;
+                await Model.RenderLineCommand.ExecuteAsync(toRender);
+            }
+        }
+        if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_EDIT") == "1" && Model.SelectedLine is { Take: { } take } edited)
+        {
+            // Replaces the first phoneme, moves a boundary and lifts one pitch handle, then renders the result.
+            var symbols = await Model.PhonemesAsync(edited);
+            Serilog.Log.Information("Phoneme list of {Voice}: {Count} symbols", edited.Voice.Name, symbols.Count);
+            var first = take.Phrases[0];
+            var other = symbols.First(s => s != first.Layout.Phonemes[1].Symbol && !s.Contains("SP", StringComparison.Ordinal) && !s.Contains("AP", StringComparison.Ordinal));
+            var replaced = await Model.EditAsync(edited, g2p => PhraseEdits.ReplacePhoneme(first, 1, other, g2p));
+            if (replaced is not null)
+            {
+                replaced = PhraseEdits.SetPitchOffset(PhraseEdits.MoveBoundary(replaced, 3, 40), 3, 4);
+                if (edited.Voice.Colors.Where(c => c.Speaker is not null).Skip(1).FirstOrDefault() is { } other2)
+                {
+                    replaced = PhraseEdits.SetWordColor(replaced, replaced.Layout.Words.Count - 1, other2.Speaker!.Replace('\\', '/').Split('/')[^1]);
+                }
+                edited.Edit([replaced, .. take.Phrases.Skip(1)]);
+                await Model.RenderLineCommand.ExecuteAsync(edited);
+            }
+        }
+        if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_SAVE") is { Length: > 0 } save)
+        {
+            Model.Save(save);
+        }
         if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_EXPORT") is { Length: > 0 } wav)
         {
             await Model.Export(wav);
             Model.SelectedLine = Model.Lines.LastOrDefault();
+        }
+        if (this.GetVisualDescendants().OfType<Controls.PhraseEditor>().FirstOrDefault() is { } timeline)
+        {
+            if (double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_CURSOR"), System.Globalization.CultureInfo.InvariantCulture, out var cursorMs))
+            {
+                timeline.SetCursor(cursorMs);
+            }
+            if (double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_PLAYHEAD"), System.Globalization.CultureInfo.InvariantCulture, out var playheadMs))
+            {
+                timeline.SetPlayhead(playheadMs);
+            }
         }
         await Task.Delay(TimeSpan.FromSeconds(double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_DELAY"), System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 3));
         var size = new Avalonia.PixelSize((int)Bounds.Width, (int)Bounds.Height);
@@ -50,7 +115,22 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainViewModel model)
         {
             model.PropertyChanged += OnModelChanged;
-            ArrangePanels(model.Settings);
+            Apply(model.Settings);
+            Workspace.RowDefinitions[2].Height = new GridLength(Math.Clamp(model.Settings.EditorHeight, 120, 700));
+        }
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        // The splitter sets the row height in pixels; keep it for the next start.
+        if (DataContext is MainViewModel model && Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT") is not { Length: > 0 })
+        {
+            var height = Workspace.RowDefinitions[2].ActualHeight;
+            if (height > 0 && Math.Abs(height - model.Settings.EditorHeight) > 1)
+            {
+                model.UpdateSettings(model.Settings with { EditorHeight = height });
+            }
         }
     }
 
@@ -58,54 +138,129 @@ public sealed partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(MainViewModel.Settings))
         {
-            ArrangePanels(Model.Settings);
+            Apply(Model.Settings);
         }
     }
 
-    /// <summary>Puts the portrait and the parameter panel on the chosen sides of the lines; the portrait sits outside when both share a side.</summary>
+    private void Apply(AppSettings settings)
+    {
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeVariant = settings.Theme == AppTheme.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        }
+        ArrangePanels(settings);
+    }
+
+    /// <summary>Puts the voice rail and the inspector on the chosen sides of the script.</summary>
     private void ArrangePanels(AppSettings settings)
     {
         var left = new List<Control>();
         var right = new List<Control>();
-        if (settings.PortraitSide == PanelSide.Left)
-        {
-            left.Add(PortraitPanel);
-        }
-        (settings.ParametersSide == PanelSide.Left ? left : right).Add(ParamsPanel);
-        if (settings.PortraitSide == PanelSide.Right)
-        {
-            right.Add(PortraitPanel);
-        }
-        PortraitPanel.IsVisible = settings.PortraitSide != PanelSide.Hidden;
-        // A hidden panel must still point at an existing column, or Grid measuring fails.
-        Grid.SetColumn(PortraitPanel, 0);
-        var order = left.Append(LinesPanel).Concat(right).ToList();
+        (settings.RailSide == PanelSide.Left ? left : right).Add(RailPanel);
+        (settings.InspectorSide == PanelSide.Left ? left : right).Add(InspectorPanel);
+        var order = left.Append(ScriptPanel).Concat(right).ToList();
         Body.ColumnDefinitions.Clear();
         foreach (var (panel, column) in order.Select((p, i) => (p, i)))
         {
-            Body.ColumnDefinitions.Add(new ColumnDefinition(panel == LinesPanel ? GridLength.Star : GridLength.Auto));
+            Body.ColumnDefinitions.Add(new ColumnDefinition(panel == ScriptPanel ? GridLength.Star : GridLength.Auto));
             Grid.SetColumn(panel, column);
+        }
+        // The border that separates a panel from the script faces the script.
+        RailPanel.BorderThickness = settings.RailSide == PanelSide.Left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+        InspectorPanel.BorderThickness = settings.InspectorSide == PanelSide.Left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+    }
+
+    private void OnVoicePicked(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is VoiceItem voice && Model.SelectedLine is { } line && line.Voice != voice)
+        {
+            line.Voice = voice;
         }
     }
 
-    /// <summary>Enter adds a line after this one and moves the cursor there; Shift+Enter is left to the text box.</summary>
+    /// <summary>Enter adds a line after this one; Delete or Backspace in an empty line removes it; Shift+Enter is left to the text box.</summary>
     private void OnLineKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter || e.KeyModifiers.HasFlag(KeyModifiers.Shift) || sender is not TextBox { DataContext: LineViewModel line })
+        if (sender is not TextBox { DataContext: LineViewModel line } box)
         {
             return;
         }
-        e.Handled = true;
+        if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            e.Handled = true;
+            Model.SelectedLine = line;
+            Model.AddLineCommand.Execute(null);
+            FocusLine(Model.SelectedLine);
+        }
+        else if (e.Key is Key.Delete or Key.Back && string.IsNullOrEmpty(box.Text) && Model.Lines.Count > 1)
+        {
+            e.Handled = true;
+            var index = Model.Lines.IndexOf(line);
+            Model.RemoveLineCommand.Execute(line);
+            FocusLine(Model.Lines[Math.Clamp(e.Key == Key.Back ? index - 1 : index, 0, Model.Lines.Count - 1)]);
+        }
+    }
+
+    private void FocusLine(LineViewModel? line)
+    {
+        if (line is null)
+        {
+            return;
+        }
         Model.SelectedLine = line;
-        Model.AddLineCommand.Execute(null);
-        var added = Model.SelectedLine;
         Dispatcher.UIThread.Post(() =>
         {
-            if (added is not null && LinesList.ContainerFromItem(added) is { } container)
+            if (LinesList.ContainerFromItem(line) is { } container)
             {
                 container.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.Focus();
             }
         }, DispatcherPriority.Loaded);
+    }
+
+    private LineViewModel? dragged;
+
+    /// <summary>Reordering follows the pointer over the list; the list keeps the capture because rows are rebuilt when they move.</summary>
+    private void OnGripPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control { DataContext: LineViewModel line } && e.GetCurrentPoint(LinesList).Properties.IsLeftButtonPressed)
+        {
+            dragged = line;
+            line.IsDragging = true;
+            Model.SelectedLine = line;
+            e.Pointer.Capture(LinesList);
+            e.Handled = true;
+        }
+    }
+
+    private void OnListPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (dragged is null)
+        {
+            return;
+        }
+        var y = e.GetPosition(LinesList).Y;
+        var from = Model.Lines.IndexOf(dragged);
+        for (var i = 0; i < Model.Lines.Count; i++)
+        {
+            if (LinesList.ContainerFromIndex(i) is { } container && container.TranslatePoint(default, LinesList) is { } top && y >= top.Y && y < top.Y + container.Bounds.Height)
+            {
+                if (i != from)
+                {
+                    Model.Lines.Move(from, i);
+                }
+                break;
+            }
+        }
+    }
+
+    private void OnListPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (dragged is not null)
+        {
+            dragged.IsDragging = false;
+            dragged = null;
+            e.Pointer.Capture(null);
+        }
     }
 
     private void OnLineFocused(object? sender, FocusChangedEventArgs e)

@@ -33,14 +33,18 @@ public sealed record PitchSettings
 public static class PitchCurve
 {
     /// <summary>Lays anchored pitch onto the frames of a phrase: segment k (k &gt;= 1) is layout phoneme k, head and tail have no pitch. Unvoiced gaps are bridged linearly.</summary>
-    public static float[] FromAnchors(DsPhrase phrase, AnchoredPitch pitch, PitchSettings settings)
+    public static float[] FromAnchors(DsPhrase phrase, AnchoredPitch pitch, PitchSettings settings) =>
+        FromAnchors([.. phrase.Segments.Select(s => s.Frames)], pitch, settings);
+
+    /// <summary>The same on frame counts alone: head, phonemes 1..n-1 of the layout, tail.</summary>
+    public static float[] FromAnchors(IReadOnlyList<int> segmentFrames, AnchoredPitch pitch, PitchSettings settings)
     {
         var median = pitch.MedianMidi();
-        var result = new List<float>(phrase.TotalFrames);
-        for (var k = 0; k < phrase.Segments.Count; k++)
+        var result = new List<float>(segmentFrames.Sum());
+        for (var k = 0; k < segmentFrames.Count; k++)
         {
-            var frames = phrase.Segments[k].Frames;
-            var inner = k > 0 && k < phrase.Segments.Count - 1 ? pitch.PerPhoneme[k] : null;
+            var frames = segmentFrames[k];
+            var inner = k > 0 && k < segmentFrames.Count - 1 ? pitch.PerPhoneme[k] : null;
             for (var f = 0; f < frames; f++)
             {
                 result.Add(inner is null ? float.NaN : Sample(inner, (f + 0.5f) / frames));
@@ -57,6 +61,69 @@ public static class PitchCurve
         }
         FillGaps(curve, settings.CenterMidi);
         return Smooth(curve, settings.SmoothFrames);
+    }
+
+    /// <summary>
+    /// Per-phoneme semitone offsets laid on frames. A phoneme holds its offset over its middle half and the curve ramps linearly to the next phoneme's plateau,
+    /// so a dragged phoneme reaches its offset and joins its neighbours without a jump. Head and tail frames get none.
+    /// </summary>
+    public static float[] OffsetCurve(IReadOnlyList<int> segmentFrames, IReadOnlyList<float> offsets)
+    {
+        var curve = new float[segmentFrames.Sum()];
+        var xs = new List<float>();
+        var ys = new List<float>();
+        var start = 0;
+        for (var k = 0; k < segmentFrames.Count; k++)
+        {
+            var n = segmentFrames[k];
+            if (k > 0 && k < segmentFrames.Count - 1 && n > 0)
+            {
+                var offset = k < offsets.Count ? offsets[k] : 0;
+                xs.Add(start + n * 0.25f);
+                ys.Add(offset);
+                xs.Add(start + n * 0.75f);
+                ys.Add(offset);
+            }
+            start += n;
+        }
+        if (xs.Count == 0)
+        {
+            return curve;
+        }
+        var next = 0;
+        for (var f = 0; f < curve.Length; f++)
+        {
+            var x = f + 0.5f;
+            while (next < xs.Count && xs[next] < x)
+            {
+                next++;
+            }
+            if (next == 0)
+            {
+                curve[f] = ys[0];
+            }
+            else if (next == xs.Count)
+            {
+                curve[f] = ys[^1];
+            }
+            else
+            {
+                var t = xs[next] > xs[next - 1] ? (x - xs[next - 1]) / (xs[next] - xs[next - 1]) : 1;
+                curve[f] = ys[next - 1] + (ys[next] - ys[next - 1]) * t;
+            }
+        }
+        return Smooth(curve, 1);
+    }
+
+    /// <summary><paramref name="curve"/> plus the offset curve; the input is returned as it is when no phoneme has an offset.</summary>
+    public static float[] ApplyOffsets(float[] curve, IReadOnlyList<int> segmentFrames, float[]? offsets)
+    {
+        if (offsets is null || offsets.All(o => o == 0))
+        {
+            return curve;
+        }
+        var shift = OffsetCurve(segmentFrames, offsets);
+        return [.. curve.Select((v, i) => i < shift.Length ? v + shift[i] : v)];
     }
 
     /// <summary>Replaces NaN runs by linear interpolation between neighbours; ends hold the nearest value.</summary>

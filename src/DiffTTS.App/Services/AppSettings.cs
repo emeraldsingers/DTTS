@@ -5,12 +5,17 @@ using DiffTTS.Core.Voices;
 
 namespace DiffTTS.App.Services;
 
-/// <summary>Where a side panel sits in the main window.</summary>
+/// <summary>Which side of the script a side panel sits on.</summary>
 public enum PanelSide
 {
     Left,
     Right,
-    Hidden,
+}
+
+public enum AppTheme
+{
+    Dark,
+    Light,
 }
 
 /// <summary>Preferences of the app, stored as app.json in DIFFTTS_HOME.</summary>
@@ -23,8 +28,14 @@ public sealed record AppSettings
     public int Steps { get; init; } = 20;
 
     public double Depth { get; init; } = 1.0;
-    public PanelSide ParametersSide { get; init; } = PanelSide.Right;
-    public PanelSide PortraitSide { get; init; } = PanelSide.Left;
+    public AppTheme Theme { get; init; } = AppTheme.Dark;
+
+    /// <summary>Voice rail (voices and the portrait of the selected line's voice).</summary>
+    public PanelSide RailSide { get; init; } = PanelSide.Left;
+
+    public PanelSide InspectorSide { get; init; } = PanelSide.Right;
+    public bool ShowPortrait { get; init; } = true;
+    public double EditorHeight { get; init; } = 280;
     public string? LastScript { get; init; }
 
     private static string FilePath => Path.Combine(ToolPaths.Home, "app.json");

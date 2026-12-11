@@ -1,15 +1,17 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:DiffTTS.App.ViewModels"
+        xmlns:c="using:DiffTTS.App.Controls"
+        xmlns:local="using:DiffTTS.App.Views"
         x:Class="DiffTTS.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="{DynamicResource App.Title}"
-        Width="1280" Height="780" MinWidth="900" MinHeight="500">
+        Width="1360" Height="820" MinWidth="980" MinHeight="560">
 
   <Window.Resources>
     <DataTemplate x:Key="VoiceTemplate" x:DataType="vm:VoiceItem">
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <Border Width="24" Height="24" CornerRadius="4" ClipToBounds="True">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Border Width="20" Height="20" CornerRadius="4" ClipToBounds="True" Background="{Binding Soft}">
           <Image Source="{Binding Icon}" Stretch="UniformToFill" />
         </Border>
         <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
@@ -17,134 +19,237 @@
     </DataTemplate>
   </Window.Resources>
 
-  <DockPanel>
-    <!-- Toolbar -->
-    <Border DockPanel.Dock="Top" Background="{StaticResource AccentSoftBrush}" Padding="8,6">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-          <Button Content="{DynamicResource Tool.SwapPortrait}" Command="{Binding SwapPortraitCommand}" />
-          <Button Content="{DynamicResource Tool.SwapParams}" Command="{Binding SwapParametersCommand}" />
-          <Button Content="{DynamicResource Tool.AddVoice}" Click="OnAddVoice" />
-          <Button Content="{DynamicResource Tool.Open}" Click="OnOpen" />
-          <Button Content="{DynamicResource Tool.Save}" Click="OnSave" />
-          <Button Content="{DynamicResource Tool.Export}" Click="OnExport" />
-          <Button Content="{DynamicResource Tool.Settings}" Click="OnSettings" />
+  <Grid RowDefinitions="Auto,*,Auto">
+
+    <!-- Transport -->
+    <Border Grid.Row="0" Classes="bar" BorderThickness="0,0,0,1" Height="46" Padding="8,0">
+      <DockPanel VerticalAlignment="Center">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+          <Button Classes="tool" Command="{Binding TogglePortraitCommand}" ToolTip.Tip="{DynamicResource Tool.Portrait}">
+            <PathIcon Data="{StaticResource Icon.Eye}" />
+          </Button>
+          <Button Classes="tool" Command="{Binding ToggleThemeCommand}" ToolTip.Tip="{DynamicResource Tool.Theme}">
+            <PathIcon Data="{StaticResource Icon.Sun}" />
+          </Button>
+          <Button Classes="tool" Click="OnSettings" ToolTip.Tip="{DynamicResource Tool.Settings}">
+            <PathIcon Data="{StaticResource Icon.Settings}" />
+          </Button>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <Button Content="{DynamicResource Tool.PlayAll}" Command="{Binding PlayAllCommand}" FontWeight="SemiBold" />
-          <Button Content="{DynamicResource Tool.Stop}" Command="{Binding StopCommand}" IsEnabled="{Binding IsPlaying}" />
-          <Button Content="{DynamicResource Tool.RenderAll}" Command="{Binding RenderAllCommand}" />
-          <Rectangle Width="1" Fill="Gray" Margin="4,2" />
-          <Button Content="{DynamicResource Tool.AddLine}" Command="{Binding AddLineCommand}" />
-          <Button Content="{DynamicResource Tool.MoveUp}" Command="{Binding MoveUpCommand}" />
-          <Button Content="{DynamicResource Tool.MoveDown}" Command="{Binding MoveDownCommand}" />
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <Button Classes="accent" Command="{Binding PlayCommand}" IsVisible="{Binding !IsPlaying}" ToolTip.Tip="{DynamicResource Tool.Play}" Width="44">
+            <PathIcon Data="{StaticResource Icon.Play}" />
+          </Button>
+          <Button Classes="accent" Command="{Binding StopCommand}" IsVisible="{Binding IsPlaying}" ToolTip.Tip="{DynamicResource Tool.Stop}" Width="44">
+            <PathIcon Data="{StaticResource Icon.Stop}" />
+          </Button>
+          <TextBlock Text="{Binding TimeText}" Classes="dim" FontFamily="monospace" VerticalAlignment="Center" Margin="10,0,6,0" MinWidth="120" />
+          <Rectangle Classes="divider" />
+          <Button Classes="tool" Command="{Binding RenderAllCommand}" ToolTip.Tip="{DynamicResource Tool.RenderAll}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource Icon.Sync}" />
+              <TextBlock Text="{DynamicResource Tool.RenderAll}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="tool" Click="OnExport" ToolTip.Tip="{DynamicResource Tool.Export}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource Icon.Export}" />
+              <TextBlock Text="WAV" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Rectangle Classes="divider" />
+          <Button Classes="tool" Click="OnOpen" ToolTip.Tip="{DynamicResource Tool.Open}">
+            <PathIcon Data="{StaticResource Icon.Open}" />
+          </Button>
+          <Button Classes="tool" Click="OnSave" ToolTip.Tip="{DynamicResource Tool.Save}">
+            <PathIcon Data="{StaticResource Icon.Save}" />
+          </Button>
         </StackPanel>
       </DockPanel>
     </Border>
 
-    <!-- Status bar -->
-    <Border DockPanel.Dock="Bottom" Padding="8,4" Background="{StaticResource PanelBrush}">
-      <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis" />
-    </Border>
+    <!-- Workspace: the three columns and the phrase editor below them. -->
+    <Grid Grid.Row="1" x:Name="Workspace" RowDefinitions="*,3,260">
+      <Grid Grid.Row="0" x:Name="Body">
 
-    <!-- Body: the code-behind places the portrait and parameter panels on the chosen sides. -->
-    <Grid x:Name="Body">
+        <!-- Voice rail -->
+        <Border x:Name="RailPanel" Classes="panel" Width="232" BorderThickness="0,0,1,0">
+          <Grid RowDefinitions="Auto,*,Auto,Auto">
+            <DockPanel Margin="12,10,6,4">
+              <Button DockPanel.Dock="Right" Classes="tool" Padding="4" MinHeight="24" MinWidth="24" Command="{Binding SwapRailCommand}" ToolTip.Tip="{DynamicResource Tool.SwapRail}">
+                <PathIcon Data="{StaticResource Icon.Swap}" Width="14" Height="14" />
+              </Button>
+              <TextBlock Classes="title" Text="{DynamicResource Rail.Title}" VerticalAlignment="Center" />
+            </DockPanel>
+            <ListBox Grid.Row="1" Classes="rail" ItemsSource="{Binding Voices}" SelectedItem="{Binding SelectedLine.Voice, Mode=OneWay}" SelectionChanged="OnVoicePicked">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:VoiceItem">
+                  <Grid ColumnDefinitions="4,Auto,*" Height="48">
+                    <Border Background="{Binding Chip}" CornerRadius="2" Margin="0,6" />
+                    <Border Grid.Column="1" Width="32" Height="32" CornerRadius="6" ClipToBounds="True" Margin="8,0" Background="{Binding Soft}">
+                      <Image Source="{Binding Icon}" Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding SingerName}" Classes="dim" FontSize="11" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Button Grid.Row="2" Classes="flat" Click="OnAddVoice" Margin="10,6" HorizontalAlignment="Stretch" ToolTip.Tip="{DynamicResource Tool.AddVoiceTip}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource Icon.Add}" Width="14" Height="14" />
+                <TextBlock Text="{DynamicResource Tool.AddVoice}" />
+              </StackPanel>
+            </Button>
+            <Border Grid.Row="3" Height="200" ClipToBounds="True" IsVisible="{Binding Settings.ShowPortrait}">
+              <Image Source="{Binding SelectedLine.Voice.Portrait}" Opacity="{Binding SelectedLine.Voice.PortraitOpacity}" Stretch="Uniform" VerticalAlignment="Bottom" />
+            </Border>
+          </Grid>
+        </Border>
 
-      <Border x:Name="PortraitPanel" Classes="panel" Width="280" ClipToBounds="True">
-        <Grid DataContext="{Binding SelectedLine}" x:DataType="vm:LineViewModel">
-          <Image Source="{Binding Voice.Portrait}" Opacity="{Binding Voice.PortraitOpacity}" Stretch="Uniform" VerticalAlignment="Bottom" />
-          <StackPanel Margin="10" VerticalAlignment="Top">
-            <TextBlock Text="{Binding Voice.SingerName}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Color.Label}" Opacity="0.7" />
-          </StackPanel>
-        </Grid>
-      </Border>
+        <!-- Script -->
+        <Border x:Name="ScriptPanel" Background="{DynamicResource Brush.Bg0}">
+          <Grid>
+            <TextBlock Text="{DynamicResource Script.Empty}" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NoLines}" />
+            <ListBox x:Name="LinesList" Classes="script" ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}" AutoScrollToSelectedItem="True">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel />
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:LineViewModel">
+                  <Border Classes.dragging="{Binding IsDragging}" CornerRadius="8">
+                    <Grid ColumnDefinitions="4,22,Auto,*,Auto,Auto,Auto" MinHeight="46">
+                      <Border Background="{Binding Voice.Chip}" CornerRadius="8,0,0,8" />
+                      <Border Grid.Column="1" Classes="grip" PointerPressed="OnGripPressed" ToolTip.Tip="{DynamicResource Line.Drag}">
+                        <Path Data="M9,5 a1.2,1.2 0 1 0 0.01,0 M9,10 a1.2,1.2 0 1 0 0.01,0 M9,15 a1.2,1.2 0 1 0 0.01,0 M13,5 a1.2,1.2 0 1 0 0.01,0 M13,10 a1.2,1.2 0 1 0 0.01,0 M13,15 a1.2,1.2 0 1 0 0.01,0"
+                              Width="20" Height="20" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,13,0,0" />
+                      </Border>
+                      <Border Grid.Column="2" Background="{Binding Voice.Soft}" CornerRadius="6" Margin="0,8,6,8" Padding="6,0,10,0" VerticalAlignment="Top" Height="30">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Border Width="20" Height="20" CornerRadius="4" ClipToBounds="True" VerticalAlignment="Center">
+                            <Image Source="{Binding Voice.Icon}" Stretch="UniformToFill" />
+                          </Border>
+                          <TextBlock Text="{Binding Voice.Name}" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" MaxWidth="160" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </Border>
+                      <TextBox Grid.Column="3" Classes="inline" Text="{Binding Text}" PlaceholderText="{DynamicResource Line.Placeholder}" TextWrapping="Wrap" AcceptsReturn="False"
+                               VerticalAlignment="Center" Margin="0,4" KeyDown="OnLineKeyDown" GotFocus="OnLineFocused" />
+                      <ItemsControl Grid.Column="4" ItemsSource="{Binding LanguageBadges}" VerticalAlignment="Top" Margin="6,12,2,0">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <Border Classes="badge">
+                              <TextBlock Text="{Binding}" FontSize="10" FontWeight="SemiBold" Classes="dim" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Panel Grid.Column="5" MinWidth="60" VerticalAlignment="Top" Margin="6,12,6,0">
+                        <TextBlock Text="{Binding Status}" Classes="dim" FontSize="12" HorizontalAlignment="Right" IsVisible="{Binding !IsBusy}" />
+                        <PathIcon Classes="spin" Data="{StaticResource Icon.Sync}" Width="14" Height="14" HorizontalAlignment="Right" IsVisible="{Binding IsBusy}" Foreground="{DynamicResource Brush.Accent}">
+                          <PathIcon.RenderTransform>
+                            <RotateTransform />
+                          </PathIcon.RenderTransform>
+                        </PathIcon>
+                      </Panel>
+                      <Button Grid.Column="6" Classes="tool hover" VerticalAlignment="Top" Margin="0,7,6,0" ToolTip.Tip="{DynamicResource Line.Play}"
+                              Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PlayLineCommand}" CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource Icon.Play}" />
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
 
-      <Border x:Name="LinesPanel" Classes="panel">
-        <ListBox x:Name="LinesList" ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}" Background="Transparent">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:LineViewModel">
-              <Grid ColumnDefinitions="48,190,*,90,Auto,Auto" Margin="0,2">
-                <Border Width="44" Height="44" CornerRadius="6" ClipToBounds="True" VerticalAlignment="Top" Background="{StaticResource AccentSoftBrush}">
-                  <Image Source="{Binding Voice.Icon}" Stretch="UniformToFill" />
-                </Border>
-                <StackPanel Grid.Column="1" Margin="6,0" Spacing="2">
-                  <ComboBox ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).Voices}" SelectedItem="{Binding Voice}"
-                            ItemTemplate="{StaticResource VoiceTemplate}" HorizontalAlignment="Stretch" />
-                  <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding Color}" HorizontalAlignment="Stretch" FontSize="12" />
-                </StackPanel>
-                <TextBox Grid.Column="2" Text="{Binding Text}" PlaceholderText="{DynamicResource Line.Placeholder}" TextWrapping="Wrap"
-                         AcceptsReturn="False" MinHeight="44" VerticalContentAlignment="Center" KeyDown="OnLineKeyDown" GotFocus="OnLineFocused" />
-                <StackPanel Grid.Column="3" Margin="6,0" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap" Opacity="0.8" />
-                  <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" MinWidth="0" />
-                </StackPanel>
-                <Button Grid.Column="4" Content="{DynamicResource Line.Play}" VerticalAlignment="Center"
-                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PlayLineCommand}" CommandParameter="{Binding}" />
-                <Button Grid.Column="5" Content="{DynamicResource Line.Remove}" VerticalAlignment="Center" Margin="4,0,0,0"
-                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RemoveLineCommand}" CommandParameter="{Binding}" />
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </Border>
+        <!-- Inspector -->
+        <Border x:Name="InspectorPanel" Classes="panel" Width="304" BorderThickness="1,0,0,0">
+          <Grid RowDefinitions="Auto,*">
+            <DockPanel Margin="12,10,6,4">
+              <Button DockPanel.Dock="Right" Classes="tool" Padding="4" MinHeight="24" MinWidth="24" Command="{Binding SwapInspectorCommand}" ToolTip.Tip="{DynamicResource Tool.SwapInspector}">
+                <PathIcon Data="{StaticResource Icon.Swap}" Width="14" Height="14" />
+              </Button>
+              <TextBlock Classes="title" Text="{DynamicResource Inspector.Title}" VerticalAlignment="Center" />
+            </DockPanel>
+            <ScrollViewer Grid.Row="1" IsVisible="{Binding HasSelection}">
+              <StackPanel DataContext="{Binding SelectedLine}" x:DataType="vm:LineViewModel">
+                <Expander Classes="section" Header="{DynamicResource Section.Voice}" IsExpanded="True">
+                  <StackPanel>
+                    <TextBlock Classes="caption" Text="{DynamicResource Param.Voice}" Margin="0,0,0,3" />
+                    <ComboBox ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).Voices}" SelectedItem="{Binding Voice}" ItemTemplate="{StaticResource VoiceTemplate}" />
+                    <TextBlock Classes="caption" Text="{DynamicResource Param.Color}" />
+                    <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding Color}" />
+                  </StackPanel>
+                </Expander>
+                <Rectangle Classes="hline" />
+                <Expander Classes="section" Header="{DynamicResource Section.Prosody}" IsExpanded="True">
+                  <StackPanel>
+                    <TextBlock Classes="caption" Text="{DynamicResource Param.Engine}" Margin="0,0,0,3" />
+                    <ComboBox ItemsSource="{Binding Engines}" SelectedItem="{Binding Engine}" />
+                    <TextBlock Classes="caption" Text="{DynamicResource Param.EngineVoice}" IsVisible="{Binding HasEngineVoices}" />
+                    <ComboBox ItemsSource="{Binding EngineVoices}" SelectedItem="{Binding Prosody}" IsVisible="{Binding HasEngineVoices}" />
+                    <TextBlock Text="{Binding EngineHint}" Classes="dim" FontSize="11" Margin="0,3,0,0" IsVisible="{Binding HasEngineHint}" />
+                    <TextBlock Classes="caption" Text="{DynamicResource Param.Language}" />
+                    <ComboBox ItemsSource="{Binding LanguageChoices}" SelectedItem="{Binding Language}" />
+                    <Button Classes="flat" Margin="0,10,0,0" HorizontalAlignment="Stretch" IsVisible="{Binding HasEngineVoices}" ToolTip.Tip="{DynamicResource Param.NewTakeTip}"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).NewTakeCommand}" CommandParameter="{Binding}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource Icon.Sparkle}" Width="14" Height="14" />
+                        <TextBlock Text="{DynamicResource Param.NewTake}" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Expander>
+                <Rectangle Classes="hline" />
+                <Expander Classes="section" Header="{DynamicResource Section.Expression}" IsExpanded="True">
+                  <StackPanel ToolTip.Tip="{DynamicResource Param.Reset}">
+                    <c:ParamSlider Label="{DynamicResource Param.Pitch}" Value="{Binding PitchShift}" Minimum="-12" Maximum="12" DefaultValue="0" Decimals="1" ShowSign="True" />
+                    <c:ParamSlider Label="{DynamicResource Param.Range}" Value="{Binding Range}" Minimum="0" Maximum="2" DefaultValue="1" Decimals="2" />
+                    <c:ParamSlider Label="{DynamicResource Param.Speed}" Value="{Binding Speed}" Minimum="0.5" Maximum="2" DefaultValue="1" Decimals="2" />
+                    <c:ParamSlider Label="{DynamicResource Param.Volume}" Value="{Binding Volume}" Minimum="0" Maximum="2" DefaultValue="1" Decimals="2" />
+                    <c:ParamSlider Label="{DynamicResource Param.Pause}" Value="{Binding PauseAfterMs}" Minimum="0" Maximum="3000" DefaultValue="400" Decimals="0" />
+                  </StackPanel>
+                </Expander>
+                <Rectangle Classes="hline" />
+                <Expander Classes="section" Header="{DynamicResource Section.Render}" IsExpanded="True">
+                  <StackPanel>
+                    <c:ParamSlider Label="{DynamicResource Param.Steps}" Value="{Binding StepsValue}" Minimum="0" Maximum="100" DefaultValue="0" Decimals="0" />
+                    <Button Classes="flat" Margin="0,8,0,0" HorizontalAlignment="Stretch" Content="{DynamicResource Param.RenderLine}"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RenderLineCommand}" CommandParameter="{Binding}" />
+                    <Button Classes="flat" Margin="0,6,0,0" HorizontalAlignment="Stretch" Content="{DynamicResource Param.ApplyToAll}"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ApplyToAllCommand}" />
+                  </StackPanel>
+                </Expander>
+              </StackPanel>
+            </ScrollViewer>
+            <TextBlock Grid.Row="1" Text="{DynamicResource Param.NoSelection}" Classes="dim" Margin="12" IsVisible="{Binding !HasSelection}" />
+          </Grid>
+        </Border>
+      </Grid>
 
-      <Border x:Name="ParamsPanel" Classes="panel" Width="310">
-        <Grid>
-          <TextBlock Text="{DynamicResource Param.NoSelection}" Margin="12" IsVisible="{Binding !HasSelection}" />
-          <ScrollViewer IsVisible="{Binding HasSelection}">
-            <StackPanel Margin="12,4,12,12" DataContext="{Binding SelectedLine}" x:DataType="vm:LineViewModel">
-              <TextBlock Classes="caption" Text="{DynamicResource Param.Voice}" />
-              <ComboBox ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).Voices}" SelectedItem="{Binding Voice}"
-                        ItemTemplate="{StaticResource VoiceTemplate}" HorizontalAlignment="Stretch" />
-              <TextBlock Classes="caption" Text="{DynamicResource Param.Color}" />
-              <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding Color}" HorizontalAlignment="Stretch" />
-              <TextBlock Classes="caption" Text="{DynamicResource Param.Language}" />
-              <ComboBox ItemsSource="{Binding LanguageChoices}" SelectedItem="{Binding Language}" HorizontalAlignment="Stretch" />
-              <TextBlock Classes="caption" Text="{DynamicResource Param.Prosody}" />
-              <ComboBox ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).ProsodyChoices}" SelectedItem="{Binding Prosody}" HorizontalAlignment="Stretch" />
+      <GridSplitter Grid.Row="1" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
 
-              <DockPanel Margin="0,10,0,0">
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Speed, StringFormat={}{0:F2}}" />
-                <TextBlock Text="{DynamicResource Param.Speed}" />
-              </DockPanel>
-              <Slider Minimum="0.5" Maximum="2" Value="{Binding Speed}" SmallChange="0.05" />
-
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding PitchShift, StringFormat={}{0:+0.0;-0.0;0}}" />
-                <TextBlock Text="{DynamicResource Param.Pitch}" />
-              </DockPanel>
-              <Slider Minimum="-12" Maximum="12" Value="{Binding PitchShift}" SmallChange="0.1" TickFrequency="1" />
-
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Range, StringFormat={}{0:F2}}" />
-                <TextBlock Text="{DynamicResource Param.Range}" />
-              </DockPanel>
-              <Slider Minimum="0" Maximum="2" Value="{Binding Range}" SmallChange="0.05" />
-
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Volume, StringFormat={}{0:F2}}" />
-                <TextBlock Text="{DynamicResource Param.Volume}" />
-              </DockPanel>
-              <Slider Minimum="0" Maximum="2" Value="{Binding Volume}" SmallChange="0.05" />
-
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding PauseAfterMs, StringFormat={}{0:F0}}" />
-                <TextBlock Text="{DynamicResource Param.Pause}" />
-              </DockPanel>
-              <Slider Minimum="0" Maximum="3000" Value="{Binding PauseAfterMs}" SmallChange="50" />
-
-              <TextBlock Classes="caption" Text="{DynamicResource Param.Steps}" />
-              <NumericUpDown Minimum="0" Maximum="200" Increment="1" Value="{Binding Steps}" FormatString="0" />
-
-              <Button Content="{DynamicResource Param.RenderLine}" Margin="0,14,0,0" HorizontalAlignment="Stretch"
-                      Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RenderLineCommand}" CommandParameter="{Binding}" />
-              <Button Content="{DynamicResource Param.ApplyToAll}" Margin="0,6,0,0" HorizontalAlignment="Stretch"
-                      Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ApplyToAllCommand}" />
-            </StackPanel>
-          </ScrollViewer>
-        </Grid>
+      <!-- Phrase editor -->
+      <Border Grid.Row="2" x:Name="EditorHost" Classes="panel" BorderThickness="0,1,0,0">
+        <local:EditorPanel />
       </Border>
     </Grid>
-  </DockPanel>
+
+    <!-- Status bar -->
+    <Border Grid.Row="2" Classes="bar" BorderThickness="0,1,0,0" Height="26" Padding="12,0">
+      <DockPanel VerticalAlignment="Center">
+        <TextBlock DockPanel.Dock="Right" Classes="dim" FontSize="12" Text="{Binding DeviceText}" />
+        <TextBlock Classes="dim" FontSize="12" Text="{Binding Status}" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+    </Border>
+  </Grid>
 </Window>

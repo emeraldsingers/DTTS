@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DiffTTS.App.ViewModels"
+             xmlns:c="using:DiffTTS.App.Controls"
+             x:Class="DiffTTS.App.Views.EditorPanel"
+             x:DataType="vm:MainViewModel">
+  <Grid Background="{DynamicResource Brush.Bg0}" RowDefinitions="Auto,*">
+    <Border Classes="bar" BorderThickness="0,0,0,1" Height="28" Padding="8,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <Button Classes="tool" Padding="4" MinHeight="22" MinWidth="22" Click="OnZoomOut" ToolTip.Tip="{DynamicResource Editor.ZoomOut}">
+            <PathIcon Data="{StaticResource Icon.ZoomOut}" Width="14" Height="14" />
+          </Button>
+          <Button Classes="tool" Padding="4" MinHeight="22" MinWidth="22" Click="OnZoomIn" ToolTip.Tip="{DynamicResource Editor.ZoomIn}">
+            <PathIcon Data="{StaticResource Icon.ZoomIn}" Width="14" Height="14" />
+          </Button>
+          <Button Classes="tool" Padding="4" MinHeight="22" MinWidth="22" Click="OnZoomFit" ToolTip.Tip="{DynamicResource Editor.ZoomFit}">
+            <PathIcon Data="{StaticResource Icon.Fit}" Width="14" Height="14" />
+          </Button>
+        </StackPanel>
+        <TextBlock Classes="dim" FontSize="11" VerticalAlignment="Center" Text="{DynamicResource Editor.Hint}" />
+      </DockPanel>
+    </Border>
+    <TextBlock Grid.Row="1" x:Name="EmptyText" Text="{DynamicResource Editor.Empty}" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <ScrollViewer Grid.Row="1" x:Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="False">
+      <c:PhraseEditor x:Name="Editor" HorizontalAlignment="Left" />
+    </ScrollViewer>
+    <Canvas Grid.Row="1" x:Name="Overlay">
+      <AutoCompleteBox x:Name="PhonemeBox" IsVisible="False" FilterMode="Contains" MinimumPrefixLength="0" MaxDropDownHeight="220" FontSize="12" MinHeight="28" />
+      <TextBox x:Name="WordBox" IsVisible="False" Classes="compact" />
+    </Canvas>
+  </Grid>
+</UserControl>

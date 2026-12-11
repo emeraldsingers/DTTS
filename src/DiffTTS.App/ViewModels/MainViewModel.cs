@@ -19,25 +19,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly AudioPlayer player = new();
     private readonly DispatcherTimer playbackTimer;
     private readonly RenderEngine engine;
+    private double playTotal;
+    private double playSkip;
+    private List<(LineViewModel Line, double Start, double End)> playMap = [];
+    private readonly Dictionary<string, IReadOnlyList<string>> phonemeLists = [];
 
     public MainViewModel()
     {
         settings = AppSettings.Load();
         engine = new RenderEngine(settings);
         ReloadVoices();
-        ProsodyChoices = [new ProsodyChoice(Strings.Get("Prosody.DsOnly"), null), .. engine.Catalog.Select(e => new ProsodyChoice(e.Label, e.Voice))];
-        _ = Task.Run(() =>
-        {
-            var voicevox = engine.AddVoicevox();
-            Dispatcher.UIThread.Post(() =>
-            {
-                foreach (var entry in voicevox)
-                {
-                    ProsodyChoices.Add(new ProsodyChoice(entry.Label, entry.Voice));
-                }
-            });
-        });
-        playbackTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) => CheckPlayback());
+        Lines.CollectionChanged += (_, _) => OnPropertyChanged(nameof(NoLines));
+        Prosody = new ProsodyLibrary(engine);
+        playbackTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => CheckPlayback());
         if (settings.LastScript is { } last && File.Exists(last))
         {
             TryOpen(last);
@@ -46,14 +40,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             AddLine();
         }
-        Status = Voices.Count == 0 ? Strings.Get("Status.NoVoices") : Strings.Format("Status.Ready", OnnxSessions.Runner);
+        Status = Voices.Count == 0 ? Strings.Get("Status.NoVoices") : Strings.Get("Status.Ready");
     }
 
     public ObservableCollection<VoiceItem> Voices { get; } = [];
     public ObservableCollection<LineViewModel> Lines { get; } = [];
-    public ObservableCollection<ProsodyChoice> ProsodyChoices { get; }
+    public bool NoLines => Lines.Count == 0;
+    public ProsodyLibrary Prosody { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DeviceText))]
     private AppSettings settings;
 
     [ObservableProperty]
@@ -67,12 +63,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool isPlaying;
 
     [ObservableProperty]
+    private string timeText = FormatTime(0, 0);
+
+    /// <summary>Playback start inside the selected line, set by the phrase editor.</summary>
+    public double CursorSeconds { get; set; }
+
+    /// <summary>The line being played and the position inside it, for the editor's playhead.</summary>
+    [ObservableProperty]
+    private LineViewModel? playingLine;
+
+    [ObservableProperty]
+    private double playheadSeconds;
+
+    public string DeviceText => Strings.Format("Status.Device", Settings.Runner.ToString().ToUpperInvariant());
+
+    [ObservableProperty]
     private string? scriptPath;
 
     public bool HasSelection => SelectedLine is not null;
 
     partial void OnSelectedLineChanged(LineViewModel? oldValue, LineViewModel? newValue)
     {
+        CursorSeconds = 0;
         if (oldValue is not null)
         {
             oldValue.IsSelected = false;
@@ -93,7 +105,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Status = Strings.Get("Status.NoVoices");
             return;
         }
-        var line = new LineViewModel(voice);
+        var line = new LineViewModel(voice, Prosody);
         if (after is not null)
         {
             line.CopySettingsFrom(after);
@@ -101,8 +113,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         else
         {
-            line.Prosody = DefaultProsody();
+            line.Prosody = Prosody.Default();
         }
+        Hook(line);
         Lines.Insert(after is null ? Lines.Count : Lines.IndexOf(after) + 1, line);
         SelectedLine = line;
     }
@@ -126,16 +139,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void MoveDown() => MoveLine(1);
 
-    /// <summary>Moves the parameter panel to the other side of the lines.</summary>
     [RelayCommand]
-    private void SwapParameters() => UpdateSettings(Settings with { ParametersSide = Settings.ParametersSide == PanelSide.Left ? PanelSide.Right : PanelSide.Left });
+    private void SwapInspector() => UpdateSettings(Settings with { InspectorSide = Settings.InspectorSide == PanelSide.Left ? PanelSide.Right : PanelSide.Left });
 
-    /// <summary>Cycles the portrait: left, right, hidden.</summary>
     [RelayCommand]
-    private void SwapPortrait() => UpdateSettings(Settings with
+    private void SwapRail() => UpdateSettings(Settings with { RailSide = Settings.RailSide == PanelSide.Left ? PanelSide.Right : PanelSide.Left });
+
+    [RelayCommand]
+    private void TogglePortrait() => UpdateSettings(Settings with { ShowPortrait = !Settings.ShowPortrait });
+
+    [RelayCommand]
+    private void ToggleTheme() => UpdateSettings(Settings with { Theme = Settings.Theme == AppTheme.Dark ? AppTheme.Light : AppTheme.Dark });
+
+    /// <summary>Gives the selected line the voice of a rail card.</summary>
+    [RelayCommand]
+    private void PickVoice(VoiceItem? voice)
     {
-        PortraitSide = Settings.PortraitSide switch { PanelSide.Left => PanelSide.Right, PanelSide.Right => PanelSide.Hidden, _ => PanelSide.Left },
-    });
+        if (voice is not null && SelectedLine is { } line)
+        {
+            line.Voice = voice;
+        }
+    }
 
     private void MoveLine(int delta)
     {
@@ -175,6 +199,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private async Task NewTake(LineViewModel? line)
+    {
+        line ??= SelectedLine;
+        if (line is not null)
+        {
+            line.Invalidate();
+            await Render(line);
+        }
+    }
+
+    [RelayCommand]
     private async Task PlayLine(LineViewModel? line)
     {
         line ??= SelectedLine;
@@ -183,7 +218,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
         SelectedLine = line;
-        Play(DttsScript.Mix([(line.Audio!.Samples, line.Audio.SampleRate, line.Settings with { PauseAfterMs = 0 })], line.Audio.SampleRate), line.Audio.SampleRate);
+        Play(DttsScript.Mix([(line.Audio!.Samples, line.Audio.SampleRate, line.Settings with { PauseAfterMs = 0 })], line.Audio.SampleRate), line.Audio.SampleRate, [(line, 0, line.Audio.Seconds)], 0);
     }
 
     [RelayCommand]
@@ -198,12 +233,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Plays from the cursor in the selected line to the end of the script.</summary>
     [RelayCommand]
-    private async Task PlayAll()
+    private async Task Play()
     {
-        if (await MixAll() is { } mix)
+        var first = SelectedLine is { } line ? Lines.IndexOf(line) : 0;
+        if (await MixAll(first) is { } mix)
         {
-            Play(mix.Samples, mix.SampleRate);
+            var from = mix.Map.Count > 0 && mix.Map[0].Line == SelectedLine ? Math.Min(CursorSeconds, mix.Map[0].End - mix.Map[0].Start) : 0;
+            var skip = Math.Clamp((int)(from * mix.SampleRate), 0, Math.Max(0, mix.Samples.Length - 1));
+            Play(mix.Samples[skip..], mix.SampleRate, mix.Map, from);
         }
     }
 
@@ -226,7 +265,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public void Save(string path)
     {
-        var script = new DttsScript { Lines = [.. Lines.Select(l => new ScriptLine(l.Voice.Name, l.Text, l.Settings))] };
+        var script = new DttsScript
+        {
+            Lines = [.. Lines.Select(l => l.SavedTake is { } take ? new ScriptLine(l.Voice.Name, l.Text, l.Settings, take.Phrases, take.PitchShift) : new ScriptLine(l.Voice.Name, l.Text, l.Settings))],
+        };
         script.Save(path);
         ScriptPath = path;
         UpdateSettings(Settings with { LastScript = path });
@@ -247,16 +289,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     break;
                 }
                 var s = saved.Settings;
-                var line = new LineViewModel(voice) { Text = saved.Text };
+                var line = new LineViewModel(voice, Prosody) { Text = saved.Text };
                 line.Color = voice.Colors.FirstOrDefault(c => c.Speaker is not null && s.Speaker is not null && c.Speaker.EndsWith(s.Speaker, StringComparison.OrdinalIgnoreCase)) ?? voice.DefaultColor;
                 line.Language = line.LanguageChoices.FirstOrDefault(c => c.Code == s.Language) ?? line.LanguageChoices[0];
-                line.Prosody = ProsodyChoices.FirstOrDefault(c => c.Voice == s.Prosody) ?? (s.Prosody is null ? ProsodyChoices[0] : DefaultProsody());
+                line.Prosody = Prosody.Choice(s.Prosody);
                 line.PitchShift = s.PitchShift;
                 line.Range = s.Range;
                 line.Speed = s.Speed;
                 line.Volume = s.Volume;
                 line.PauseAfterMs = s.PauseAfterMs;
                 line.Steps = s.Steps ?? 0;
+                if (saved.Phrases is { Count: > 0 } phrases)
+                {
+                    line.SetPending(phrases, saved.TakePitchShift);
+                }
+                Hook(line);
                 Lines.Add(line);
             }
             SelectedLine = Lines.FirstOrDefault();
@@ -315,10 +362,67 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         engine.Apply(value);
     }
 
-    private ProsodyChoice DefaultProsody() =>
-        ProsodyChoices.FirstOrDefault(c => c.Voice?.Engine == ProsodyServices.QwenEngine && c.Voice.Voice == "vivian")
-        ?? ProsodyChoices.FirstOrDefault(c => c.Voice?.Engine == ProsodyServices.QwenEngine)
-        ?? ProsodyChoices[0];
+    private VoicePreset PresetFor(LineViewModel line) =>
+        line.Voice.Preset with { Render = line.Voice.Preset.Render with { Steps = Settings.Steps, Depth = Settings.Depth } };
+
+    /// <summary>Phonemes the voice can sing and the G2P accepts, for the phoneme editor's suggestions.</summary>
+    public async Task<IReadOnlyList<string>> PhonemesAsync(LineViewModel line)
+    {
+        if (!phonemeLists.TryGetValue(line.Voice.Name, out var list))
+        {
+            list = await engine.WithVoiceAsync(PresetFor(line), line.Settings, line.Text, tts =>
+            {
+                var g2p = tts.G2p.For(tts.G2p.Primary);
+                var all = tts.Voice.Synthesizer.Acoustic.Files.Phonemes.Keys.Order(StringComparer.Ordinal).ToList();
+                var valid = all.Where(g2p.IsValidSymbol).ToList();
+                return (IReadOnlyList<string>)(valid.Count > 0 ? valid : all);
+            });
+            phonemeLists[line.Voice.Name] = list;
+        }
+        return list;
+    }
+
+    /// <summary>Runs a phoneme edit that needs the voice's G2P; a rejected edit leaves a message in the status bar and returns null.</summary>
+    public async Task<TimedPhrase?> EditAsync(LineViewModel line, Func<DiffTTS.Core.G2p.G2pSet, TimedPhrase> edit)
+    {
+        try
+        {
+            return await engine.WithVoiceAsync(PresetFor(line), line.Settings, line.Text, tts => edit(tts.G2p));
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidDataException)
+        {
+            Status = Strings.Format("Status.Error", e.Message);
+            return null;
+        }
+    }
+
+    private readonly Dictionary<LineViewModel, CancellationTokenSource> pendingRenders = [];
+
+    private void Hook(LineViewModel line) => line.EditsChanged += OnLineEdited;
+
+    /// <summary>Renders a line again once its edits stop coming (a boundary being dragged sends many).</summary>
+    private async void OnLineEdited(object? sender, EventArgs e)
+    {
+        if (sender is not LineViewModel line)
+        {
+            return;
+        }
+        if (pendingRenders.Remove(line, out var previous))
+        {
+            await previous.CancelAsync();
+        }
+        var cts = pendingRenders[line] = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(400, cts.Token);
+            pendingRenders.Remove(line);
+            await Render(line);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer edit took over.
+        }
+    }
 
     private void ReloadVoices()
     {
@@ -336,28 +440,59 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Makes the audio of a line current. The TTS is asked only when the line has no take that fits its text, voice, source, language and speed.</summary>
     private async Task<bool> Render(LineViewModel line)
+    {
+        while (true)
+        {
+            if (line.RenderTask is { IsCompleted: false } running)
+            {
+                if (!await running)
+                {
+                    return false;
+                }
+                continue;
+            }
+            if (line.IsRendered(Settings.Steps, Settings.Depth))
+            {
+                return true;
+            }
+            var task = RenderOnce(line);
+            line.RenderTask = task;
+            if (!await task)
+            {
+                return false;
+            }
+        }
+    }
+
+    private async Task<bool> RenderOnce(LineViewModel line)
     {
         var steps = Settings.Steps;
         var depth = Settings.Depth;
-        if (line.IsRendered(steps, depth))
-        {
-            return true;
-        }
         if (string.IsNullOrWhiteSpace(line.Text))
         {
             line.Status = Strings.Get("Status.Empty");
             return false;
         }
-        var key = line.RenderKey(steps, depth);
-        var preset = line.Voice.Preset with { Render = line.Voice.Preset.Render with { Steps = steps, Depth = depth } };
+        var preset = PresetFor(line);
+        var settings = line.Settings;
+        var text = line.Text;
         line.IsBusy = true;
         line.Status = Strings.Get("Status.Rendering");
         Status = Strings.Format("Status.RenderingLine", Lines.IndexOf(line) + 1, line.Voice.Name);
         try
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var audio = await engine.RenderAsync(preset, line.Settings, line.Text);
+            if (!line.HasCurrentTake)
+            {
+                var saved = line.PendingTake;
+                line.SetTake(saved is { } pending
+                    ? await engine.RestoreAsync(preset, settings, text, pending.Phrases, pending.PitchShift)
+                    : await engine.TakeAsync(preset, settings, text));
+            }
+            var key = line.RenderKey(steps, depth);
+            var audio = await engine.RenderAsync(preset, settings, text, line.Take!);
             line.SetAudio(audio, key, (steps, depth));
             Status = Strings.Format("Status.RenderedLine", Lines.IndexOf(line) + 1, watch.Elapsed.TotalSeconds);
             return true;
@@ -375,9 +510,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task<LineAudio?> MixAll()
+    private async Task<MixedLines?> MixAll(int first = 0)
     {
-        var lines = Lines.Where(l => !string.IsNullOrWhiteSpace(l.Text)).ToList();
+        var lines = Lines.Skip(first).Where(l => !string.IsNullOrWhiteSpace(l.Text)).ToList();
         foreach (var line in lines)
         {
             if (!await Render(line))
@@ -390,24 +525,47 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return null;
         }
         var rate = lines[0].Audio!.SampleRate;
-        return new LineAudio(DttsScript.Mix(lines.Select(l => (l.Audio!.Samples, l.Audio.SampleRate, l.Settings)), rate), rate);
+        var map = new List<(LineViewModel Line, double Start, double End)>();
+        var at = 0.0;
+        foreach (var line in lines)
+        {
+            map.Add((line, at, at + line.Audio!.Seconds));
+            at += line.Audio.Seconds + line.PauseAfterMs / 1000;
+        }
+        return new MixedLines(DttsScript.Mix(lines.Select(l => (l.Audio!.Samples, l.Audio.SampleRate, l.Settings)), rate), rate, map);
     }
 
-    private void Play(float[] samples, int sampleRate)
+    private sealed record MixedLines(float[] Samples, int SampleRate, List<(LineViewModel Line, double Start, double End)> Map);
+
+    private void Play(float[] samples, int sampleRate, List<(LineViewModel Line, double Start, double End)> map, double skipSeconds)
     {
         player.Play(samples, sampleRate);
+        playMap = map;
+        playSkip = skipSeconds;
+        playTotal = samples.Length / (double)sampleRate;
         IsPlaying = player.IsPlaying;
+        CheckPlayback();
         playbackTimer.Start();
     }
 
     private void CheckPlayback()
     {
         IsPlaying = player.IsPlaying;
+        TimeText = FormatTime(IsPlaying ? player.Position : 0, playTotal);
         if (!IsPlaying)
         {
             playbackTimer.Stop();
+            PlayingLine = null;
+            return;
         }
+        var t = player.Position + playSkip;
+        var current = playMap.FirstOrDefault(m => t >= m.Start && t < m.End);
+        PlayingLine = current.Line;
+        PlayheadSeconds = current.Line is null ? 0 : t - current.Start;
     }
+
+    private static string FormatTime(double seconds, double total) =>
+        FormattableString.Invariant($"{(int)seconds / 60:00}:{seconds % 60:00.0} / {(int)total / 60:00}:{total % 60:00.0}");
 
     public void Dispose()
     {
