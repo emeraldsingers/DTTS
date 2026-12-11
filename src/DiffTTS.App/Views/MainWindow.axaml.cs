@@ -29,6 +29,8 @@ public sealed partial class MainWindow : Window
     /// DIFFTTS_SNAPSHOT_THEME=light|dark and DIFFTTS_SNAPSHOT_SELECT=&lt;line index&gt; set the theme and the selected line first.
     /// DIFFTTS_SNAPSHOT_EDITOR=&lt;height&gt; sets the height of the phrase editor.
     /// DIFFTTS_SNAPSHOT_RENDER=1 renders the selected line, then DIFFTTS_SNAPSHOT_PITCH=&lt;semitones&gt; changes its pitch and renders again.
+    /// DIFFTTS_SNAPSHOT_EDIT=1 edits the rendered line (phoneme, boundary, pitch handle) and renders it again.
+    /// DIFFTTS_SNAPSHOT_CURSOR=&lt;ms&gt; and DIFFTTS_SNAPSHOT_PLAYHEAD=&lt;ms&gt; draw the editor's start cursor and playhead.
     /// DIFFTTS_SNAPSHOT_SAVE=&lt;dttsx&gt; saves the script after that.
     /// DIFFTTS_SNAPSHOT_EXPORT=&lt;wav&gt; renders every line and exports the mix.
     /// </summary>
@@ -60,6 +62,21 @@ public sealed partial class MainWindow : Window
                 await Model.RenderLineCommand.ExecuteAsync(toRender);
             }
         }
+        if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_EDIT") == "1" && Model.SelectedLine is { Take: { } take } edited)
+        {
+            // Replaces the first phoneme, moves a boundary and lifts one pitch handle, then renders the result.
+            var symbols = await Model.PhonemesAsync(edited);
+            Serilog.Log.Information("Phoneme list of {Voice}: {Count} symbols", edited.Voice.Name, symbols.Count);
+            var first = take.Phrases[0];
+            var other = symbols.First(s => s != first.Layout.Phonemes[1].Symbol && !s.Contains("SP", StringComparison.Ordinal) && !s.Contains("AP", StringComparison.Ordinal));
+            var replaced = await Model.EditAsync(edited, g2p => PhraseEdits.ReplacePhoneme(first, 1, other, g2p));
+            if (replaced is not null)
+            {
+                replaced = PhraseEdits.SetPitchOffset(PhraseEdits.MoveBoundary(replaced, 3, 40), 3, 4);
+                edited.Edit([replaced, .. take.Phrases.Skip(1)]);
+                await Model.RenderLineCommand.ExecuteAsync(edited);
+            }
+        }
         if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_SAVE") is { Length: > 0 } save)
         {
             Model.Save(save);
@@ -68,6 +85,17 @@ public sealed partial class MainWindow : Window
         {
             await Model.Export(wav);
             Model.SelectedLine = Model.Lines.LastOrDefault();
+        }
+        if (this.GetVisualDescendants().OfType<Controls.PhraseEditor>().FirstOrDefault() is { } timeline)
+        {
+            if (double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_CURSOR"), System.Globalization.CultureInfo.InvariantCulture, out var cursorMs))
+            {
+                timeline.SetCursor(cursorMs);
+            }
+            if (double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_PLAYHEAD"), System.Globalization.CultureInfo.InvariantCulture, out var playheadMs))
+            {
+                timeline.SetPlayhead(playheadMs);
+            }
         }
         await Task.Delay(TimeSpan.FromSeconds(double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_DELAY"), System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 3));
         var size = new Avalonia.PixelSize((int)Bounds.Width, (int)Bounds.Height);
@@ -84,6 +112,21 @@ public sealed partial class MainWindow : Window
         {
             model.PropertyChanged += OnModelChanged;
             Apply(model.Settings);
+            Workspace.RowDefinitions[2].Height = new GridLength(Math.Clamp(model.Settings.EditorHeight, 120, 700));
+        }
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        // The splitter sets the row height in pixels; keep it for the next start.
+        if (DataContext is MainViewModel model && Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT") is not { Length: > 0 })
+        {
+            var height = Workspace.RowDefinitions[2].ActualHeight;
+            if (height > 0 && Math.Abs(height - model.Settings.EditorHeight) > 1)
+            {
+                model.UpdateSettings(model.Settings with { EditorHeight = height });
+            }
         }
     }
 

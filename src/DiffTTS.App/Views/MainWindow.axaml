@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:DiffTTS.App.ViewModels"
         xmlns:c="using:DiffTTS.App.Controls"
+        xmlns:local="using:DiffTTS.App.Views"
         x:Class="DiffTTS.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="{DynamicResource App.Title}"
@@ -238,8 +239,8 @@
       <GridSplitter Grid.Row="1" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
 
       <!-- Phrase editor -->
-      <Border Grid.Row="2" x:Name="EditorPanel" Classes="panel" BorderThickness="0,1,0,0">
-        <TextBlock Text="{DynamicResource Editor.Empty}" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <Border Grid.Row="2" x:Name="EditorHost" Classes="panel" BorderThickness="0,1,0,0">
+        <local:EditorPanel />
       </Border>
     </Grid>
 

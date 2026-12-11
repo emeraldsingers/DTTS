@@ -342,10 +342,10 @@ public sealed partial class LineViewModel : ObservableObject
 
     private void MarkChanged()
     {
-        // Controls write back equal values (a number box re-sends 0), so only a different render key counts as a change.
-        if (Audio is not null && !IsBusy && !IsRendered(renderedDefaults.Steps, renderedDefaults.Depth))
+        // Controls write back values while they are rebound (a combo box clears its selection when its items change), so the status follows the keys both ways.
+        if (Audio is not null && !IsBusy)
         {
-            Status = Strings.Get("Status.Changed");
+            Status = IsRendered(renderedDefaults.Steps, renderedDefaults.Depth) ? Strings.Format("Status.Rendered", Audio.Seconds) : Strings.Get("Status.Changed");
         }
     }
 }

@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DiffTTS.App.ViewModels"
+             xmlns:c="using:DiffTTS.App.Controls"
+             x:Class="DiffTTS.App.Views.EditorPanel"
+             x:DataType="vm:MainViewModel">
+  <Grid Background="{DynamicResource Brush.Bg0}">
+    <TextBlock x:Name="EmptyText" Text="{DynamicResource Editor.Empty}" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="False">
+      <c:PhraseEditor x:Name="Editor" HorizontalAlignment="Left" />
+    </ScrollViewer>
+    <Canvas x:Name="Overlay">
+      <AutoCompleteBox x:Name="PhonemeBox" IsVisible="False" FilterMode="Contains" MinimumPrefixLength="0" MaxDropDownHeight="220" FontSize="12" MinHeight="28" />
+      <TextBox x:Name="WordBox" IsVisible="False" Classes="compact" />
+    </Canvas>
+  </Grid>
+</UserControl>
