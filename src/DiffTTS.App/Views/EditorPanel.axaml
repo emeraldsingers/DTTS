@@ -26,7 +26,12 @@
       <c:PhraseEditor x:Name="Editor" HorizontalAlignment="Left" />
     </ScrollViewer>
     <Canvas Grid.Row="1" x:Name="Overlay">
-      <AutoCompleteBox x:Name="PhonemeBox" IsVisible="False" FilterMode="Contains" MinimumPrefixLength="0" MaxDropDownHeight="220" FontSize="12" MinHeight="28" />
+      <Border x:Name="PhonemePanel" IsVisible="False" Background="{DynamicResource Brush.Bg2}" BorderBrush="{DynamicResource Brush.Accent}" BorderThickness="1" CornerRadius="6" Padding="4">
+        <StackPanel Spacing="4">
+          <TextBox x:Name="PhonemeText" Classes="compact" />
+          <ListBox x:Name="Suggestions" Classes="suggest" MaxHeight="180" Focusable="False" FontSize="12" />
+        </StackPanel>
+      </Border>
       <TextBox x:Name="WordBox" IsVisible="False" Classes="compact" />
     </Canvas>
   </Grid>
