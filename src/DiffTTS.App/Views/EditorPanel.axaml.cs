@@ -41,6 +41,7 @@ public sealed partial class EditorPanel : UserControl
             }
         };
         Editor.PhonemeActivated += OnPhonemeActivated;
+        Editor.ColorRequested += OnColorRequested;
         Editor.WordActivated += OnWordActivated;
         PhonemeBox.KeyDown += (_, e) => OnBoxKey(e, () => CommitPhoneme(PhonemeBox.Text));
         PhonemeBox.SelectionChanged += (_, _) =>
@@ -118,12 +119,38 @@ public sealed partial class EditorPanel : UserControl
         var prosody = line.Voice.Preset.Prosody;
         var settings = prosody.ToPitchSettings() with { CenterMidi = prosody.BaseMidi + (float)line.PitchShift, Range = (float)line.Range };
         Editor.Accent = line.Voice.Chip;
+        Editor.VoiceColors = [.. line.Voice.Colors.Where(c => c.Speaker is not null).Select(c => (ColorKey(c), c.Label))];
         Editor.SetTake(take, settings, (float)line.PitchShift - take.PitchShift);
         if (needFit)
         {
             needFit = false;
             Dispatcher.UIThread.Post(() => Editor.FitTo(Scroller.Bounds.Width), DispatcherPriority.Loaded);
         }
+    }
+
+    /// <summary>The name a word's color is stored under: the speaker (last part of the subbank suffix), as for the line's own color.</summary>
+    private static string ColorKey(ColorItem color) => color.Speaker!.Replace('\\', '/').Split('/')[^1];
+
+    private void OnColorRequested(int phrase, int word, Rect rect)
+    {
+        if (line is null || Editor.Phrase(phrase) is not { } timed)
+        {
+            return;
+        }
+        var menu = new ContextMenu();
+        var current = timed.WordColors is { } colors && word < colors.Length ? colors[word] : null;
+        void Add(string label, string? key)
+        {
+            var item = new MenuItem { Header = label, IsChecked = current == key, ToggleType = MenuItemToggleType.Radio, GroupName = "wordcolor" };
+            item.Click += (_, _) => Editor.Replace(phrase, PhraseEdits.SetWordColor(timed, word, key));
+            menu.Items.Add(item);
+        }
+        Add(Strings.Get("Editor.LineColor"), null);
+        foreach (var color in line.Voice.Colors.Where(c => c.Speaker is not null))
+        {
+            Add(color.Label, ColorKey(color));
+        }
+        menu.Open(Editor);
     }
 
     private void ZoomBy(double factor)

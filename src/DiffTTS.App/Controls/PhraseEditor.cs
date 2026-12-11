@@ -18,6 +18,8 @@ public sealed class PhraseEditor : Control
     private const double RulerHeight = 22;
     private const double WordsHeight = 26;
     private const double PhonemesHeight = 32;
+    private const double ColorHeight = 22;
+    private const double ColorTop = RulerHeight + WordsHeight + PhonemesHeight;
     private const double GrabPixels = 5;
     private const double HandleRadius = 5.5;
 
@@ -86,6 +88,22 @@ public sealed class PhraseEditor : Control
 
     /// <summary>Raised when the ruler is clicked, with the time in seconds.</summary>
     public event Action<double>? CursorRequested;
+
+    /// <summary>Raised when the color block of a word is clicked: sentence, word index, bounds in this control.</summary>
+    public event Action<int, int, Rect>? ColorRequested;
+
+    /// <summary>The voice colors a word can take: speaker name as stored with the word, and the label to show.</summary>
+    public IReadOnlyList<(string Key, string Label)> VoiceColors
+    {
+        get => voiceColors;
+        set
+        {
+            voiceColors = value;
+            colorBrushes.Clear();
+        }
+    }
+
+    private IReadOnlyList<(string Key, string Label)> voiceColors = [];
 
     /// <summary>Voice color of the line.</summary>
     public IBrush? Accent { get; set; }
@@ -249,7 +267,7 @@ public sealed class PhraseEditor : Control
 
     private double DsHeadTailMs() => take is null ? 0 : DiffTTS.Core.DiffSinger.DsPhrase.TailFrames * take.FrameMs;
 
-    private static double PitchTop => RulerHeight + WordsHeight + PhonemesHeight + 6;
+    private static double PitchTop => ColorTop + ColorHeight + 6;
 
     private double YOf(double midi) => PitchTop + (Bounds.Height - PitchTop - 6) * (pitchMax - midi) / (pitchMax - pitchMin);
 
@@ -281,9 +299,10 @@ public sealed class PhraseEditor : Control
         {
             DrawWords(context, view, left, right);
             DrawPhonemes(context, view, left, right);
+            DrawColors(context, view, left, right);
             DrawPitch(context, view, left, right);
         }
-        context.DrawLine(new Pen(Brush("Brush.Line"), 1), new Point(0, RulerHeight + WordsHeight + PhonemesHeight + 3), new Point(bounds.Width, RulerHeight + WordsHeight + PhonemesHeight + 3));
+        context.DrawLine(new Pen(Brush("Brush.Line"), 1), new Point(0, ColorTop + ColorHeight + 3), new Point(bounds.Width, ColorTop + ColorHeight + 3));
         DrawMarkers(context, bounds);
     }
 
@@ -358,6 +377,58 @@ public sealed class PhraseEditor : Control
             }
             DrawClipped(context, Short(phoneme.Symbol), rect, Brush("Brush.Text"), 12);
         }
+    }
+
+    /// <summary>Voice color row (CLR): one block per word; an empty outline keeps the line's color.</summary>
+    private void DrawColors(DrawingContext context, PhraseView view, double left, double right)
+    {
+        var layout = view.Timed.Layout;
+        for (var w = 0; w < layout.Words.Count; w++)
+        {
+            if (layout.Words[w].Kind == DiffTTS.Core.Text.TokenKind.Pause || WordBounds(view, w) is not { } span || span.Right < left || span.Left > right)
+            {
+                continue;
+            }
+            var rect = new Rect(span.Left + 0.5, ColorTop + 2, Math.Max(2, span.Right - span.Left - 1), ColorHeight - 4);
+            var key = view.Timed.WordColors is { } colors && w < colors.Length ? colors[w] : null;
+            if (key is null)
+            {
+                context.DrawRectangle(null, new Pen(Brush("Brush.Line"), 1), rect, 4, 4);
+                continue;
+            }
+            context.DrawRectangle(ColorBrush(key), null, rect, 4, 4);
+            DrawClipped(context, VoiceColors.FirstOrDefault(c => c.Key == key).Label ?? key, rect, Avalonia.Media.Brushes.White, 11);
+        }
+    }
+
+    private (double Left, double Right)? WordBounds(PhraseView view, int word)
+    {
+        var layout = view.Timed.Layout;
+        var first = -1;
+        var last = -1;
+        for (var i = 1; i < layout.Phonemes.Count; i++)
+        {
+            if (layout.Phonemes[i].WordIndex == word)
+            {
+                first = first < 0 ? i : first;
+                last = i;
+            }
+        }
+        return first < 0 ? null : (X(view.Begin[first]), X(view.Begin[last] + view.Timed.DurationsMs[last]));
+    }
+
+    private readonly Dictionary<string, IBrush> colorBrushes = [];
+
+    /// <summary>A stable color for each voice color of the line (by its place in the list).</summary>
+    private IBrush ColorBrush(string key)
+    {
+        if (!colorBrushes.TryGetValue(key, out var brush))
+        {
+            var index = Math.Max(0, VoiceColors.ToList().FindIndex(c => c.Key == key));
+            brush = new SolidColorBrush(new HslColor(1, index * 67 % 360 + 20, 0.5, 0.4).ToRgb());
+            colorBrushes[key] = brush;
+        }
+        return brush;
     }
 
     private static void DrawClipped(DrawingContext context, string text, Rect rect, IBrush brush, double size)
@@ -621,6 +692,15 @@ public sealed class PhraseEditor : Control
             InvalidateVisual();
             return;
         }
+        if (p.Y < ColorTop + ColorHeight)
+        {
+            if (WordAt(p) is { } colored && views[colored.Phrase].Timed.Layout.Words[colored.Word].Kind != DiffTTS.Core.Text.TokenKind.Pause)
+            {
+                var rect = WordRect(colored.Phrase, colored.Word);
+                ColorRequested?.Invoke(colored.Phrase, colored.Word, new Rect(rect.X, ColorTop, rect.Width, ColorHeight));
+            }
+            return;
+        }
         if (HandleAt(p) is { } handle)
         {
             if (e.ClickCount == 2)
@@ -675,7 +755,8 @@ public sealed class PhraseEditor : Control
             InvalidateVisual();
         }
         Cursor = new Cursor(p.Y >= RulerHeight + WordsHeight && p.Y < RulerHeight + WordsHeight + PhonemesHeight && BoundaryAt(p) is not null ? StandardCursorType.SizeWestEast
-            : p.Y >= PitchTop - 6 && HandleAt(p) is not null ? StandardCursorType.SizeNorthSouth : StandardCursorType.Arrow);
+            : p.Y >= PitchTop - 6 && HandleAt(p) is not null ? StandardCursorType.SizeNorthSouth
+            : p.Y >= ColorTop && p.Y < ColorTop + ColorHeight && WordAt(p) is not null ? StandardCursorType.Hand : StandardCursorType.Arrow);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)

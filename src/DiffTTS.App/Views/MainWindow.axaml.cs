@@ -73,6 +73,10 @@ public sealed partial class MainWindow : Window
             if (replaced is not null)
             {
                 replaced = PhraseEdits.SetPitchOffset(PhraseEdits.MoveBoundary(replaced, 3, 40), 3, 4);
+                if (edited.Voice.Colors.Where(c => c.Speaker is not null).Skip(1).FirstOrDefault() is { } other2)
+                {
+                    replaced = PhraseEdits.SetWordColor(replaced, replaced.Layout.Words.Count - 1, other2.Speaker!.Replace('\\', '/').Split('/')[^1]);
+                }
                 edited.Edit([replaced, .. take.Phrases.Skip(1)]);
                 await Model.RenderLineCommand.ExecuteAsync(edited);
             }
