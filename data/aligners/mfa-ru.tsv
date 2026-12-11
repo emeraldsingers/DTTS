@@ -1,6 +1,6 @@
 # DiffSinger phoneme (smok bank naming)	MFA russian_mfa phone (empty: no counterpart, merged with a neighbour)
 # Aliases (ru/by = ru/bj etc.) are resolved before this table, so only one name of each pair is listed.
-# Entries marked GUESS need confirmation from the voicebank author.
+# ru/gh (Ukrainian g) and ru/rr (burred r) map to plain g and r; ru/ban and ru/vtrash are unused filler phonemes.
 ru/a	a
 ru/A	ɐ
 ru/e	e
@@ -16,7 +16,7 @@ ru/v	v
 ru/vj	vʲ
 ru/g	ɡ
 ru/gj	ɟ
-ru/gh	ɣ	GUESS
+ru/gh	ɡ
 ru/d	d̪
 ru/dj	dʲ
 ru/zh	ʐ
@@ -35,10 +35,9 @@ ru/p	p
 ru/pj	pʲ
 ru/r	r
 ru/rj	rʲ
-ru/rr	r	GUESS
+ru/rr	r
 ru/s	s̪
 ru/sj	sʲ
-ru/sy	sʲ	GUESS
 ru/t	t̪
 ru/tj	tʲ
 ru/f	f
@@ -47,11 +46,11 @@ ru/h	x
 ru/hj	ç
 ru/c	t̪s̪
 ru/ch	tɕ
-ru/tsh	tɕ	GUESS
+ru/tsh	tɕ	unclear what the bank means by it
 ru/sh	ʂ
 ru/shj	ɕː
-ru/vtrash		GUESS
-ru/ban		GUESS
+ru/vtrash
+ru/ban
 SP
 AP
 cl

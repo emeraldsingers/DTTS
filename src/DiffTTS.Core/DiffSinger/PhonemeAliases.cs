@@ -25,6 +25,7 @@ public static class PhonemeAliases
         ("ru/lj", "ru/ly"),
         ("ru/rj", "ru/ry"),
         ("ru/c", "ru/ts"),
+        ("ru/sj", "ru/sy"),
     ];
 
     private static readonly Dictionary<string, string[]> Map = Pairs
