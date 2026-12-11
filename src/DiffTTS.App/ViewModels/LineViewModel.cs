@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DiffTTS.App.Services;
 using DiffTTS.Core.Synthesis;
+using DiffTTS.Core.Text;
 
 namespace DiffTTS.App.ViewModels;
 
@@ -59,6 +60,13 @@ public sealed partial class LineViewModel : ObservableObject
     [ObservableProperty]
     private bool isSelected;
 
+    [ObservableProperty]
+    private bool isDragging;
+
+    /// <summary>Languages of the words of the text, in order of appearance.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<string> languageBadges = [];
+
     /// <summary>Audio of the last render, or null when the line changed since.</summary>
     public LineAudio? Audio { get; private set; }
 
@@ -113,16 +121,39 @@ public sealed partial class LineViewModel : ObservableObject
     {
         Color = value.DefaultColor;
         Language = LanguageChoices.FirstOrDefault(c => c.Code == Language?.Code) ?? LanguageChoices[0];
+        UpdateBadges();
         MarkChanged();
     }
 
-    partial void OnTextChanged(string value) => MarkChanged();
+    partial void OnTextChanged(string value)
+    {
+        UpdateBadges();
+        MarkChanged();
+    }
+
+    private void UpdateBadges()
+    {
+        if (string.IsNullOrWhiteSpace(Text))
+        {
+            LanguageBadges = [];
+            return;
+        }
+        var voiceLanguages = Voice.Languages;
+        var primary = Language?.Code ?? ScriptLanguage.GuessPrimary(Text, voiceLanguages, voiceLanguages.Count > 0 ? voiceLanguages[0] : "en");
+        var hasKana = ScriptLanguage.HasKana(Text);
+        LanguageBadges = [.. TextSplitter.Split(Text).SelectMany(s => s.Tokens).Where(t => t.Kind == TokenKind.Word)
+            .Select(t => t.Lang ?? ScriptLanguage.Detect(t.Text, primary, hasKana)).Distinct().Select(l => l.ToUpperInvariant())];
+    }
 
     partial void OnColorChanged(ColorItem? value) => MarkChanged();
 
     partial void OnProsodyChanged(ProsodyChoice? value) => MarkChanged();
 
-    partial void OnLanguageChanged(LanguageChoice? value) => MarkChanged();
+    partial void OnLanguageChanged(LanguageChoice? value)
+    {
+        UpdateBadges();
+        MarkChanged();
+    }
 
     partial void OnPitchShiftChanged(double value) => MarkChanged();
 

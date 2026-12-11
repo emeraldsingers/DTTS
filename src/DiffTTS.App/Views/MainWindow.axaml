@@ -99,27 +99,59 @@
         <Border x:Name="ScriptPanel" Background="{DynamicResource Brush.Bg0}">
           <Grid>
             <TextBlock Text="{DynamicResource Script.Empty}" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NoLines}" />
-            <ListBox x:Name="LinesList" Classes="script" ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}">
+            <ListBox x:Name="LinesList" Classes="script" ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}" AutoScrollToSelectedItem="True">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel />
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:LineViewModel">
-                  <Grid ColumnDefinitions="4,Auto,*,Auto,Auto,Auto" MinHeight="44">
-                    <Border Background="{Binding Voice.Chip}" CornerRadius="8,0,0,8" />
-                    <Border Grid.Column="1" Background="{Binding Voice.Soft}" CornerRadius="6" Margin="8,7,6,7" Padding="6,0,10,0" VerticalAlignment="Center" Height="30">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Border Width="20" Height="20" CornerRadius="4" ClipToBounds="True" VerticalAlignment="Center">
-                          <Image Source="{Binding Voice.Icon}" Stretch="UniformToFill" />
-                        </Border>
-                        <TextBlock Text="{Binding Voice.Name}" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
-                      </StackPanel>
-                    </Border>
-                    <TextBox Grid.Column="2" Text="{Binding Text}" Classes="compact" PlaceholderText="{DynamicResource Line.Placeholder}" TextWrapping="Wrap" AcceptsReturn="False"
-                             Background="Transparent" BorderThickness="0" VerticalAlignment="Center" KeyDown="OnLineKeyDown" GotFocus="OnLineFocused" />
-                    <TextBlock Grid.Column="3" Text="{Binding Status}" Classes="dim" FontSize="12" VerticalAlignment="Center" Margin="8,0" />
-                    <Button Grid.Column="4" Classes="tool" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip.Tip="{DynamicResource Line.Play}"
-                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PlayLineCommand}" CommandParameter="{Binding}">
-                      <PathIcon Data="{StaticResource Icon.Play}" />
-                    </Button>
-                  </Grid>
+                  <Border Classes.dragging="{Binding IsDragging}" CornerRadius="8">
+                    <Grid ColumnDefinitions="4,22,Auto,*,Auto,Auto,Auto" MinHeight="46">
+                      <Border Background="{Binding Voice.Chip}" CornerRadius="8,0,0,8" />
+                      <Border Grid.Column="1" Classes="grip" PointerPressed="OnGripPressed" ToolTip.Tip="{DynamicResource Line.Drag}">
+                        <Path Data="M9,5 a1.2,1.2 0 1 0 0.01,0 M9,10 a1.2,1.2 0 1 0 0.01,0 M9,15 a1.2,1.2 0 1 0 0.01,0 M13,5 a1.2,1.2 0 1 0 0.01,0 M13,10 a1.2,1.2 0 1 0 0.01,0 M13,15 a1.2,1.2 0 1 0 0.01,0"
+                              Width="20" Height="20" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,13,0,0" />
+                      </Border>
+                      <Border Grid.Column="2" Background="{Binding Voice.Soft}" CornerRadius="6" Margin="0,8,6,8" Padding="6,0,10,0" VerticalAlignment="Top" Height="30">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Border Width="20" Height="20" CornerRadius="4" ClipToBounds="True" VerticalAlignment="Center">
+                            <Image Source="{Binding Voice.Icon}" Stretch="UniformToFill" />
+                          </Border>
+                          <TextBlock Text="{Binding Voice.Name}" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" MaxWidth="160" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </Border>
+                      <TextBox Grid.Column="3" Classes="inline" Text="{Binding Text}" PlaceholderText="{DynamicResource Line.Placeholder}" TextWrapping="Wrap" AcceptsReturn="False"
+                               VerticalAlignment="Center" Margin="0,4" KeyDown="OnLineKeyDown" GotFocus="OnLineFocused" />
+                      <ItemsControl Grid.Column="4" ItemsSource="{Binding LanguageBadges}" VerticalAlignment="Top" Margin="6,12,2,0">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <Border Classes="badge">
+                              <TextBlock Text="{Binding}" FontSize="10" FontWeight="SemiBold" Classes="dim" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Panel Grid.Column="5" MinWidth="60" VerticalAlignment="Top" Margin="6,12,6,0">
+                        <TextBlock Text="{Binding Status}" Classes="dim" FontSize="12" HorizontalAlignment="Right" IsVisible="{Binding !IsBusy}" />
+                        <PathIcon Classes="spin" Data="{StaticResource Icon.Sync}" Width="14" Height="14" HorizontalAlignment="Right" IsVisible="{Binding IsBusy}" Foreground="{DynamicResource Brush.Accent}">
+                          <PathIcon.RenderTransform>
+                            <RotateTransform />
+                          </PathIcon.RenderTransform>
+                        </PathIcon>
+                      </Panel>
+                      <Button Grid.Column="6" Classes="tool hover" VerticalAlignment="Top" Margin="0,7,6,0" ToolTip.Tip="{DynamicResource Line.Play}"
+                              Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PlayLineCommand}" CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource Icon.Play}" />
+                      </Button>
+                    </Grid>
+                  </Border>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>

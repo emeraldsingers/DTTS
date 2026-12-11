@@ -18,6 +18,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LinesList.PointerMoved += OnListPointerMoved;
+        LinesList.PointerReleased += OnListPointerReleased;
     }
 
     private MainViewModel Model => (MainViewModel)DataContext!;
@@ -109,24 +111,89 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Enter adds a line after this one and moves the cursor there; Shift+Enter is left to the text box.</summary>
+    /// <summary>Enter adds a line after this one; Delete or Backspace in an empty line removes it; Shift+Enter is left to the text box.</summary>
     private void OnLineKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter || e.KeyModifiers.HasFlag(KeyModifiers.Shift) || sender is not TextBox { DataContext: LineViewModel line })
+        if (sender is not TextBox { DataContext: LineViewModel line } box)
         {
             return;
         }
-        e.Handled = true;
+        if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            e.Handled = true;
+            Model.SelectedLine = line;
+            Model.AddLineCommand.Execute(null);
+            FocusLine(Model.SelectedLine);
+        }
+        else if (e.Key is Key.Delete or Key.Back && string.IsNullOrEmpty(box.Text) && Model.Lines.Count > 1)
+        {
+            e.Handled = true;
+            var index = Model.Lines.IndexOf(line);
+            Model.RemoveLineCommand.Execute(line);
+            FocusLine(Model.Lines[Math.Clamp(e.Key == Key.Back ? index - 1 : index, 0, Model.Lines.Count - 1)]);
+        }
+    }
+
+    private void FocusLine(LineViewModel? line)
+    {
+        if (line is null)
+        {
+            return;
+        }
         Model.SelectedLine = line;
-        Model.AddLineCommand.Execute(null);
-        var added = Model.SelectedLine;
         Dispatcher.UIThread.Post(() =>
         {
-            if (added is not null && LinesList.ContainerFromItem(added) is { } container)
+            if (LinesList.ContainerFromItem(line) is { } container)
             {
                 container.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.Focus();
             }
         }, DispatcherPriority.Loaded);
+    }
+
+    private LineViewModel? dragged;
+
+    /// <summary>Reordering follows the pointer over the list; the list keeps the capture because rows are rebuilt when they move.</summary>
+    private void OnGripPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control { DataContext: LineViewModel line } && e.GetCurrentPoint(LinesList).Properties.IsLeftButtonPressed)
+        {
+            dragged = line;
+            line.IsDragging = true;
+            Model.SelectedLine = line;
+            e.Pointer.Capture(LinesList);
+            e.Handled = true;
+        }
+    }
+
+    private void OnListPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (dragged is null)
+        {
+            return;
+        }
+        var y = e.GetPosition(LinesList).Y;
+        var from = Model.Lines.IndexOf(dragged);
+        for (var i = 0; i < Model.Lines.Count; i++)
+        {
+            if (LinesList.ContainerFromIndex(i) is { } container && container.TranslatePoint(default, LinesList) is { } top && y >= top.Y && y < top.Y + container.Bounds.Height)
+            {
+                if (i != from)
+                {
+                    Model.Lines.Move(from, i);
+                }
+                break;
+            }
+        }
+    }
+
+    private void OnListPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (dragged is not null)
+        {
+            dragged.IsDragging = false;
+            dragged = null;
+            e.Pointer.Capture(null);
+        }
     }
 
     private void OnLineFocused(object? sender, FocusChangedEventArgs e)
