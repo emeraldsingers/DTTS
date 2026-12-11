@@ -22,7 +22,7 @@ public static class PhraseRenderer
         if (timed.Pitch is null || pitchSettings.Mode == PitchMode.DsPitch)
         {
             phrase.PitchMidi = FromModel();
-            return phrase;
+            return WithOffsets(phrase, timed);
         }
         var fromTts = PitchCurve.FromAnchors(phrase, timed.Pitch, pitchSettings);
         if (pitchSettings.Mode == PitchMode.Blend)
@@ -32,7 +32,53 @@ public static class PhraseRenderer
             fromTts = [.. fromTts.Select((v, i) => w * v + (1 - w) * fromDs[i])];
         }
         phrase.PitchMidi = fromTts;
+        return WithOffsets(phrase, timed);
+    }
+
+    private static DsPhrase WithOffsets(DsPhrase phrase, TimedPhrase timed)
+    {
+        phrase.PitchMidi = PitchCurve.ApplyOffsets(phrase.PitchMidi, [.. phrase.Segments.Select(s => s.Frames)], timed.PitchOffsets);
         return phrase;
+    }
+
+    /// <summary>Frames of the head, of layout phonemes 1..n-1 and of the tail, as <see cref="ToFrames"/> lays them out.</summary>
+    public static int[] SegmentFrames(TimedPhrase timed, double frameMs) =>
+        DsTimeline.DurationsMsToFrames([DsPhrase.HeadFrames * frameMs, .. timed.DurationsMs.Skip(1), DsPhrase.TailFrames * frameMs], frameMs);
+
+    /// <summary>
+    /// Pitch of a phrase for display, one value per frame of its phonemes (head and tail left out): the TTS curve moved into the voice range,
+    /// or the group tones when the phrase has no TTS pitch, plus the phoneme offsets. The pitch model is not run, so this is the curve the renderer starts from.
+    /// </summary>
+    public static float[] PreviewPitch(TimedPhrase timed, PitchSettings settings, double frameMs, bool withOffsets = true)
+    {
+        var frames = SegmentFrames(timed, frameMs);
+        float[] curve;
+        if (timed.Pitch is not null)
+        {
+            curve = PitchCurve.FromAnchors(frames, timed.Pitch, settings);
+        }
+        else
+        {
+            var groupOf = new int[timed.Layout.Phonemes.Count];
+            for (var g = 0; g < timed.Layout.Groups.Count; g++)
+            {
+                foreach (var i in timed.Layout.Groups[g].PhonemeIndexes)
+                {
+                    groupOf[i] = g;
+                }
+            }
+            var steps = new List<float>();
+            for (var k = 0; k < frames.Length; k++)
+            {
+                steps.AddRange(Enumerable.Repeat(timed.GroupMidi[groupOf[Math.Min(k, groupOf.Length - 1)]], frames[k]));
+            }
+            curve = PitchCurve.Smooth([.. steps], 6);
+        }
+        if (withOffsets)
+        {
+            curve = PitchCurve.ApplyOffsets(curve, frames, timed.PitchOffsets);
+        }
+        return curve[frames[0]..^frames[^1]];
     }
 
     public static float[] Render(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings, PitchSettings? pitchSettings = null) =>

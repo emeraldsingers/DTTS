@@ -29,6 +29,12 @@ public sealed record TimedPhrase(PhraseLayout Layout, double[] DurationsMs, floa
 {
     /// <summary>Pitch borrowed from a TTS take; null for DiffSinger-only prosody.</summary>
     public Prosody.AnchoredPitch? Pitch { get; init; }
+
+    /// <summary>Semitones added to the pitch of each layout phoneme by hand; null or shorter than the layout means none.</summary>
+    public float[]? PitchOffsets { get; init; }
+
+    /// <summary>The same phrase with every group tone moved by <paramref name="semitones"/> (a change of the voice's pitch shift after the take was made).</summary>
+    public TimedPhrase Shifted(float semitones) => semitones == 0 ? this : this with { GroupMidi = [.. GroupMidi.Select(m => m + semitones)] };
 }
 
 /// <summary>Prosody from DiffSinger models alone: the duration model sets the rhythm, a simple intonation pattern sets the notes.</summary>

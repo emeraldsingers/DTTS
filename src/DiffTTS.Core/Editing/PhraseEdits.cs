@@ -86,13 +86,26 @@ public static class PhraseEdits
                 }
             }
         }
+        float[]? offsets = null;
+        if (timed.PitchOffsets is { } oldOffsets)
+        {
+            offsets = new float[newLayout.Phonemes.Count];
+            var oldWord = oldIndexes.Select(i => i < oldOffsets.Length ? oldOffsets[i] : 0).ToArray();
+            for (var i = 0; i < offsets.Length; i++)
+            {
+                var inWord = newIndexes.IndexOf(i);
+                var old = OldIndexOf(i);
+                offsets[i] = inWord >= 0 ? (newIndexes.Count == oldIndexes.Count ? oldWord[inWord] : oldWord.Length > 0 ? oldWord.Average() : 0)
+                    : old < oldOffsets.Length ? oldOffsets[old] : 0;
+            }
+        }
         var phonemeTone = PhonemeTones(timed);
         var groupMidi = newLayout.Groups.Select(g => g.PhonemeIndexes
             .Where(i => newIndexes.IndexOf(i) < 0)
             .Select(i => phonemeTone[OldIndexOf(i)])
             .DefaultIfEmpty(float.NaN).First()).ToArray();
         PitchCurve.FillGaps(groupMidi, timed.GroupMidi.FirstOrDefault(57));
-        return new TimedPhrase(newLayout, durations, groupMidi) { Pitch = pitch is null ? null : new AnchoredPitch(pitch) };
+        return new TimedPhrase(newLayout, durations, groupMidi) { Pitch = pitch is null ? null : new AnchoredPitch(pitch), PitchOffsets = offsets };
     }
 
     /// <summary>Moves the boundary between phoneme <paramref name="index"/> and the next one; the total length stays.</summary>
@@ -115,6 +128,17 @@ public static class PhraseEdits
         var durations = timed.DurationsMs.ToArray();
         durations[index] = Math.Max(MinPhonemeMs, durationMs);
         return timed with { DurationsMs = durations };
+    }
+
+    public const float MaxOffsetSemitones = 12;
+
+    /// <summary>Sets the pitch offset of one phoneme in semitones (0 removes it).</summary>
+    public static TimedPhrase SetPitchOffset(TimedPhrase timed, int index, float semitones)
+    {
+        var offsets = new float[timed.Layout.Phonemes.Count];
+        timed.PitchOffsets?.AsSpan(0, Math.Min(offsets.Length, timed.PitchOffsets.Length)).CopyTo(offsets);
+        offsets[index] = Math.Clamp(semitones, -MaxOffsetSemitones, MaxOffsetSemitones);
+        return timed with { PitchOffsets = offsets };
     }
 
     /// <summary>Scales every duration (tempo) by <paramref name="factor"/>.</summary>

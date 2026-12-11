@@ -79,6 +79,9 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
     }
 }
 
+/// <summary>Rendered sentences joined in one buffer; <see cref="StartsMs"/> is where each sentence's phoneme timeline (after its head padding) starts.</summary>
+public sealed record PhraseAudio(float[] Samples, IReadOnlyList<double> StartsMs);
+
 /// <summary>A loaded preset that turns text into audio, with prosody from DiffSinger models or from TTS voices.</summary>
 public sealed class TextToSpeech : IDisposable
 {
@@ -179,25 +182,42 @@ public sealed class TextToSpeech : IDisposable
     public float[] Render(TimedPhrase timed) =>
         PhraseRenderer.Render(timed, Voice, Preset.Speakers, Preset.Render.ToSettings(), Preset.Prosody.ToPitchSettings());
 
-    /// <summary>Renders every sentence and joins them with the preset's sentence pause.</summary>
-    public float[] Render(string text, Action<LaidWord>? onUnknownWord = null)
+    /// <summary>Times every sentence of the text once; the result can be edited and rendered any number of times with <see cref="Render(IReadOnlyList{TimedPhrase})"/>.</summary>
+    public IReadOnlyList<TimedPhrase> Take(string text, Action<LaidWord>? onUnknownWord = null)
     {
-        var gap = new float[(int)(SampleRate * Preset.Prosody.SentencePauseMs / 1000)];
-        var audio = new List<float>();
+        var phrases = new List<TimedPhrase>();
         foreach (var layout in Layout(text))
         {
             foreach (var word in layout.Words.Where(w => w.Rejected.Length > 0 || w.Phonemes.Length == 0))
             {
                 onUnknownWord?.Invoke(word);
             }
+            phrases.Add(Time(layout));
+        }
+        return phrases;
+    }
+
+    /// <summary>Renders timed sentences and joins them with the preset's sentence pause.</summary>
+    public PhraseAudio Render(IReadOnlyList<TimedPhrase> phrases)
+    {
+        var gap = new float[(int)(SampleRate * Preset.Prosody.SentencePauseMs / 1000)];
+        var headMs = DsPhrase.HeadFrames * Voice.Synthesizer.FrameMs;
+        var audio = new List<float>();
+        var starts = new List<double>();
+        foreach (var timed in phrases)
+        {
             if (audio.Count > 0)
             {
                 audio.AddRange(gap);
             }
-            audio.AddRange(Render(Time(layout)));
+            starts.Add(audio.Count * 1000.0 / SampleRate + headMs);
+            audio.AddRange(Render(timed));
         }
-        return [.. audio];
+        return new PhraseAudio([.. audio], starts);
     }
+
+    /// <summary>Times and renders every sentence of the text.</summary>
+    public float[] Render(string text, Action<LaidWord>? onUnknownWord = null) => Render(Take(text, onUnknownWord)).Samples;
 
     public void Dispose() => Voice.Dispose();
 }

@@ -11,23 +11,24 @@ namespace DiffTTS.Core.Editing;
 public sealed record ProjectWord(string Text, TokenKind Kind, string[] Phonemes, string Lang = "", string? Reading = null);
 
 /// <summary>A timed phrase in a form that survives saving: words with their phonemes, durations, group tones and pitch per phoneme.</summary>
-public sealed record ProjectPhrase(IReadOnlyList<ProjectWord> Words, char EndMark, double[] DurationsMs, float[] GroupMidi, float[][]? Pitch)
+public sealed record ProjectPhrase(IReadOnlyList<ProjectWord> Words, char EndMark, double[] DurationsMs, float[] GroupMidi, float[][]? Pitch, float[]? PitchOffsets = null)
 {
     public static ProjectPhrase From(TimedPhrase timed) => new(
         [.. timed.Layout.Words.Select(w => new ProjectWord(w.Text, w.Kind, w.Phonemes, w.Lang, w.Reading))],
         timed.Layout.EndMark,
         timed.DurationsMs,
         timed.GroupMidi,
-        timed.Pitch?.PerPhoneme);
+        timed.Pitch?.PerPhoneme,
+        timed.PitchOffsets);
 
     public TimedPhrase ToTimed(G2pSet g2p)
     {
         var layout = PhraseLayout.FromWords([.. Words.Select(w => new LaidWord(w.Text, w.Kind, w.Phonemes, [], w.Lang, w.Reading))], g2p, EndMark);
-        if (layout.Phonemes.Count != DurationsMs.Length || layout.Groups.Count != GroupMidi.Length || (Pitch is not null && Pitch.Length != DurationsMs.Length))
+        if (layout.Phonemes.Count != DurationsMs.Length || layout.Groups.Count != GroupMidi.Length || (Pitch is not null && Pitch.Length != DurationsMs.Length) || (PitchOffsets is not null && PitchOffsets.Length != DurationsMs.Length))
         {
             throw new InvalidDataException("Saved phrase does not match its phonemes (was the voice dictionary changed?).");
         }
-        return new TimedPhrase(layout, DurationsMs, GroupMidi) { Pitch = Pitch is null ? null : new AnchoredPitch(Pitch) };
+        return new TimedPhrase(layout, DurationsMs, GroupMidi) { Pitch = Pitch is null ? null : new AnchoredPitch(Pitch), PitchOffsets = PitchOffsets };
     }
 }
 
