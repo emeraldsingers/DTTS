@@ -14,9 +14,13 @@ public sealed record TtsVoice
     public required string Model { get; init; }
 
     public int Speaker { get; init; }
+
+    /// <summary>Named speaker, for engines that pick voices by name (qwen3); overrides <see cref="Speaker"/>.</summary>
+    public string? Voice { get; init; }
+
     public float Speed { get; init; } = 1f;
 
-    public string Label => $"{Path.GetFileName(Model.TrimEnd('/', '\\'))}#{Speaker}";
+    public string Label => $"{Path.GetFileName(Model.TrimEnd('/', '\\'))}#{Voice ?? Speaker.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 }
 
 public sealed record TtsAudio(float[] Samples, int SampleRate)
@@ -29,16 +33,28 @@ public sealed class TtsHostClient : IDisposable
 {
     private readonly JsonLineProcess host;
 
-    public TtsHostClient(string hostExecutable)
+    public TtsHostClient(string hostExecutable, params string[] arguments)
     {
         if (!File.Exists(hostExecutable))
         {
-            throw new FileNotFoundException($"TTS host not found: {hostExecutable}. Build src/DiffTTS.TtsHost or set ttsHost in settings.json.", hostExecutable);
+            throw new FileNotFoundException($"TTS host not found: {hostExecutable}. Build the host project or set its path in settings.json.", hostExecutable);
         }
-        host = new JsonLineProcess("tts-host", new ProcessStartInfo(hostExecutable));
+        var start = new ProcessStartInfo(hostExecutable);
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+        host = new JsonLineProcess(Path.GetFileNameWithoutExtension(hostExecutable), start);
     }
 
-    public TtsAudio Synthesize(string text, TtsVoice voice)
+    /// <summary>Names of the voices of a model, for hosts that list them (qwen3).</summary>
+    public IReadOnlyList<string> Voices(string engine, string model)
+    {
+        var response = host.Call(new JsonObject { ["engine"] = "voices", ["model"] = model, ["text"] = "" });
+        return [.. response["voices"]!.AsArray().Select(v => v!.GetValue<string>())];
+    }
+
+    public TtsAudio Synthesize(string text, TtsVoice voice, string? lang = null)
     {
         var outPath = Path.Combine(Path.GetTempPath(), $"difftts-tts-{Guid.NewGuid():N}.f32");
         try
@@ -49,6 +65,8 @@ public sealed class TtsHostClient : IDisposable
                 ["model"] = voice.Model,
                 ["text"] = text,
                 ["speaker"] = voice.Speaker,
+                ["voice"] = voice.Voice,
+                ["lang"] = lang,
                 ["speed"] = voice.Speed,
                 ["out"] = outPath,
             });

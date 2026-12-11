@@ -8,6 +8,9 @@ public sealed record ToolPaths
     /// <summary>TTS host executable (sherpa-onnx engines). Default: tts-host/difftts-tts-host next to the executable.</summary>
     public string? TtsHost { get; init; }
 
+    /// <summary>Qwen3-TTS host executable. Default: qwen-host/difftts-qwen-host next to the executable.</summary>
+    public string? QwenHost { get; init; }
+
     /// <summary>Folder of the micromamba/conda environment with montreal-forced-aligner.</summary>
     public string? MfaEnv { get; init; }
 
@@ -46,6 +49,7 @@ public sealed record ToolPaths
         return this with
         {
             TtsHost = Full(TtsHost) ?? Path.Combine(AppContext.BaseDirectory, "tts-host", OperatingSystem.IsWindows() ? "difftts-tts-host.exe" : "difftts-tts-host"),
+            QwenHost = Full(QwenHost) ?? Path.Combine(AppContext.BaseDirectory, "qwen-host", OperatingSystem.IsWindows() ? "difftts-qwen-host.exe" : "difftts-qwen-host"),
             MfaEnv = Full(MfaEnv),
             MfaRoot = Full(MfaRoot),
             MfaAcoustic = MfaAcoustic.ToDictionary(kv => kv.Key, kv => Full(kv.Value)!),

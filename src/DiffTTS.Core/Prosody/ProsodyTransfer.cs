@@ -124,7 +124,7 @@ public sealed class MfaRunReader(TtsHostClient tts, MfaAligner aligner, Rmvpe rm
     public RunTake Read(LanguageRun run, TtsVoice voice, char endMark)
     {
         var lang = alignerFor(run.Lang);
-        var audio = tts.Synthesize(run.Text + (run.IsLast ? (endMark is '?' or '!' ? endMark.ToString() : ".") : ""), voice);
+        var audio = tts.Synthesize(run.Text + (run.IsLast ? (endMark is '?' or '!' ? endMark.ToString() : ".") : ""), voice, run.Lang);
         var perPhoneme = run.Words.Select(lang.Lexicon.PhonesFor).ToList();
         var request = new List<(string Id, IReadOnlyList<string> Phones)>();
         for (var k = 0; k < run.Words.Count; k++)

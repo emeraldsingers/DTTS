@@ -1,5 +1,6 @@
 using DiffTTS.Core.DiffSinger;
 using DiffTTS.Core.G2p;
+using DiffTTS.Core.Onnx;
 using DiffTTS.Core.Prosody;
 using DiffTTS.Core.Text;
 using DiffTTS.Core.Voices;
@@ -10,6 +11,7 @@ namespace DiffTTS.Core.Synthesis;
 public sealed class ProsodyServices(ToolPaths paths) : IDisposable
 {
     private TtsHostClient? tts;
+    private TtsHostClient? qwen;
     private MfaAligner? aligner;
     private Rmvpe? rmvpe;
     private readonly Dictionary<string, IAlignerLexicon> maps = [];
@@ -26,10 +28,22 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
         {
             return new VoicevoxRunReader(rmvpe, Lexicon);
         }
-        tts ??= new TtsHostClient(Paths.TtsHost!);
         aligner ??= new MfaAligner(Paths);
-        return new MfaRunReader(tts, aligner, rmvpe, Aligner);
+        return new MfaRunReader(HostFor(voice.Engine), aligner, rmvpe, Aligner);
     }
+
+    /// <summary>Process that runs an engine: Qwen3-TTS has its own host, sherpa-onnx engines share the TTS host.</summary>
+    public TtsHostClient HostFor(string engine)
+    {
+        if (engine == QwenEngine)
+        {
+            return qwen ??= new TtsHostClient(Paths.QwenHost!, "--runner", OnnxSessions.Runner.ToString().ToLowerInvariant(), "--device",
+                OnnxSessions.GpuDeviceId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return tts ??= new TtsHostClient(Paths.TtsHost!);
+    }
+
+    public const string QwenEngine = "qwen3";
 
     /// <summary>G2P set of the voice being rendered, needed by readers that phonemize the TTS reading themselves.</summary>
     public G2p.G2pSet? Lexicon { get; set; }
@@ -59,6 +73,7 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
     public void Dispose()
     {
         tts?.Dispose();
+        qwen?.Dispose();
         aligner?.Dispose();
         rmvpe?.Dispose();
     }

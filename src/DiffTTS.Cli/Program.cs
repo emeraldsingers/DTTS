@@ -260,15 +260,20 @@ static TtsVoice? ParseTts(string spec)
     }
     var model = spec[(colon + 1)..];
     var speaker = 0;
+    string? named = null;
     var hash = model.LastIndexOf('#');
     if (hash > 0)
     {
-        speaker = int.Parse(model[(hash + 1)..], CultureInfo.InvariantCulture);
+        // A number picks a speaker id, anything else a named voice (qwen3).
+        if (!int.TryParse(model[(hash + 1)..], NumberStyles.Integer, CultureInfo.InvariantCulture, out speaker))
+        {
+            named = model[(hash + 1)..];
+        }
         model = model[..hash];
     }
     var engine = spec[..colon];
     // VOICEVOX takes an engine URL (empty for the default), the others a model folder.
-    return new TtsVoice { Engine = engine, Model = engine == VoicevoxRunReader.Engine ? model : Path.GetFullPath(model), Speaker = speaker };
+    return new TtsVoice { Engine = engine, Model = engine == VoicevoxRunReader.Engine ? model : Path.GetFullPath(model), Speaker = speaker, Voice = named };
 }
 
 static void DumpPhrase(TimedPhrase timed)

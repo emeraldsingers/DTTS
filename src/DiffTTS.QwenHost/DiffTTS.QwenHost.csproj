@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs Qwen3-TTS (ONNX export, ElBruno.QwenTTS) in its own process: the package brings its own onnxruntime build and the model needs several GB that are freed when the host exits. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>difftts-qwen-host</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ElBruno.QwenTTS" Version="1.11.0" />
+    <!-- The package depends on the CPU onnxruntime; its native files would clash with the GPU package below, so only the GPU natives are kept. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.24.4" ExcludeAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(OnnxRuntimeProvider)' == 'DirectML'">
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.23.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OnnxRuntimeProvider)' == 'CUDA' and '$(IsWindowsHost)' == 'true'">
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Gpu.Windows" Version="1.24.4" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OnnxRuntimeProvider)' == 'CUDA' and '$(IsWindowsHost)' != 'true'">
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Gpu.Linux" Version="1.24.4" />
+  </ItemGroup>
+
+</Project>

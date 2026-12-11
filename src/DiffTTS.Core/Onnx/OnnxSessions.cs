@@ -86,7 +86,10 @@ public static class OnnxSessions
 #endif
 #if ONNXRUNTIME_CUDA
             case OnnxRunner.Cuda:
-                options.AppendExecutionProvider_CUDA(GpuDeviceId);
+                using (var cuda = CudaOptions(GpuDeviceId))
+                {
+                    options.AppendExecutionProvider_CUDA(cuda);
+                }
                 break;
 #endif
             default:
@@ -94,4 +97,19 @@ public static class OnnxSessions
         }
         return options;
     }
+
+#if ONNXRUNTIME_CUDA
+
+    /// <summary>CUDA options whose memory arena grows only as much as asked (the default doubles), so a TTS host fits on the same GPU.</summary>
+    private static OrtCUDAProviderOptions CudaOptions(int device)
+    {
+        var cuda = new OrtCUDAProviderOptions();
+        cuda.UpdateOptions(new Dictionary<string, string>
+        {
+            ["device_id"] = device.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["arena_extend_strategy"] = "kSameAsRequested",
+        });
+        return cuda;
+    }
+#endif
 }
