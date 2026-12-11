@@ -121,7 +121,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:LineViewModel">
                   <Border Classes.dragging="{Binding IsDragging}" CornerRadius="8">
-                    <Grid ColumnDefinitions="4,22,Auto,*,Auto,Auto,Auto" MinHeight="46">
+                    <Grid ColumnDefinitions="4,22,Auto,*,Auto,Auto,Auto,Auto" MinHeight="46">
                       <Border Background="{Binding Voice.Chip}" CornerRadius="8,0,0,8" />
                       <Border Grid.Column="1" Classes="grip" PointerPressed="OnGripPressed" ToolTip.Tip="{DynamicResource Line.Drag}">
                         <Path Data="M9,5 a1.2,1.2 0 1 0 0.01,0 M9,10 a1.2,1.2 0 1 0 0.01,0 M9,15 a1.2,1.2 0 1 0 0.01,0 M13,5 a1.2,1.2 0 1 0 0.01,0 M13,10 a1.2,1.2 0 1 0 0.01,0 M13,15 a1.2,1.2 0 1 0 0.01,0"
@@ -162,6 +162,10 @@
                       <Button Grid.Column="6" Classes="tool hover" VerticalAlignment="Top" Margin="0,7,6,0" ToolTip.Tip="{DynamicResource Line.Play}"
                               Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PlayLineCommand}" CommandParameter="{Binding}">
                         <PathIcon Data="{StaticResource Icon.Play}" />
+                      </Button>
+                      <Button Grid.Column="7" Classes="tool hover" VerticalAlignment="Top" Margin="0,7,6,0" ToolTip.Tip="{DynamicResource Line.Remove}"
+                              Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RemoveLineCommand}" CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource Icon.Delete}" />
                       </Button>
                     </Grid>
                   </Border>
