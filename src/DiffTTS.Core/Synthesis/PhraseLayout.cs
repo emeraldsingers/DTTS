@@ -32,33 +32,45 @@ public sealed class PhraseLayout
     /// <summary>Converts a sentence to phonemes and groups them the way OpenUtau DiffSingerBasePhonemizer does (ProcessWord / ProcessPart).</summary>
     public static PhraseLayout Build(Sentence sentence, DsG2p g2p)
     {
-        var words = new List<LaidWord>();
-        var phonemes = new List<LaidPhoneme> { new("SP", -1, true, true) };
-        var isStart = new List<bool> { true };
-        foreach (var token in sentence.Tokens)
+        var words = sentence.Tokens.Select(token =>
         {
             if (token.Kind == TokenKind.Pause)
             {
-                words.Add(new LaidWord(token.Text, token.Kind, ["SP"], []));
-                phonemes.Add(new LaidPhoneme("SP", words.Count - 1, true, true));
+                return new LaidWord(token.Text, token.Kind, ["SP"], []);
+            }
+            var result = token.Kind == TokenKind.PhonemeHint ? g2p.Hint(token.Text) : g2p.Word(token.Text);
+            return new LaidWord(token.Text, token.Kind, result.Phonemes, result.Rejected);
+        }).ToList();
+        return FromWords(words, g2p, sentence.EndMark);
+    }
+
+    /// <summary>Groups words whose phonemes are already known (for example after the user edited them).</summary>
+    public static PhraseLayout FromWords(IReadOnlyList<LaidWord> words, DsG2p g2p, char endMark)
+    {
+        var phonemes = new List<LaidPhoneme> { new("SP", -1, true, true) };
+        var isStart = new List<bool> { true };
+        for (var w = 0; w < words.Count; w++)
+        {
+            var symbols = words[w].Phonemes;
+            if (words[w].Kind == TokenKind.Pause)
+            {
+                phonemes.Add(new LaidPhoneme("SP", w, true, true));
                 isStart.Add(true);
                 continue;
             }
-            var result = token.Kind == TokenKind.PhonemeHint ? g2p.Hint(token.Text) : g2p.Word(token.Text);
-            words.Add(new LaidWord(token.Text, token.Kind, result.Phonemes, result.Rejected));
-            if (result.Phonemes.Length == 0)
+            if (symbols.Length == 0)
             {
                 continue;
             }
-            foreach (var symbol in result.Phonemes)
+            foreach (var symbol in symbols)
             {
                 if (!g2p.IsValidSymbol(symbol))
                 {
                     throw new InvalidDataException($"Type of symbol \"{symbol}\" is not defined. Add it to {g2p.DictionaryPath}.");
                 }
             }
-            var vowel = result.Phonemes.Select(g2p.IsVowel).ToArray();
-            var glide = result.Phonemes.Select(g2p.IsGlide).ToArray();
+            var vowel = symbols.Select(g2p.IsVowel).ToArray();
+            var glide = symbols.Select(g2p.IsGlide).ToArray();
             var starts = new bool[vowel.Length];
             if (!vowel.Any(v => v))
             {
@@ -80,10 +92,9 @@ public sealed class PhraseLayout
                     starts[i] = true;
                 }
             }
-            for (var i = 0; i < result.Phonemes.Length; i++)
+            for (var i = 0; i < symbols.Length; i++)
             {
-                var symbol = result.Phonemes[i];
-                phonemes.Add(new LaidPhoneme(symbol, words.Count - 1, vowel[i], symbol is "SP" or "AP"));
+                phonemes.Add(new LaidPhoneme(symbols[i], w, vowel[i], symbols[i] is "SP" or "AP"));
                 isStart.Add(starts[i]);
             }
         }
@@ -100,7 +111,7 @@ public sealed class PhraseLayout
             current.Add(i);
         }
         groups.Add(MakeGroup(current, phonemes));
-        return new PhraseLayout(words, phonemes, groups, sentence.EndMark);
+        return new PhraseLayout(words, phonemes, groups, endMark);
     }
 
     private static PhonemeGroup MakeGroup(List<int> indexes, List<LaidPhoneme> phonemes) =>
