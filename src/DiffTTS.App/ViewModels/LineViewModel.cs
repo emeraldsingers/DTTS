@@ -309,7 +309,7 @@ public sealed partial class LineViewModel : ObservableObject
             syncingEngine = false;
         }
         OnPropertyChanged(nameof(HasEngineVoices));
-        if (ProsodyLibrary.IsVoicevox(value) && EngineVoices.Count == 0)
+        if (ProsodyLibrary.IsVoicevox(value) && !library.VoicevoxReady)
         {
             _ = LoadVoicevoxAsync(value);
         }
@@ -336,7 +336,7 @@ public sealed partial class LineViewModel : ObservableObject
         EngineHint = "";
         EngineVoices = voices;
         syncingEngine = true;
-        Prosody = voices[0];
+        Prosody = Prosody?.Voice is { } current && library.FindVoicevox(current) is { } same ? same : voices[0];
         syncingEngine = false;
     }
 

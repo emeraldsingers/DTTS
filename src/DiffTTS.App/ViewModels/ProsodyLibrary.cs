@@ -62,20 +62,33 @@ public sealed class ProsodyLibrary
         ?? voices.FirstOrDefault(c => c.Voice is not null && c.Voice.Engine != VoicevoxRunReader.Engine)
         ?? DsOnlyChoice;
 
+    /// <summary>True once the engine listed its styles; saved voices of an engine that was not asked yet do not count.</summary>
+    public bool VoicevoxReady { get; private set; }
+
     /// <summary>Asks the VOICEVOX engine for its voices (once); an engine that does not answer leaves the list empty.</summary>
     public Task LoadVoicevoxAsync() => voicevoxLoad ??= Task.Run(() =>
     {
-        foreach (var entry in engine.AddVoicevox())
+        var entries = engine.AddVoicevox();
+        foreach (var entry in entries)
         {
-            if (voices.All(v => v.Voice != entry.Voice))
-            {
-                voices.Add(new ProsodyChoice(entry.Label, entry.Voice));
-            }
+            // A saved voice is listed under a bare id until the engine names it.
+            voices.RemoveAll(v => v.Voice is not null && SameVoicevoxStyle(v.Voice, entry.Voice));
+            voices.Add(new ProsodyChoice(entry.Label, entry.Voice));
         }
+        VoicevoxReady = entries.Count > 0;
     });
 
+    /// <summary>The listed choice for the same engine style as <paramref name="voice"/> (speed is not part of the style).</summary>
+    public ProsodyChoice? FindVoicevox(TtsVoice voice) => voices.FirstOrDefault(v => v.Voice is not null && SameVoicevoxStyle(v.Voice, voice));
+
+    private static bool SameVoicevoxStyle(TtsVoice a, TtsVoice b) => a.Engine == VoicevoxRunReader.Engine && a.Engine == b.Engine && a.Model == b.Model && a.Speaker == b.Speaker;
+
     /// <summary>Lets the next <see cref="LoadVoicevoxAsync"/> ask again, after the engine was started.</summary>
-    public void ForgetVoicevox() => voicevoxLoad = null;
+    public void ForgetVoicevox()
+    {
+        voicevoxLoad = null;
+        VoicevoxReady = false;
+    }
 
     private static string EngineLabel(string id) => Strings.Get("Engine." + id) is var label && label != "Engine." + id ? label : id;
 }
