@@ -37,14 +37,15 @@ public sealed class DsG2p
     public bool IsGlide(string symbol) => g2p.IsGlide(symbol);
     public bool IsValidSymbol(string symbol) => g2p.IsValidSymbol(symbol);
 
-    /// <summary>Phonemes for a word: G2P query (as written, then lower case), else the word read as a space-separated phonetic hint.</summary>
+    /// <summary>Phonemes for a word: G2P query (lower case, then as written), else the word read as a space-separated phonetic hint.</summary>
     public WordPhonemes Word(string word)
     {
         if (overrides.TryGetValue(word.ToLowerInvariant(), out var forced))
         {
             return Hint(forced) with { FromG2p = true };
         }
-        var result = g2p.Query(word) ?? g2p.Query(word.ToLowerInvariant());
+        // Lower case first: a capitalized word ("This") misses the dictionary and would go straight to the prediction model.
+        var result = g2p.Query(word.ToLowerInvariant()) ?? g2p.Query(word);
         if (result is not null)
         {
             var supported = result.Where(isSupported).ToArray();

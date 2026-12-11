@@ -30,6 +30,15 @@ public class G2pTests
     }
 
     [Fact]
+    public void CapitalizedWordUsesTheDictionaryEntry()
+    {
+        var dir = Directory.CreateTempSubdirectory("difftts-case").FullName;
+        File.WriteAllText(Path.Combine(dir, "dsdict-en.yaml"), "symbols:\n  - {symbol: en/dh, type: stop}\n  - {symbol: en/ih, type: vowel}\n  - {symbol: en/s, type: stop}\n  - {symbol: en/th, type: stop}\n");
+        var g2p = new DiffTTS.Core.G2p.DsG2p(dir, DiffTTS.Core.G2p.LanguageProfiles.ForLanguage("en"), _ => true, useLangId: true);
+        Assert.Equal(["en/dh", "en/ih", "en/s"], g2p.Word("This").Phonemes);
+    }
+
+    [Fact]
     public void PunctuationReturnsNull()
     {
         Assert.Null(new RussianG2p().Query(","));

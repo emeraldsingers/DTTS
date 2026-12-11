@@ -89,6 +89,24 @@ static OfflineTtsConfig Config(TtsRequest request)
                 config.Model.Vits.Lexicon = lexicon;
             }
             break;
+        case "sherpa-kokoro":
+            // Kokoro folder from the sherpa-onnx tts-models release: model(.int8).onnx, voices.bin, tokens.txt, lexicon-*.txt, espeak-ng-data, dict, *.fst.
+            var model = Directory.GetFiles(dir, "model*.onnx").OrderBy(f => f.Length).FirstOrDefault()
+                ?? throw new InvalidDataException($"No model*.onnx in {dir}.");
+            config.Model.Kokoro.Model = model;
+            config.Model.Kokoro.Voices = Path.Combine(dir, "voices.bin");
+            config.Model.Kokoro.Tokens = Path.Combine(dir, "tokens.txt");
+            config.Model.Kokoro.Lexicon = string.Join(",", Directory.GetFiles(dir, "lexicon-*.txt").Order(StringComparer.Ordinal));
+            if (Directory.Exists(Path.Combine(dir, "espeak-ng-data")))
+            {
+                config.Model.Kokoro.DataDir = Path.Combine(dir, "espeak-ng-data");
+            }
+            if (Directory.Exists(Path.Combine(dir, "dict")))
+            {
+                config.Model.Kokoro.DictDir = Path.Combine(dir, "dict");
+            }
+            config.RuleFsts = string.Join(",", Directory.GetFiles(dir, "*.fst").Order(StringComparer.Ordinal));
+            break;
         default:
             throw new NotSupportedException($"Unknown engine {request.Engine}.");
     }
