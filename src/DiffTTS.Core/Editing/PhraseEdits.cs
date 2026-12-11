@@ -13,7 +13,7 @@ public static class PhraseEdits
     public const double MinPhonemeMs = 10;
 
     /// <summary>Replaces one phoneme; its duration and pitch stay.</summary>
-    public static TimedPhrase ReplacePhoneme(TimedPhrase timed, int index, string symbol, DsG2p g2p)
+    public static TimedPhrase ReplacePhoneme(TimedPhrase timed, int index, string symbol, G2pSet g2p)
     {
         var phoneme = timed.Layout.Phonemes[index];
         if (phoneme.WordIndex < 0 || timed.Layout.Words[phoneme.WordIndex].Kind == Text.TokenKind.Pause)
@@ -29,10 +29,11 @@ public static class PhraseEdits
     /// <summary>
     /// Gives a word new phonemes. The word keeps its total duration (split with vowels twice as long as consonants unless the count is unchanged) and its pitch contour.
     /// </summary>
-    public static TimedPhrase SetWordPhonemes(TimedPhrase timed, int wordIndex, string[] symbols, DsG2p g2p)
+    public static TimedPhrase SetWordPhonemes(TimedPhrase timed, int wordIndex, string[] symbols, G2pSet g2p)
     {
         var layout = timed.Layout;
-        var invalid = symbols.Where(s => !g2p.IsValidSymbol(s)).ToList();
+        var wordG2p = g2p.For(layout.Words[wordIndex].Lang.Length > 0 ? layout.Words[wordIndex].Lang : g2p.Primary);
+        var invalid = symbols.Where(s => !wordG2p.IsValidSymbol(s)).ToList();
         if (invalid.Count > 0)
         {
             throw new ArgumentException($"Unknown phonemes: {string.Join(" ", invalid)}.", nameof(symbols));

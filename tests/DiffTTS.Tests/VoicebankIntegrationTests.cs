@@ -64,6 +64,22 @@ public class VoicebankIntegrationTests
         Assert.True(g2p.IsVowel("ru/e"));
         Assert.False(g2p.IsVowel("ru/t"));
         Assert.Equal(["ru/a", "SP"], g2p.Hint("a SP bogus").Phonemes);
+        // One-letter prepositions come from data/g2p-overrides/ru.tsv, not from letter names.
+        Assert.Equal(["ru/v"], g2p.Word(TestText.Get("ru_v")).Phonemes);
+    }
+
+    [Fact]
+    public void MixedTextGetsPerWordLanguages()
+    {
+        if (Bank is null)
+        {
+            return;
+        }
+        using var voice = DsVoice.Load(DsVoiceSpec.FromOpenUtauSinger(Path.Combine(Bank, "singers/emerald")));
+        var g2p = new G2pSet("ru", lang => voice.CreateG2p(LanguageProfiles.ForLanguage(lang)));
+        var layout = PhraseLayout.Build(Assert.Single(TextSplitter.Split(TestText.Get("ru_mixed"))), g2p);
+        Assert.Equal(["ru", "en", "ru"], layout.Words.Select(w => w.Lang));
+        Assert.All(layout.Phonemes.Where(p => p.WordIndex == 1), p => Assert.StartsWith("en/", p.Symbol, StringComparison.Ordinal));
     }
 
     [Fact]

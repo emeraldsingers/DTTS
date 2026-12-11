@@ -9,16 +9,16 @@ public sealed record AlignedPhone(string Phone, double Start, double End);
 
 public sealed record AlignedWord(string Id, double Start, double End, IReadOnlyList<AlignedPhone> Phones);
 
-/// <summary>DiffSinger phoneme to aligner phone for one language (data/aligners/mfa-&lt;lang&gt;.tsv). Phonemes with an empty mapping have no counterpart.</summary>
+/// <summary>DiffSinger phoneme to aligner phones for one language (data/aligners/mfa-&lt;lang&gt;.tsv). A phoneme maps to zero, one or several aligner phones.</summary>
 public sealed class AlignerPhoneMap
 {
-    private readonly Dictionary<string, string?> map;
+    private readonly Dictionary<string, string[]> map;
 
-    private AlignerPhoneMap(Dictionary<string, string?> map) => this.map = map;
+    private AlignerPhoneMap(Dictionary<string, string[]> map) => this.map = map;
 
     public static AlignerPhoneMap Load(string path)
     {
-        var map = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var map = new Dictionary<string, string[]>(StringComparer.Ordinal);
         foreach (var raw in File.ReadAllLines(path))
         {
             if (raw.Length == 0 || raw[0] == '#')
@@ -26,23 +26,23 @@ public sealed class AlignerPhoneMap
                 continue;
             }
             var parts = raw.Split('\t');
-            map[parts[0].Trim()] = parts.Length > 1 && parts[1].Trim().Length > 0 ? parts[1].Trim() : null;
+            map[parts[0].Trim()] = parts.Length > 1 ? parts[1].Split(' ', StringSplitOptions.RemoveEmptyEntries) : [];
         }
         return new AlignerPhoneMap(map);
     }
 
-    /// <summary>Aligner phone for a DiffSinger phoneme, trying its aliases; null when it has no counterpart. Throws for phonemes missing from the table.</summary>
-    public string? Map(string phoneme)
+    /// <summary>Aligner phones for a DiffSinger phoneme, trying its aliases; empty when it has no counterpart. Throws for phonemes missing from the table.</summary>
+    public IReadOnlyList<string> Map(string phoneme)
     {
-        if (map.TryGetValue(phoneme, out var phone))
+        if (map.TryGetValue(phoneme, out var phones))
         {
-            return phone;
+            return phones;
         }
         foreach (var alias in PhonemeAliases.Of(phoneme))
         {
-            if (map.TryGetValue(alias, out phone))
+            if (map.TryGetValue(alias, out phones))
             {
-                return phone;
+                return phones;
             }
         }
         throw new KeyNotFoundException($"Phoneme {phoneme} is not in the aligner phone table. Add it to data/aligners.");

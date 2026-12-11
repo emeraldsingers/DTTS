@@ -6,8 +6,10 @@ using DiffTTS.Core.Text;
 
 namespace DiffTTS.Core.Prosody;
 
-/// <summary>One TTS rendering of a sentence, aligned word by word. Words are indexed by their ordinal among the sentence's spoken tokens (pauses excluded), so the take stays valid when pauses are added to the layout.</summary>
-public sealed record SourceTake(TtsVoice Voice, TtsAudio Audio, IReadOnlyList<AlignedWord?> Words, F0Track F0);
+/// <summary>
+/// A TTS rendering of a sentence, aligned word by word (possibly stitched from several languages). Words are indexed by their ordinal among the sentence's spoken tokens (pauses excluded), so the take stays valid when pauses are added to the layout.
+/// </summary>
+public sealed record SourceTake(string Label, IReadOnlyList<AlignedWord?> Words, F0Track F0);
 
 /// <summary>Pitch tied to phonemes: for every layout phoneme, MIDI samples spread evenly over the phoneme (NaN where unvoiced).</summary>
 public sealed record AnchoredPitch(float[][] PerPhoneme)
@@ -19,65 +21,184 @@ public sealed record AnchoredPitch(float[][] PerPhoneme)
     }
 }
 
-/// <summary>Synthesizes and aligns sentences with a TTS voice.</summary>
-public sealed class ProsodyAnalyzer(TtsHostClient tts, MfaAligner aligner, AlignerPhoneMap phoneMap, string acousticModel, Rmvpe rmvpe)
+/// <summary>Aligner model and phoneme table of one language.</summary>
+public sealed record LanguageAligner(string AcousticModel, AlignerPhoneMap Map);
+
+/// <summary>Synthesizes and aligns sentences. A sentence with words in several languages is read run by run, each run by the TTS voice and aligner of its language.</summary>
+public sealed class TakeBuilder(TtsHostClient tts, MfaAligner aligner, Rmvpe rmvpe, Func<string, LanguageAligner> alignerFor)
 {
-    public SourceTake Take(PhraseLayout layout, TtsVoice voice)
+    /// <summary>Gap between stitched runs, without and with a pause between them.</summary>
+    private const double JoinGapSec = 0.03;
+    private const double JoinPauseSec = 0.25;
+
+    public SourceTake Take(PhraseLayout layout, Func<string, TtsVoice> voiceFor)
     {
-        var audio = tts.Synthesize(ProsodyTransfer.SpokenText(layout), voice);
-        var spoken = ProsodyTransfer.SpokenWords(layout);
-        var request = new List<(string Id, IReadOnlyList<string> Phones)>();
-        for (var k = 0; k < spoken.Count; k++)
+        var runs = ProsodyTransfer.LanguageRuns(layout);
+        var words = new AlignedWord?[ProsodyTransfer.SpokenWords(layout).Count];
+        var hz = new List<float>();
+        var voiced = new List<bool>();
+        var labels = new List<string>();
+        float? referenceMedian = null;
+        var cursor = 0.0;
+        foreach (var run in runs)
         {
-            var phones = spoken[k].Phonemes.Select(phoneMap.Map).OfType<string>().ToList();
+            var voice = voiceFor(run.Lang);
+            labels.Add(voice.Label);
+            var (runWords, f0) = TakeRun(run, voice, alignerFor(run.Lang), layout.EndMark);
+            var aligned = runWords.Where(w => w is not null).Select(w => w!).ToList();
+            if (aligned.Count == 0)
+            {
+                continue;
+            }
+            var first = aligned[0].Start;
+            var last = aligned[^1].End;
+            var offset = hz.Count == 0 ? 0 : cursor + (run.PauseBefore ? JoinPauseSec : JoinGapSec) - first;
+            var copyFrom = hz.Count == 0 ? 0 : Math.Max(0, first - 0.05);
+            var median = MedianMidi(f0, first, last);
+            referenceMedian ??= median;
+            var semitones = float.IsNaN(median) || float.IsNaN(referenceMedian.Value) ? 0f : referenceMedian.Value - median;
+            var factor = (float)Math.Pow(2, semitones / 12.0);
+            for (var t = copyFrom; t < Math.Min(last + 0.05, f0.DurationSec); t += f0.FrameSec)
+            {
+                var src = (int)Math.Round(t / f0.FrameSec);
+                var dst = (int)Math.Round((t + offset) / f0.FrameSec);
+                if (src >= f0.Hz.Length || dst < 0)
+                {
+                    continue;
+                }
+                while (hz.Count <= dst)
+                {
+                    hz.Add(0);
+                    voiced.Add(false);
+                }
+                hz[dst] = f0.Hz[src] * factor;
+                voiced[dst] = f0.Voiced[src];
+            }
+            for (var k = 0; k < run.Ordinals.Count; k++)
+            {
+                if (runWords[k] is { } w)
+                {
+                    words[run.Ordinals[k]] = Shift(w, offset);
+                }
+            }
+            cursor = last + offset;
+        }
+        return new SourceTake(string.Join(" + ", labels.Distinct()), words, new F0Track([.. hz], [.. voiced], Rmvpe.Hop / (double)Rmvpe.SampleRate));
+    }
+
+    private (AlignedWord?[] Words, F0Track F0) TakeRun(LanguageRun run, TtsVoice voice, LanguageAligner lang, char endMark)
+    {
+        var audio = tts.Synthesize(run.Text + (run.IsLast ? (endMark is '?' or '!' ? endMark.ToString() : ".") : ""), voice);
+        var request = new List<(string Id, IReadOnlyList<string> Phones)>();
+        for (var k = 0; k < run.Words.Count; k++)
+        {
+            var phones = run.Words[k].Phonemes.SelectMany(lang.Map.Map).ToList();
             if (phones.Count > 0)
             {
                 request.Add(($"w{k}", phones));
             }
         }
+        var result = new AlignedWord?[run.Words.Count];
         var wav = Path.Combine(Path.GetTempPath(), $"difftts-align-{Guid.NewGuid():N}.wav");
         try
         {
             Wav.WriteMono16(wav, Resample.To(audio.Samples, audio.SampleRate, 16000), 16000);
-            var aligned = aligner.Align(wav, acousticModel, request);
-            var byWord = new AlignedWord?[spoken.Count];
-            foreach (var w in aligned)
+            foreach (var w in aligner.Align(wav, lang.AcousticModel, request))
             {
-                byWord[int.Parse(w.Id.AsSpan(1), System.Globalization.CultureInfo.InvariantCulture)] = w;
+                result[int.Parse(w.Id.AsSpan(1), System.Globalization.CultureInfo.InvariantCulture)] = w;
             }
-            return new SourceTake(voice, audio, byWord, rmvpe.Extract(audio.Samples, audio.SampleRate));
         }
         finally
         {
             File.Delete(wav);
         }
+        return (result, rmvpe.Extract(audio.Samples, audio.SampleRate));
+    }
+
+    private static AlignedWord Shift(AlignedWord w, double offset) =>
+        new(w.Id, w.Start + offset, w.End + offset, [.. w.Phones.Select(p => new AlignedPhone(p.Phone, p.Start + offset, p.End + offset))]);
+
+    private static float MedianMidi(F0Track f0, double from, double to)
+    {
+        var values = new List<float>();
+        for (var i = (int)(from / f0.FrameSec); i < Math.Min(f0.Hz.Length, (int)(to / f0.FrameSec)); i++)
+        {
+            if (f0.Voiced[i])
+            {
+                values.Add(DsTimeline.HzToMidi(f0.Hz[i]));
+            }
+        }
+        values.Sort();
+        return values.Count == 0 ? float.NaN : values[values.Count / 2];
     }
 }
+
+/// <summary>Consecutive spoken words of one language, with their ordinals among the sentence's spoken words.</summary>
+public sealed record LanguageRun(string Lang, IReadOnlyList<LaidWord> Words, IReadOnlyList<int> Ordinals, string Text, bool PauseBefore, bool IsLast);
 
 /// <summary>Moves timing and pitch from aligned TTS takes onto a DiffSinger phrase layout.</summary>
 public static class ProsodyTransfer
 {
     public static IReadOnlyList<LaidWord> SpokenWords(PhraseLayout layout) => [.. layout.Words.Where(w => w.Kind != TokenKind.Pause)];
 
-    /// <summary>Text given to the TTS: words with commas at pauses. Phoneme hints are skipped (the TTS cannot read them).</summary>
+    /// <summary>Text given to the TTS for a whole one-language sentence: words with commas at pauses, phoneme hints skipped.</summary>
     public static string SpokenText(PhraseLayout layout)
     {
+        var runs = LanguageRuns(layout);
+        return string.Join(' ', runs.Select(r => r.Text).Where(t => t.Length > 0)) + (layout.EndMark is '?' or '!' ? layout.EndMark.ToString() : ".");
+    }
+
+    /// <summary>Splits the spoken words into runs of one language. Pauses stay inside a run as commas or mark a run boundary.</summary>
+    public static IReadOnlyList<LanguageRun> LanguageRuns(PhraseLayout layout)
+    {
+        var runs = new List<LanguageRun>();
+        var words = new List<LaidWord>();
+        var ordinals = new List<int>();
         var parts = new List<string>();
+        string? lang = null;
+        var pauseBefore = false;
+        var pendingPause = false;
+        var ordinal = -1;
+
+        void Flush(bool isLast)
+        {
+            if (words.Count > 0)
+            {
+                runs.Add(new LanguageRun(lang!, [.. words], [.. ordinals], string.Join(' ', parts), pauseBefore, isLast));
+            }
+            words.Clear();
+            ordinals.Clear();
+            parts.Clear();
+        }
+
         foreach (var w in layout.Words)
         {
             if (w.Kind == TokenKind.Pause)
             {
-                if (parts.Count > 0)
-                {
-                    parts[^1] += ",";
-                }
+                pendingPause = true;
+                continue;
             }
-            else if (w.Kind == TokenKind.Word)
+            ordinal++;
+            if (lang is not null && w.Lang != lang)
+            {
+                Flush(false);
+                pauseBefore = pendingPause;
+            }
+            else if (pendingPause && parts.Count > 0)
+            {
+                parts[^1] += ",";
+            }
+            pendingPause = false;
+            lang = w.Lang;
+            words.Add(w);
+            ordinals.Add(ordinal);
+            if (w.Kind == TokenKind.Word)
             {
                 parts.Add(w.Text);
             }
         }
-        return string.Join(' ', parts) + (layout.EndMark is '?' or '!' ? layout.EndMark.ToString() : ".");
+        Flush(true);
+        return runs;
     }
 
     /// <summary>Adds pauses where the TTS paused between words and drops text pauses the TTS did not make.</summary>
@@ -106,14 +227,14 @@ public static class ProsodyTransfer
                 }
             }
             pendingPause = false;
-            tokens.Add(new TextToken(w.Text, w.Kind));
+            tokens.Add(new TextToken(w.Text, w.Kind, w.Lang.Length > 0 ? w.Lang : null));
             previous = current ?? previous;
         }
         return new Sentence(tokens, layout.EndMark);
     }
 
     /// <summary>Start and end (seconds in the take) of every layout phoneme. Unaligned spans are interpolated from neighbours.</summary>
-    public static (double[] Start, double[] End) Spans(PhraseLayout layout, SourceTake take, AlignerPhoneMap map)
+    public static (double[] Start, double[] End) Spans(PhraseLayout layout, SourceTake take, Func<string, AlignerPhoneMap> mapFor)
     {
         var n = layout.Phonemes.Count;
         var start = Enumerable.Repeat(double.NaN, n).ToArray();
@@ -131,16 +252,25 @@ public static class ProsodyTransfer
             {
                 continue;
             }
+            var map = mapFor(layout.Words[w].Lang);
             var indexes = Enumerable.Range(0, n).Where(i => layout.Phonemes[i].WordIndex == w).ToList();
-            var mapped = indexes.Where(i => map.Map(layout.Phonemes[i].Symbol) is not null).ToList();
-            if (mapped.Count != aligned.Phones.Count)
+            var counts = indexes.Select(i => map.Map(layout.Phonemes[i].Symbol).Count).ToList();
+            if (counts.Sum() != aligned.Phones.Count)
             {
-                throw new InvalidDataException($"Aligner returned {aligned.Phones.Count} phones for \"{layout.Words[w].Text}\", expected {mapped.Count}.");
+                throw new InvalidDataException($"Aligner returned {aligned.Phones.Count} phones for \"{layout.Words[w].Text}\", expected {counts.Sum()}.");
             }
-            for (var m = 0; m < mapped.Count; m++)
+            var mapped = new List<int>();
+            var phone = 0;
+            for (var m = 0; m < indexes.Count; m++)
             {
-                start[mapped[m]] = aligned.Phones[m].Start;
-                end[mapped[m]] = aligned.Phones[m].End;
+                if (counts[m] == 0)
+                {
+                    continue;
+                }
+                start[indexes[m]] = aligned.Phones[phone].Start;
+                end[indexes[m]] = aligned.Phones[phone + counts[m] - 1].End;
+                phone += counts[m];
+                mapped.Add(indexes[m]);
             }
             // Phonemes without an aligner counterpart take half of the neighbouring aligned phone.
             foreach (var i in indexes.Except(mapped))

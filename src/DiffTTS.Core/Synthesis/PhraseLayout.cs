@@ -11,7 +11,8 @@ public sealed record LaidPhoneme(string Symbol, int WordIndex, bool IsVowel, boo
 /// </summary>
 public sealed record PhonemeGroup(IReadOnlyList<int> PhonemeIndexes, bool IsRest);
 
-public sealed record LaidWord(string Text, TokenKind Kind, string[] Phonemes, string[] Rejected);
+/// <param name="Lang">Language the word was converted with (its G2P and aligner).</param>
+public sealed record LaidWord(string Text, TokenKind Kind, string[] Phonemes, string[] Rejected, string Lang = "");
 
 /// <summary>Phonemes of one sentence and their grouping, before any timing is known.</summary>
 public sealed class PhraseLayout
@@ -30,22 +31,27 @@ public sealed class PhraseLayout
     public char EndMark { get; }
 
     /// <summary>Converts a sentence to phonemes and groups them the way OpenUtau DiffSingerBasePhonemizer does (ProcessWord / ProcessPart).</summary>
-    public static PhraseLayout Build(Sentence sentence, DsG2p g2p)
+    /// <remarks>Each word uses the G2P of its language: the tag in the text, else the language of its script.</remarks>
+    public static PhraseLayout Build(Sentence sentence, G2pSet g2p)
     {
+        var hasKana = sentence.Tokens.Any(t => ScriptLanguage.HasKana(t.Text));
         var words = sentence.Tokens.Select(token =>
         {
             if (token.Kind == TokenKind.Pause)
             {
-                return new LaidWord(token.Text, token.Kind, ["SP"], []);
+                return new LaidWord(token.Text, token.Kind, ["SP"], [], token.Lang ?? g2p.Primary);
             }
-            var result = token.Kind == TokenKind.PhonemeHint ? g2p.Hint(token.Text) : g2p.Word(token.Text);
-            return new LaidWord(token.Text, token.Kind, result.Phonemes, result.Rejected);
+            var lang = token.Lang ?? (token.Kind == TokenKind.Word ? ScriptLanguage.Detect(token.Text, g2p.Primary, hasKana) : g2p.Primary);
+            var wordG2p = g2p.TryFor(lang) ?? g2p.For(g2p.Primary);
+            lang = wordG2p.Profile.LangCode.Length > 0 ? wordG2p.Profile.LangCode : lang;
+            var result = token.Kind == TokenKind.PhonemeHint ? wordG2p.Hint(token.Text) : wordG2p.Word(token.Text);
+            return new LaidWord(token.Text, token.Kind, result.Phonemes, result.Rejected, lang);
         }).ToList();
         return FromWords(words, g2p, sentence.EndMark);
     }
 
     /// <summary>Groups words whose phonemes are already known (for example after the user edited them).</summary>
-    public static PhraseLayout FromWords(IReadOnlyList<LaidWord> words, DsG2p g2p, char endMark)
+    public static PhraseLayout FromWords(IReadOnlyList<LaidWord> words, G2pSet g2pSet, char endMark)
     {
         var phonemes = new List<LaidPhoneme> { new("SP", -1, true, true) };
         var isStart = new List<bool> { true };
@@ -62,6 +68,7 @@ public sealed class PhraseLayout
             {
                 continue;
             }
+            var g2p = g2pSet.For(words[w].Lang.Length > 0 ? words[w].Lang : g2pSet.Primary);
             foreach (var symbol in symbols)
             {
                 if (!g2p.IsValidSymbol(symbol))

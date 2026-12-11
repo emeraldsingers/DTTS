@@ -37,6 +37,9 @@ public sealed record PresetProsody
     /// <summary>TTS voice whose pitch is borrowed; null with a rhythm voice means the same voice.</summary>
     public TtsVoice? Intonation { get; init; }
 
+    /// <summary>TTS voices for words in other languages (mixed-language text), keyed by language code. Missing languages use the main voices.</summary>
+    public Dictionary<string, LanguageVoices>? Languages { get; init; }
+
     public DurationMode DurationMode { get; init; } = DurationMode.Aligned;
     public PitchMode PitchMode { get; init; } = PitchMode.Tts;
 
@@ -53,6 +56,14 @@ public sealed record PresetProsody
 
     public TtsVoice? IntonationVoice => Intonation ?? Rhythm;
 
+    public TtsVoice? RhythmFor(string lang) => Languages?.GetValueOrDefault(lang)?.Rhythm ?? Rhythm;
+
+    public TtsVoice? IntonationFor(string lang)
+    {
+        var own = Languages?.GetValueOrDefault(lang);
+        return own?.Intonation ?? own?.Rhythm ?? IntonationVoice;
+    }
+
     public PitchSettings ToPitchSettings() => new() { Mode = PitchMode, CenterMidi = BaseMidi, Range = PitchRange, BlendTts = BlendTts };
 
     public DsOnlySettings ToDsOnlySettings() => new()
@@ -64,6 +75,8 @@ public sealed record PresetProsody
         CommaPauseMs = CommaPauseMs,
     };
 }
+
+public sealed record LanguageVoices(TtsVoice? Rhythm, TtsVoice? Intonation = null);
 
 public sealed record PresetRender
 {

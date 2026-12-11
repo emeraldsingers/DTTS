@@ -21,6 +21,36 @@ public class TextAndLayoutTests
     }
 
     [Fact]
+    public void LanguageTagsApplyToEnclosedWords()
+    {
+        var sentence = Assert.Single(TextSplitter.Split("one <ru>two three</ru> four"));
+        Assert.Equal([null, "ru", "ru", null], sentence.Tokens.Select(t => t.Lang));
+    }
+
+    [Fact]
+    public void LessThanThatIsNotATagStaysText()
+    {
+        var sentence = Assert.Single(TextSplitter.Split("a <b c"));
+        Assert.Equal(["a", "b", "c"], sentence.Tokens.Select(t => t.Text));
+    }
+
+    [Theory]
+    [InlineData("word", "ru", false, "en")]
+    [InlineData("word", "fr", false, "fr")]
+    [InlineData("hangul_ko", "ru", false, "ko")]
+    [InlineData("kana_ja", "ru", false, "ja")]
+    [InlineData("han_zh", "ru", false, "zh")]
+    [InlineData("han_zh", "ru", true, "ja")]
+    [InlineData("han_zh", "ja", false, "ja")]
+    [InlineData("ru_privet", "en", false, "ru")]
+    [InlineData("123", "ru", false, "ru")]
+    public void ScriptDecidesLanguageUnlessPrimarySharesIt(string wordKey, string primary, bool sentenceHasKana, string expected)
+    {
+        var word = wordKey.Contains('_', StringComparison.Ordinal) ? TestText.Get(wordKey) : wordKey;
+        Assert.Equal(expected, ScriptLanguage.Detect(word, primary, sentenceHasKana));
+    }
+
+    [Fact]
     public void KeepsHyphenatedWordsAndDropsTrailingPauses()
     {
         var sentence = Assert.Single(TextSplitter.Split("well-known, ..."));

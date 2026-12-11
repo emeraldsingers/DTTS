@@ -14,6 +14,7 @@ public sealed class DsG2p
 {
     private readonly G2pFallbacks g2p;
     private readonly Func<string, bool> isSupported;
+    private readonly Dictionary<string, string> overrides;
 
     /// <param name="dictionaryDir">Folder with dsdict*.yaml (OpenUtau reads it from the dsdur folder).</param>
     /// <param name="isSupported">Whether a symbol is in the phoneme table of the model that consumes the phonemes.</param>
@@ -23,7 +24,11 @@ public sealed class DsG2p
         this.isSupported = isSupported;
         g2p = Load(dictionaryDir, profile, isSupported, useLangId, out var path);
         DictionaryPath = path;
+        overrides = LoadOverrides(profile.LangCode);
     }
+
+    /// <summary>Folder with per-language word overrides (&lt;lang&gt;.tsv: word, tab, phonemes). Defaults to data/g2p-overrides next to the executable.</summary>
+    public static string OverridesDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "data", "g2p-overrides");
 
     public LanguageProfile Profile { get; }
     public string DictionaryPath { get; }
@@ -35,6 +40,10 @@ public sealed class DsG2p
     /// <summary>Phonemes for a word: G2P query (as written, then lower case), else the word read as a space-separated phonetic hint.</summary>
     public WordPhonemes Word(string word)
     {
+        if (overrides.TryGetValue(word.ToLowerInvariant(), out var forced))
+        {
+            return Hint(forced) with { FromG2p = true };
+        }
         var result = g2p.Query(word) ?? g2p.Query(word.ToLowerInvariant());
         if (result is not null)
         {
@@ -64,6 +73,25 @@ public sealed class DsG2p
             }
         }
         return new WordPhonemes([.. accepted], [.. rejected], false);
+    }
+
+    private static Dictionary<string, string> LoadOverrides(string lang)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        var path = Path.Combine(OverridesDirectory, lang + ".tsv");
+        if (lang.Length == 0 || !File.Exists(path))
+        {
+            return result;
+        }
+        foreach (var line in File.ReadAllLines(path))
+        {
+            var parts = line.Split('\t');
+            if (line.Length > 0 && line[0] != '#' && parts.Length == 2)
+            {
+                result[parts[0].Trim().ToLowerInvariant()] = parts[1].Trim();
+            }
+        }
+        return result;
     }
 
     private string Validate(string phoneme)

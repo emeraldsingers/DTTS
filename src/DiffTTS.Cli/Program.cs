@@ -18,7 +18,7 @@ const string Usage = """
       difftts voice list
       difftts voice check <name|preset.json>
       difftts render (--voice <name|preset.json> | --singer <dir> [--speaker s] [--lang ru]) --text "..." [--speed 1.0] [--midi 57] --out out.wav
-                     [--rhythm <tts>] [--intonation <tts>] [--dur-mode aligned|groups] [--pitch-mode tts|dsPitch|blend] [--range 1.0]
+                     [--rhythm <tts>] [--intonation <tts>] [--rhythm-<lang> <tts>] [--intonation-<lang> <tts>] [--dur-mode aligned|groups] [--pitch-mode tts|dsPitch|blend] [--range 1.0]
         <tts> is engine:modelDir[#speaker], e.g. sherpa-vits:/path/vits-piper-ru_RU-denis-medium, or "ds" for DiffSinger only.
       difftts render-phonemes --acoustic <dsconfig> [--variance <dsconfig>] [--vocoder <yaml>] --phonemes "..." [--dur-ms 120] [--midi 57] --out out.wav
 
@@ -158,6 +158,7 @@ static int RenderText(Dictionary<string, string> options, PresetStore store, str
             DurationMode = options.TryGetValue("dur-mode", out var durMode) ? Enum.Parse<DurationMode>(durMode, ignoreCase: true) : preset.Prosody.DurationMode,
             PitchMode = options.TryGetValue("pitch-mode", out var pitchMode) ? Enum.Parse<PitchMode>(pitchMode, ignoreCase: true) : preset.Prosody.PitchMode,
             PitchRange = options.TryGetValue("range", out var range) ? float.Parse(range, CultureInfo.InvariantCulture) : preset.Prosody.PitchRange,
+            Languages = LanguageVoiceOptions(options, preset.Prosody.Languages),
         },
         Render = preset.Render with { Steps = options.TryGetValue("steps", out var steps) ? int.Parse(steps, CultureInfo.InvariantCulture) : preset.Render.Steps },
     };
@@ -170,7 +171,27 @@ static int RenderText(Dictionary<string, string> options, PresetStore store, str
     var sw = System.Diagnostics.Stopwatch.StartNew();
     using var services = new ProsodyServices(tools with { OpenUtauDependencies = deps });
     using var tts = new TextToSpeech(preset, services);
-    var audio = tts.Render(Required(options, "text"), w => Log.Warning("Word {Word}: unsupported phonemes [{Rejected}]", w.Text, string.Join(" ", w.Rejected)));
+    var dump = options.ContainsKey("dump");
+    var gap = new float[(int)(tts.SampleRate * preset.Prosody.SentencePauseMs / 1000)];
+    var collected = new List<float>();
+    foreach (var layout in tts.Layout(Required(options, "text")))
+    {
+        foreach (var w in layout.Words.Where(w => w.Rejected.Length > 0))
+        {
+            Log.Warning("Word {Word}: unsupported phonemes [{Rejected}]", w.Text, string.Join(" ", w.Rejected));
+        }
+        var timed = tts.Time(layout);
+        if (dump)
+        {
+            DumpPhrase(timed);
+        }
+        if (collected.Count > 0)
+        {
+            collected.AddRange(gap);
+        }
+        collected.AddRange(tts.Render(timed));
+    }
+    var audio = collected.ToArray();
     var outPath = Required(options, "out");
     Wav.WriteMono16(outPath, audio, tts.SampleRate);
     Log.Information("Wrote {Path}: {Seconds:F2} s of audio in {Elapsed} ms", outPath, audio.Length / (double)tts.SampleRate, sw.ElapsedMilliseconds);
@@ -199,6 +220,21 @@ static int RenderPhonemes(Dictionary<string, string> options)
     return 0;
 }
 
+static Dictionary<string, LanguageVoices>? LanguageVoiceOptions(Dictionary<string, string> options, Dictionary<string, LanguageVoices>? existing)
+{
+    var result = existing is null ? new Dictionary<string, LanguageVoices>() : new Dictionary<string, LanguageVoices>(existing);
+    foreach (var (key, value) in options)
+    {
+        var parts = key.Split('-');
+        if (parts.Length == 2 && parts[0] is "rhythm" or "intonation")
+        {
+            var current = result.GetValueOrDefault(parts[1]) ?? new LanguageVoices(null);
+            result[parts[1]] = parts[0] == "rhythm" ? current with { Rhythm = ParseTts(value) } : current with { Intonation = ParseTts(value) };
+        }
+    }
+    return result.Count == 0 ? null : result;
+}
+
 static TtsVoice? ParseTts(string spec)
 {
     if (spec == "ds")
@@ -219,6 +255,17 @@ static TtsVoice? ParseTts(string spec)
         model = model[..hash];
     }
     return new TtsVoice { Engine = spec[..colon], Model = Path.GetFullPath(model), Speaker = speaker };
+}
+
+static void DumpPhrase(TimedPhrase timed)
+{
+    var layout = timed.Layout;
+    for (var w = 0; w < layout.Words.Count; w++)
+    {
+        var parts = Enumerable.Range(0, layout.Phonemes.Count).Where(i => layout.Phonemes[i].WordIndex == w)
+            .Select(i => string.Create(CultureInfo.InvariantCulture, $"{layout.Phonemes[i].Symbol}:{timed.DurationsMs[i]:F0}"));
+        Console.WriteLine($"  {layout.Words[w].Text,-14} [{layout.Words[w].Lang}] {string.Join(" ", parts)}");
+    }
 }
 
 static void PrintIssues(IEnumerable<VoiceIssue> issues)

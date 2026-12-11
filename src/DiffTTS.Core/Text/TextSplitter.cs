@@ -11,12 +11,13 @@ public enum TokenKind
     Pause,
 }
 
-public sealed record TextToken(string Text, TokenKind Kind);
+/// <param name="Lang">Language from a &lt;xx&gt;...&lt;/xx&gt; tag; null means detect from the script.</param>
+public sealed record TextToken(string Text, TokenKind Kind, string? Lang = null);
 
 /// <summary>One sentence: rendered as one DiffSinger phrase.</summary>
 public sealed record Sentence(IReadOnlyList<TextToken> Tokens, char EndMark);
 
-/// <summary>Splits text into sentences, words, phoneme hints and pauses.</summary>
+/// <summary>Splits text into sentences, words, phoneme hints and pauses. &lt;en&gt;...&lt;/en&gt; marks the language of the enclosed words.</summary>
 public static class TextSplitter
 {
     private const string SentenceEnds = ".!?\u2026";
@@ -27,12 +28,13 @@ public static class TextSplitter
         var sentences = new List<Sentence>();
         var tokens = new List<TextToken>();
         var word = new StringBuilder();
+        string? lang = null;
 
         void FlushWord()
         {
             if (word.Length > 0)
             {
-                tokens.Add(new TextToken(word.ToString(), TokenKind.Word));
+                tokens.Add(new TextToken(word.ToString(), TokenKind.Word, lang));
                 word.Clear();
             }
         }
@@ -63,7 +65,13 @@ public static class TextSplitter
         for (var i = 0; i < text.Length; i++)
         {
             var c = text[i];
-            if (c == '{')
+            if (c == '<' && TryReadTag(text, i, out var tagLang, out var tagEnd))
+            {
+                FlushWord();
+                lang = tagLang;
+                i = tagEnd;
+            }
+            else if (c == '{')
             {
                 FlushWord();
                 var end = text.IndexOf('}', i + 1);
@@ -74,7 +82,7 @@ public static class TextSplitter
                 var hint = text[(i + 1)..end].Trim();
                 if (hint.Length > 0)
                 {
-                    tokens.Add(new TextToken(hint, TokenKind.PhonemeHint));
+                    tokens.Add(new TextToken(hint, TokenKind.PhonemeHint, lang));
                 }
                 i = end;
             }
@@ -110,5 +118,25 @@ public static class TextSplitter
         }
         EndSentence('.');
         return sentences;
+    }
+
+    /// <summary>Reads "&lt;xx&gt;" (sets the language) or "&lt;/xx&gt;" (clears it) at <paramref name="start"/>.</summary>
+    private static bool TryReadTag(string text, int start, out string? lang, out int end)
+    {
+        lang = null;
+        end = text.IndexOf('>', start);
+        if (end < 0 || end - start > 8)
+        {
+            return false;
+        }
+        var body = text[(start + 1)..end];
+        var closing = body.StartsWith('/');
+        var code = closing ? body[1..] : body;
+        if (code.Length is < 2 or > 3 || !code.All(char.IsAsciiLetterLower))
+        {
+            return false;
+        }
+        lang = closing ? null : code;
+        return true;
     }
 }

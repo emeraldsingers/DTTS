@@ -24,13 +24,13 @@ public class ProsodyTransferTests
               - {grapheme: ta, phonemes: [t, a]}
               - {grapheme: on, phonemes: [o, n]}
               - {grapheme: cla, phonemes: [cl, a]}
+              - {grapheme: tna, phonemes: [t, n, a]}
             """);
-        File.WriteAllText(Path.Combine(dir, "map.tsv"), "a\tA\no\tO\nt\tT\nn\tN\ncl\nSP\n");
+        File.WriteAllText(Path.Combine(dir, "map.tsv"), "a\tA\no\tO\nt\tT S\nn\tN\ncl\nSP\n");
         return (new DsG2p(dir, LanguageProfiles.Generic, _ => true, false), AlignerPhoneMap.Load(Path.Combine(dir, "map.tsv")));
     }
 
-    private static SourceTake Take(params AlignedWord?[] words) =>
-        new(Voice, new TtsAudio(new float[16000], 16000), words, new F0Track([], [], 0.01));
+    private static SourceTake Take(params AlignedWord?[] words) => new(Voice.Label, words, new F0Track([], [], 0.01));
 
     private static AlignedWord Word(string id, params (string P, double S, double E)[] phones) =>
         new(id, phones[0].S, phones[^1].E, [.. phones.Select(p => new AlignedPhone(p.P, p.S, p.E))]);
@@ -40,8 +40,8 @@ public class ProsodyTransferTests
     {
         var (g2p, map) = Setup();
         var layout = PhraseLayout.Build(new Sentence([new("ta", TokenKind.Word), new(",", TokenKind.Pause), new("on", TokenKind.Word)], '.'), g2p);
-        var take = Take(Word("w0", ("T", 0.1, 0.2), ("A", 0.2, 0.4)), Word("w1", ("O", 0.7, 0.9), ("N", 0.9, 1.0)));
-        var (start, end) = ProsodyTransfer.Spans(layout, take, map);
+        var take = Take(Word("w0", ("T", 0.1, 0.15), ("S", 0.15, 0.2), ("A", 0.2, 0.4)), Word("w1", ("O", 0.7, 0.9), ("N", 0.9, 1.0)));
+        var (start, end) = ProsodyTransfer.Spans(layout, take, _ => map);
         // layout: SP t a SP o n
         Assert.Equal(["SP", "t", "a", "SP", "o", "n"], layout.Phonemes.Select(p => p.Symbol));
         Assert.Equal([0.1, 0.2, 0.4, 0.7, 0.9], start.Skip(1));
@@ -54,7 +54,7 @@ public class ProsodyTransferTests
     {
         var (g2p, map) = Setup();
         var layout = PhraseLayout.Build(new Sentence([new("cla", TokenKind.Word)], '.'), g2p);
-        var (start, end) = ProsodyTransfer.Spans(layout, Take(Word("w0", ("A", 0.2, 0.6))), map);
+        var (start, end) = ProsodyTransfer.Spans(layout, Take(Word("w0", ("A", 0.2, 0.6))), _ => map);
         Assert.Equal((0.2, 0.4), (start[1], end[1]));
         Assert.Equal((0.4, 0.6), (start[2], end[2]));
     }
@@ -65,9 +65,36 @@ public class ProsodyTransferTests
         var (g2p, _) = Setup();
         var layout = PhraseLayout.Build(new Sentence([new("ta", TokenKind.Word), new(",", TokenKind.Pause), new("on", TokenKind.Word), new("ta", TokenKind.Word)], '.'), g2p);
         // No gap where the text has a comma; a 200 ms gap where it has none.
-        var take = Take(Word("w0", ("T", 0.0, 0.1), ("A", 0.1, 0.3)), Word("w1", ("O", 0.3, 0.4), ("N", 0.4, 0.5)), Word("w2", ("T", 0.7, 0.8), ("A", 0.8, 0.9)));
+        var take = Take(Word("w0", ("T", 0.0, 0.05), ("S", 0.05, 0.1), ("A", 0.1, 0.3)), Word("w1", ("O", 0.3, 0.4), ("N", 0.4, 0.5)), Word("w2", ("T", 0.7, 0.75), ("S", 0.75, 0.8), ("A", 0.8, 0.9)));
         var sentence = ProsodyTransfer.MatchPauses(layout, take);
         Assert.Equal(["ta", "on", ",", "ta"], sentence.Tokens.Select(t => t.Text));
+    }
+
+    [Fact]
+    public void OnePhonemeCanCoverSeveralAlignerPhones()
+    {
+        var (g2p, map) = Setup();
+        var layout = PhraseLayout.Build(new Sentence([new("tna", TokenKind.Word)], '.'), g2p);
+        var take = Take(Word("w0", ("T", 0.1, 0.15), ("S", 0.15, 0.25), ("N", 0.25, 0.3), ("A", 0.3, 0.5)));
+        var (start, end) = ProsodyTransfer.Spans(layout, take, _ => map);
+        Assert.Equal((0.1, 0.25), (start[1], end[1]));
+        Assert.Equal((0.25, 0.3), (start[2], end[2]));
+    }
+
+    [Fact]
+    public void LanguageRunsSplitAtLanguageChanges()
+    {
+        var (g2p, _) = Setup();
+        var layout = PhraseLayout.Build(new Sentence([
+            new("ta", TokenKind.Word, "ru"), new("on", TokenKind.Word, "ru"), new(",", TokenKind.Pause),
+            new("ta", TokenKind.Word, "en"), new(",", TokenKind.Pause), new("on", TokenKind.Word, "en"),
+            new("ta", TokenKind.Word, "ru")], '!'), g2p);
+        var runs = ProsodyTransfer.LanguageRuns(layout);
+        Assert.Equal(["ru", "en", "ru"], runs.Select(r => r.Lang));
+        Assert.Equal(["ta on", "ta, on", "ta"], runs.Select(r => r.Text));
+        Assert.Equal([false, true, false], runs.Select(r => r.PauseBefore));
+        Assert.Equal([[0, 1], [2, 3], [4]], runs.Select(r => r.Ordinals.ToArray()));
+        Assert.True(runs[^1].IsLast);
     }
 
     [Fact]

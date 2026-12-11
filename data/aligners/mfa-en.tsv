@@ -1,0 +1,57 @@
+# DiffSinger phoneme (smok bank naming)	MFA english_us_arpa phones (space-separated; empty: no counterpart, merged with a neighbour)
+# Vowels use primary stress (1) except reduced ones; the aligner only needs the closest model, not the exact stress.
+# hh is the generic exhale phoneme, which English words use for h because the bank has no en/hh.
+en/aa	AA1
+en/ae	AE1
+en/ah	AH1
+en/ao	AO1
+en/aw	AW1
+en/ax	AH0
+en/ay	AY1
+en/eh	EH1
+en/er	ER1
+en/ey	EY1
+en/ih	IH1
+en/iy	IY1
+en/ow	OW1
+en/oy	OY1
+en/uh	UH1
+en/uw	UW1
+en/b	B
+en/ch	CH
+en/d	D
+en/dh	DH
+en/dr	D R
+en/dx	D
+en/f	F
+en/g	G
+en/jh	JH
+en/k	K
+en/l	L
+en/m	M
+en/n	N
+en/nn	N
+en/ng	NG
+en/p	P
+en/r	R
+en/rx	R
+en/s	S
+en/sh	SH
+en/t	T
+en/th	TH
+en/tr	T R
+en/v	V
+en/w	W
+en/y	Y
+en/z	Z
+en/zh	ZH
+hh	HH
+en/ban
+en/ctrash
+en/vtrash
+q
+SP
+AP
+cl
+vf
+exh
