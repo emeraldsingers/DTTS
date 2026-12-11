@@ -47,6 +47,13 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
 
     public const string QwenEngine = "qwen3";
 
+    /// <summary>Stops the Qwen3-TTS process, whose model holds video memory; it starts again the next time a take needs it.</summary>
+    public void ReleaseGpuHosts()
+    {
+        qwen?.Dispose();
+        qwen = null;
+    }
+
     /// <summary>URL VOICEVOX voices without their own address talk to.</summary>
     public string VoicevoxUrl => Paths.Voicevox ?? VoicevoxRunReader.DefaultUrl;
 

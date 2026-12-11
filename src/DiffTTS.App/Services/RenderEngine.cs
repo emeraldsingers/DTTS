@@ -42,12 +42,17 @@ public sealed class RenderEngine : IDisposable
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Dictionary<string, TextToSpeech> voices = new(StringComparer.Ordinal);
     private ProsodyServices services;
+    private readonly Timer idle;
+
+    /// <summary>The Qwen3-TTS process is stopped after this long without work, to give its video memory back to the DiffSinger voice.</summary>
+    private static readonly TimeSpan HostIdle = TimeSpan.FromSeconds(90);
 
     public RenderEngine(AppSettings settings)
     {
         Paths = ToolPaths.Load();
         Apply(settings);
         services = new ProsodyServices(Paths);
+        idle = new Timer(_ => ReleaseIdleHosts());
         Catalog = TtsCatalog.Scan(Paths.TtsModels);
     }
 
@@ -110,11 +115,16 @@ public sealed class RenderEngine : IDisposable
     /// <summary>Times the sentences of a line with its prosody source: this is the TTS take, kept until text, voice, source, language or speed change.</summary>
     public Task<LineTake> TakeAsync(VoicePreset preset, LineSettings line, string text) => Locked(() =>
     {
+        return FreeingMemory(releaseHosts: false, () => TimeOnce(preset, line, text));
+    });
+
+    private LineTake TimeOnce(VoicePreset preset, LineSettings line, string text)
+    {
         var tts = Prepare(preset, line, text);
         Log.Information("Timing \"{Text}\" with {Voice} ({Language}, prosody {Prosody})", text, preset.Name, tts.Preset.Language, line.Prosody?.Label ?? "DiffSinger");
         var phrases = tts.Take(text, w => Log.Warning("Word {Word}: unsupported phonemes [{Rejected}]", w.Text, string.Join(" ", w.Rejected)));
         return Take(tts, phrases, line.PitchShift);
-    });
+    }
 
     /// <summary>Takes saved in a script, checked against the voice's dictionary.</summary>
     public Task<LineTake> RestoreAsync(VoicePreset preset, LineSettings line, string text, IReadOnlyList<ProjectPhrase> saved, float pitchShift) => Locked(() =>
@@ -125,13 +135,61 @@ public sealed class RenderEngine : IDisposable
     });
 
     /// <summary>Renders a take with the line's current pitch, range, color and steps; the TTS is not asked again.</summary>
-    public Task<LineAudio> RenderAsync(VoicePreset preset, LineSettings line, string text, LineTake take) => Locked(() =>
+    public Task<LineAudio> RenderAsync(VoicePreset preset, LineSettings line, string text, LineTake take) => Locked(() => FreeingMemory(releaseHosts: true, () =>
     {
         var tts = Prepare(preset, line, text);
         Log.Information("Rendering \"{Text}\" with {Voice} (steps {Steps})", text, preset.Name, tts.Preset.Render.Steps);
         var audio = tts.Render([.. take.Phrases.Select(p => p.Shifted(line.PitchShift - take.PitchShift))]);
         return new LineAudio(audio.Samples, tts.SampleRate, audio.StartsMs);
-    });
+    }));
+
+    /// <summary>
+    /// Runs GPU work; when video memory runs out, unloads what is not in use (every loaded voice and, for a render, the Qwen3-TTS process) and tries once more.
+    /// </summary>
+    private T FreeingMemory<T>(bool releaseHosts, Func<T> work)
+    {
+        try
+        {
+            return work();
+        }
+        catch (Exception e) when (OnnxSessions.Runner != OnnxRunner.Cpu && IsOutOfMemory(e))
+        {
+            Log.Warning("Out of video memory ({Message}); unloading unused voices{Hosts} and retrying", e.Message.Split('\n')[0], releaseHosts ? " and TTS processes" : "");
+            foreach (var voice in voices.Values)
+            {
+                voice.Dispose();
+            }
+            voices.Clear();
+            if (releaseHosts)
+            {
+                services.ReleaseGpuHosts();
+            }
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            return work();
+        }
+    }
+
+    private static bool IsOutOfMemory(Exception e) =>
+        e.Message.Contains("allocate memory", StringComparison.OrdinalIgnoreCase) || e.Message.Contains("out of memory", StringComparison.OrdinalIgnoreCase)
+        || e.Message.Contains("OOM", StringComparison.Ordinal) || e.Message.Contains("bfc_arena", StringComparison.Ordinal);
+
+    private void ReleaseIdleHosts()
+    {
+        if (OnnxSessions.Runner == OnnxRunner.Cpu || !gate.Wait(0))
+        {
+            return;
+        }
+        try
+        {
+            Log.Information("Stopping idle TTS processes to free video memory");
+            services.ReleaseGpuHosts();
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
 
     /// <summary>Runs work that needs the loaded voice set up for a line (phoneme edits, symbol lists).</summary>
     public Task<T> WithVoiceAsync<T>(VoicePreset preset, LineSettings line, string text, Func<TextToSpeech, T> work) => Locked(() => work(Prepare(preset, line, text)));
@@ -173,12 +231,14 @@ public sealed class RenderEngine : IDisposable
     private async Task<T> Locked<T>(Func<T> work)
     {
         await gate.WaitAsync().ConfigureAwait(false);
+        idle.Change(Timeout.Infinite, Timeout.Infinite);
         try
         {
             return await Task.Run(work).ConfigureAwait(false);
         }
         finally
         {
+            idle.Change(HostIdle, Timeout.InfiniteTimeSpan);
             gate.Release();
         }
     }
@@ -189,6 +249,7 @@ public sealed class RenderEngine : IDisposable
         {
             voice.Dispose();
         }
+        idle.Dispose();
         services.Dispose();
         gate.Dispose();
     }
