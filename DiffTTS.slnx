@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DiffTTS.Cli/DiffTTS.Cli.csproj" />
+    <Project Path="src/DiffTTS.Core/DiffTTS.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DiffTTS.Tests/DiffTTS.Tests.csproj" />
+  </Folder>
+</Solution>

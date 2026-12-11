@@ -1,0 +1,25 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <SatelliteResourceLanguages>none</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- ONNX Runtime flavor. Windows: DirectML (default) or CUDA. Linux x64: always the CUDA package, which also runs on CPU. -->
+  <PropertyGroup>
+    <IsWindowsHost>$([System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform($([System.Runtime.InteropServices.OSPlatform]::Windows)))</IsWindowsHost>
+    <OnnxRuntimeProvider Condition="'$(OnnxRuntimeProvider)' == '' and '$(IsWindowsHost)' == 'true'">DirectML</OnnxRuntimeProvider>
+    <OnnxRuntimeProvider Condition="'$(OnnxRuntimeProvider)' == ''">CUDA</OnnxRuntimeProvider>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OnnxRuntimeProvider)' == 'CUDA'">
+    <DefineConstants>$(DefineConstants);ONNXRUNTIME_CUDA</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OnnxRuntimeProvider)' == 'DirectML'">
+    <DefineConstants>$(DefineConstants);ONNXRUNTIME_DML</DefineConstants>
+  </PropertyGroup>
+</Project>

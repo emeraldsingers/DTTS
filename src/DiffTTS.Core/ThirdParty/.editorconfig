@@ -1,0 +1,3 @@
+# Ported third-party code: treated as generated so analyzers and nullable warnings do not force edits that would diverge from upstream.
+[*.cs]
+generated_code = true

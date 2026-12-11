@@ -1,0 +1,34 @@
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: win-x64, rid: win-x64, os: windows-latest, provider: DirectML }
+          - { name: win-x64-cuda, rid: win-x64, os: windows-latest, provider: CUDA }
+          - { name: linux-x64, rid: linux-x64, os: ubuntu-latest, provider: CUDA }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Fetch G2P packs
+        run: python -I tools/fetch_g2p.py
+      - name: Publish
+        # TODO(phase 4): publish src/DiffTTS.App instead of the CLI once the GUI exists.
+        run: dotnet publish src/DiffTTS.Cli -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DiffTTS-${{ matrix.name }}
+          path: out/${{ matrix.name }}

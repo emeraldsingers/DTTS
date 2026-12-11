@@ -1,0 +1,31 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, provider: CUDA }
+          - { os: windows-latest, provider: DirectML }
+          - { os: windows-latest, provider: CUDA }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Fetch G2P packs
+        run: python -I tools/fetch_g2p.py
+      - name: Build
+        run: dotnet build DiffTTS.slnx -c Release -warnaserror -p:OnnxRuntimeProvider=${{ matrix.provider }}
+      - name: Test
+        run: dotnet test DiffTTS.slnx -c Release --no-build -p:OnnxRuntimeProvider=${{ matrix.provider }}

@@ -1,0 +1,2 @@
+Source: https://raw.githubusercontent.com/stakira/OpenUtau/ca5096d060de7b9824fbe21268f3a96421c05da0/OpenUtau.Core/G2p/Data/
+License: MIT (OpenUtau)
