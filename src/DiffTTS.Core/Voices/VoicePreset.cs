@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DiffTTS.Core.DiffSinger;
+using DiffTTS.Core.Prosody;
 using DiffTTS.Core.Synthesis;
 
 namespace DiffTTS.Core.Voices;
@@ -27,17 +28,32 @@ public sealed record PresetModels
     };
 }
 
-/// <summary>Where rhythm and intonation come from. Only "ds" (DiffSinger models alone) exists so far; TTS sources come in phase 3.</summary>
+/// <summary>Where rhythm and intonation come from. A null TTS voice means the DiffSinger models alone.</summary>
 public sealed record PresetProsody
 {
-    public string RhythmSource { get; init; } = "ds";
-    public string PitchSource { get; init; } = "ds";
+    /// <summary>TTS voice whose timing is borrowed.</summary>
+    public TtsVoice? Rhythm { get; init; }
+
+    /// <summary>TTS voice whose pitch is borrowed; null with a rhythm voice means the same voice.</summary>
+    public TtsVoice? Intonation { get; init; }
+
+    public DurationMode DurationMode { get; init; } = DurationMode.Aligned;
+    public PitchMode PitchMode { get; init; } = PitchMode.Tts;
+
+    /// <summary>Scale of TTS pitch movement around the voice center.</summary>
+    public float PitchRange { get; init; } = 1;
+
+    public float BlendTts { get; init; } = 0.5f;
     public float BaseMidi { get; init; } = 57;
     public double Speed { get; init; } = 1.0;
     public float Declination { get; init; } = 3;
     public float QuestionRise { get; init; } = 4;
     public double CommaPauseMs { get; init; } = 250;
     public double SentencePauseMs { get; init; } = 300;
+
+    public TtsVoice? IntonationVoice => Intonation ?? Rhythm;
+
+    public PitchSettings ToPitchSettings() => new() { Mode = PitchMode, CenterMidi = BaseMidi, Range = PitchRange, BlendTts = BlendTts };
 
     public DsOnlySettings ToDsOnlySettings() => new()
     {
@@ -83,6 +99,7 @@ public sealed record VoicePreset
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         // Keep non-ASCII paths readable for people editing presets by hand.
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
     public static VoicePreset Load(string path)

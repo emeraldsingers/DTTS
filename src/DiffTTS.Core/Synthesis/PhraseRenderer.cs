@@ -5,8 +5,9 @@ namespace DiffTTS.Core.Synthesis;
 /// <summary>Lays a timed phrase onto the frame grid, builds pitch and renders audio.</summary>
 public static class PhraseRenderer
 {
-    public static DsPhrase ToFrames(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings)
+    public static DsPhrase ToFrames(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings, PitchSettings? pitchSettings = null)
     {
+        pitchSettings ??= new PitchSettings();
         var layout = timed.Layout;
         var frameMs = voice.Synthesizer.FrameMs;
         // The leading SP of group 0 is model context only; the 8 head frames already give silence.
@@ -15,14 +16,27 @@ public static class PhraseRenderer
         phrase.Speakers = speakers;
 
         var notes = Notes(timed, phrase);
-        phrase.PitchMidi = voice.Pitch is { } pitchModel
+        float[] FromModel() => voice.Pitch is { } pitchModel
             ? pitchModel.Predict(phrase, notes, null, settings.PitchSteps)
             : SmoothSteps(notes, 6);
+        if (timed.Pitch is null || pitchSettings.Mode == PitchMode.DsPitch)
+        {
+            phrase.PitchMidi = FromModel();
+            return phrase;
+        }
+        var fromTts = PitchCurve.FromAnchors(phrase, timed.Pitch, pitchSettings);
+        if (pitchSettings.Mode == PitchMode.Blend)
+        {
+            var fromDs = FromModel();
+            var w = pitchSettings.BlendTts;
+            fromTts = [.. fromTts.Select((v, i) => w * v + (1 - w) * fromDs[i])];
+        }
+        phrase.PitchMidi = fromTts;
         return phrase;
     }
 
-    public static float[] Render(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings) =>
-        voice.Synthesizer.Render(ToFrames(timed, voice, speakers, settings), settings);
+    public static float[] Render(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings, PitchSettings? pitchSettings = null) =>
+        voice.Synthesizer.Render(ToFrames(timed, voice, speakers, settings, pitchSettings), settings);
 
     /// <summary>One note per group from its first phoneme; the head padding and group 0 consonants form a leading rest, like OpenUtau's PaddedNoteTimeline.</summary>
     private static DsNotes Notes(TimedPhrase timed, DsPhrase phrase)

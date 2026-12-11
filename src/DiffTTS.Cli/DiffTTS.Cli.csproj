@@ -13,4 +13,13 @@
     <ProjectReference Include="..\DiffTTS.Core\DiffTTS.Core.csproj" />
   </ItemGroup>
 
+  <!-- The TTS host runs in its own process with its own onnxruntime, so it lives in a tts-host subfolder. -->
+  <Target Name="CopyTtsHost" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
+    <MSBuild Projects="..\DiffTTS.TtsHost\DiffTTS.TtsHost.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
+    <ItemGroup>
+      <TtsHostFiles Include="..\DiffTTS.TtsHost\bin\$(Configuration)\$(TargetFramework)\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(TtsHostFiles)" DestinationFiles="@(TtsHostFiles->'$(OutDir)tts-host\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

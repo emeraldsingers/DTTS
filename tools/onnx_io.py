@@ -1,4 +1,5 @@
 """Print input/output names, dtypes and shapes of ONNX models."""
+
 import sys
 
 import onnxruntime as ort

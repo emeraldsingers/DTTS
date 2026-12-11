@@ -1,18 +1,64 @@
 using DiffTTS.Core.DiffSinger;
 using DiffTTS.Core.G2p;
+using DiffTTS.Core.Prosody;
 using DiffTTS.Core.Text;
 using DiffTTS.Core.Voices;
 
 namespace DiffTTS.Core.Synthesis;
 
-/// <summary>A loaded preset that turns text into audio with DiffSinger-only prosody.</summary>
+/// <summary>TTS engine, aligner and pitch extractor shared by every voice; started on first use.</summary>
+public sealed class ProsodyServices(ToolPaths paths) : IDisposable
+{
+    private TtsHostClient? tts;
+    private MfaAligner? aligner;
+    private Rmvpe? rmvpe;
+    private readonly Dictionary<string, AlignerPhoneMap> maps = [];
+
+    public ToolPaths Paths { get; } = paths;
+
+    public ProsodyAnalyzer Analyzer(string language)
+    {
+        tts ??= new TtsHostClient(Paths.TtsHost!);
+        aligner ??= new MfaAligner(Paths);
+        rmvpe ??= new Rmvpe(Paths.Rmvpe ?? throw new InvalidOperationException("rmvpe is not set in settings.json."));
+        var model = Paths.MfaAcoustic.GetValueOrDefault(language) ?? throw new InvalidOperationException($"No MFA acoustic model for language \"{language}\" in settings.json (mfaAcoustic).");
+        return new ProsodyAnalyzer(tts, aligner, PhoneMap(language), model, rmvpe);
+    }
+
+    public AlignerPhoneMap PhoneMap(string language)
+    {
+        if (!maps.TryGetValue(language, out var map))
+        {
+            var path = Path.Combine(Paths.AlignerTables!, $"mfa-{language}.tsv");
+            map = File.Exists(path) ? AlignerPhoneMap.Load(path) : throw new FileNotFoundException($"No aligner phoneme table for \"{language}\": {path}");
+            maps[language] = map;
+        }
+        return map;
+    }
+
+    public void Dispose()
+    {
+        tts?.Dispose();
+        aligner?.Dispose();
+        rmvpe?.Dispose();
+    }
+}
+
+/// <summary>A loaded preset that turns text into audio, with prosody from DiffSinger models or from TTS voices.</summary>
 public sealed class TextToSpeech : IDisposable
 {
-    public TextToSpeech(VoicePreset preset, string? dependencyDir = null)
+    private readonly ProsodyServices? services;
+
+    public TextToSpeech(VoicePreset preset, ProsodyServices? services = null)
     {
         Preset = preset;
-        Voice = DsVoice.Load(preset.Models.ToSpec(), dependencyDir);
+        this.services = services;
+        Voice = DsVoice.Load(preset.Models.ToSpec(), services?.Paths.OpenUtauDependencies);
         G2p = Voice.CreateG2p(preset.G2pProfile is null ? LanguageProfiles.ForLanguage(preset.Language) : LanguageProfiles.ByName(preset.G2pProfile));
+        if ((preset.Prosody.Rhythm is not null || preset.Prosody.Intonation is not null) && services is null)
+        {
+            throw new InvalidOperationException($"Voice {preset.Name} borrows prosody from a TTS voice; prosody services are required.");
+        }
     }
 
     public VoicePreset Preset { get; }
@@ -22,13 +68,32 @@ public sealed class TextToSpeech : IDisposable
 
     public IReadOnlyList<PhraseLayout> Layout(string text) => [.. TextSplitter.Split(text).Select(s => PhraseLayout.Build(s, G2p))];
 
+    /// <summary>Timing (and pitch, with a TTS intonation voice) for one sentence. May return a layout with pauses moved to where the TTS paused.</summary>
     public TimedPhrase Time(PhraseLayout layout)
     {
-        var dur = Voice.Duration ?? throw new InvalidOperationException($"Voice {Preset.Name} has no duration model.");
-        return DsOnlyProsody.Time(layout, dur, Preset.Prosody.ToDsOnlySettings(), Preset.Speakers.For(ModelRole.Dur));
+        var prosody = Preset.Prosody;
+        var settings = prosody.ToDsOnlySettings();
+        var durSpeaker = Preset.Speakers.For(ModelRole.Dur);
+        if (prosody.Rhythm is { } rhythmVoice)
+        {
+            var analyzer = services!.Analyzer(Preset.Language);
+            var rhythm = analyzer.Take(layout, rhythmVoice);
+            layout = PhraseLayout.Build(ProsodyTransfer.MatchPauses(layout, rhythm), G2p);
+            var pitch = prosody.IntonationVoice == rhythmVoice ? rhythm : analyzer.Take(layout, prosody.IntonationVoice!);
+            return TtsProsody.Time(layout, rhythm, pitch, services.PhoneMap(Preset.Language), prosody.DurationMode, Voice.Duration, settings, durSpeaker);
+        }
+        var dur = Voice.Duration ?? throw new InvalidOperationException($"Voice {Preset.Name} has no duration model and no TTS rhythm voice.");
+        var timed = DsOnlyProsody.Time(layout, dur, settings, durSpeaker);
+        if (prosody.Intonation is { } intonationVoice)
+        {
+            var take = services!.Analyzer(Preset.Language).Take(layout, intonationVoice);
+            timed = timed with { Pitch = ProsodyTransfer.Anchor(ProsodyTransfer.Spans(layout, take, services.PhoneMap(Preset.Language)), take.F0) };
+        }
+        return timed;
     }
 
-    public float[] Render(TimedPhrase timed) => PhraseRenderer.Render(timed, Voice, Preset.Speakers, Preset.Render.ToSettings());
+    public float[] Render(TimedPhrase timed) =>
+        PhraseRenderer.Render(timed, Voice, Preset.Speakers, Preset.Render.ToSettings(), Preset.Prosody.ToPitchSettings());
 
     /// <summary>Renders every sentence and joins them with the preset's sentence pause.</summary>
     public float[] Render(string text, Action<LaidWord>? onUnknownWord = null)

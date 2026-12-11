@@ -1,0 +1,60 @@
+# DiffSinger phoneme (smok bank naming)	MFA russian_mfa phone (empty: no counterpart, merged with a neighbour)
+# Aliases (ru/by = ru/bj etc.) are resolved before this table, so only one name of each pair is listed.
+# Entries marked GUESS need confirmation from the voicebank author.
+ru/a	a
+ru/A	ɐ
+ru/e	e
+ru/E	ɪ
+ru/i	i
+ru/o	o
+ru/u	u
+ru/y	ɨ
+ru/Y	ɨ
+ru/b	b
+ru/bj	bʲ
+ru/v	v
+ru/vj	vʲ
+ru/g	ɡ
+ru/gj	ɟ
+ru/gh	ɣ	GUESS
+ru/d	d̪
+ru/dj	dʲ
+ru/zh	ʐ
+ru/z	z̪
+ru/zj	zʲ
+ru/j	j
+ru/k	k
+ru/kj	c
+ru/l	ɫ
+ru/lj	ʎ
+ru/m	m
+ru/mj	mʲ
+ru/n	n̪
+ru/nj	ɲ
+ru/p	p
+ru/pj	pʲ
+ru/r	r
+ru/rj	rʲ
+ru/rr	r	GUESS
+ru/s	s̪
+ru/sj	sʲ
+ru/sy	sʲ	GUESS
+ru/t	t̪
+ru/tj	tʲ
+ru/f	f
+ru/fj	fʲ
+ru/h	x
+ru/hj	ç
+ru/c	t̪s̪
+ru/ch	tɕ
+ru/tsh	tɕ	GUESS
+ru/sh	ʂ
+ru/shj	ɕː
+ru/vtrash		GUESS
+ru/ban		GUESS
+SP
+AP
+cl
+vf
+hh
+exh

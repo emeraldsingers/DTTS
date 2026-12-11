@@ -1,0 +1,5 @@
+line-length = 200
+
+[lint]
+# The repository lives on NTFS, where every file carries the executable bit.
+ignore = ["EXE002"]

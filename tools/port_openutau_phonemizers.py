@@ -26,8 +26,8 @@ def extract(path):
     g2p = G2P_RE.search(text)
     if not cls or not g2p:
         return None
-    vowels = re.search(LIST_RE.format(name="GetBaseG2pVowels"), text, re.S)
-    consonants = re.search(LIST_RE.format(name="GetBaseG2pConsonants"), text, re.S)
+    vowels = re.search(LIST_RE.format(name="GetBaseG2pVowels"), text, re.DOTALL)
+    consonants = re.search(LIST_RE.format(name="GetBaseG2pConsonants"), text, re.DOTALL)
     return {
         "name": cls.group(1),
         "dict": DICT_RE.search(text).group(1),

@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs TTS engines in their own process: sherpa-onnx ships its own onnxruntime, which conflicts with the one DiffTTS.Core uses. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>difftts-tts-host</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8" />
+  </ItemGroup>
+
+</Project>

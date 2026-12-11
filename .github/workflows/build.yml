@@ -28,6 +28,9 @@ jobs:
       - name: Publish
         # TODO(phase 4): publish src/DiffTTS.App instead of the CLI once the GUI exists.
         run: dotnet publish src/DiffTTS.Cli -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}
+      - name: Publish TTS host
+        # Separate folder: sherpa-onnx brings its own onnxruntime.
+        run: dotnet publish src/DiffTTS.TtsHost -c Release -r ${{ matrix.rid }} --self-contained true -o out/${{ matrix.name }}/tts-host
       - uses: actions/upload-artifact@v4
         with:
           name: DiffTTS-${{ matrix.name }}

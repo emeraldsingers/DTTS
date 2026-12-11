@@ -24,8 +24,12 @@ public sealed record DsOnlySettings
     public float QuestionRise { get; init; } = 4;
 }
 
-/// <summary>A phrase with timing: every phoneme of the layout (except the leading SP) with its duration, and a tone per group.</summary>
-public sealed record TimedPhrase(PhraseLayout Layout, double[] DurationsMs, float[] GroupMidi);
+/// <summary>A phrase with timing: every phoneme of the layout (the leading SP has no duration), a tone per group, and optionally pitch tied to phonemes.</summary>
+public sealed record TimedPhrase(PhraseLayout Layout, double[] DurationsMs, float[] GroupMidi)
+{
+    /// <summary>Pitch borrowed from a TTS take; null for DiffSinger-only prosody.</summary>
+    public Prosody.AnchoredPitch? Pitch { get; init; }
+}
 
 /// <summary>Prosody from DiffSinger models alone: the duration model sets the rhythm, a simple intonation pattern sets the notes.</summary>
 public static class DsOnlyProsody
@@ -35,8 +39,15 @@ public static class DsOnlyProsody
 
     public static TimedPhrase Time(PhraseLayout layout, DsDuration dur, DsOnlySettings settings, string? speaker)
     {
-        var frameMs = dur.Files.Config.FrameMs;
         var groupMidi = Intonation(layout, settings);
+        var budgetsMs = layout.Groups.Select((g, gi) => gi == 0 ? LeadPaddingMs : g.PhonemeIndexes.Sum(i => GuessMs(layout.Phonemes[i], settings))).ToArray();
+        return TimeWithBudgets(layout, dur, budgetsMs, groupMidi, settings, speaker, refineBudgets: true);
+    }
+
+    /// <summary>Splits given group budgets among phonemes with the duration model. With <paramref name="refineBudgets"/>, absolute models replace the budgets by their own prediction.</summary>
+    public static TimedPhrase TimeWithBudgets(PhraseLayout layout, DsDuration dur, double[] budgetsMs, float[] groupMidi, DsOnlySettings settings, string? speaker, bool refineBudgets)
+    {
+        var frameMs = dur.Files.Config.FrameMs;
         var phonemes = layout.Phonemes.Select(p => p.Symbol).ToList();
         var wordDiv = layout.Groups.Select(g => (long)g.PhonemeIndexes.Count).ToArray();
         var phMidi = new long[phonemes.Count];
@@ -47,10 +58,8 @@ public static class DsOnlyProsody
                 phMidi[i] = (long)Math.Round(groupMidi[g]);
             }
         }
-
-        var budgetsMs = layout.Groups.Select((g, gi) => gi == 0 ? LeadPaddingMs : g.PhonemeIndexes.Sum(i => GuessMs(layout.Phonemes[i], settings))).ToArray();
         var predicted = dur.Predict(phonemes, wordDiv, Frames(budgetsMs, frameMs), phMidi, speaker);
-        if (!dur.IsGroupAware)
+        if (refineBudgets && !dur.IsGroupAware)
         {
             // Absolute models: second pass with group budgets taken from the first prediction.
             budgetsMs = GroupBudgets(layout, predicted, frameMs, settings);

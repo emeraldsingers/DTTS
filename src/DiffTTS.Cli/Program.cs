@@ -2,6 +2,7 @@
 using DiffTTS.Core.Audio;
 using DiffTTS.Core.DiffSinger;
 using DiffTTS.Core.Onnx;
+using DiffTTS.Core.Prosody;
 using DiffTTS.Core.Synthesis;
 using DiffTTS.Core.Voices;
 using Serilog;
@@ -17,6 +18,8 @@ const string Usage = """
       difftts voice list
       difftts voice check <name|preset.json>
       difftts render (--voice <name|preset.json> | --singer <dir> [--speaker s] [--lang ru]) --text "..." [--speed 1.0] [--midi 57] --out out.wav
+                     [--rhythm <tts>] [--intonation <tts>] [--dur-mode aligned|groups] [--pitch-mode tts|dsPitch|blend] [--range 1.0]
+        <tts> is engine:modelDir[#speaker], e.g. sherpa-vits:/path/vits-piper-ru_RU-denis-medium, or "ds" for DiffSinger only.
       difftts render-phonemes --acoustic <dsconfig> [--variance <dsconfig>] [--vocoder <yaml>] --phonemes "..." [--dur-ms 120] [--midi 57] --out out.wav
 
     Common options: --runner cpu|cuda|directml, --deps <OpenUtau Dependencies dir>, --voices <dir> (default DIFFTTS_HOME/voices or next to the executable)
@@ -32,7 +35,8 @@ var positional = args.TakeWhile(a => !a.StartsWith("--", StringComparison.Ordina
 var options = ParseOptions(args.Skip(positional.Length));
 OnnxSessions.Runner = Enum.Parse<OnnxRunner>(options.GetValueOrDefault("runner", "cpu"), ignoreCase: true);
 var store = options.TryGetValue("voices", out var voicesDir) ? new PresetStore(voicesDir) : PresetStore.Default();
-var deps = options.GetValueOrDefault("deps");
+var tools = ToolPaths.Load();
+var deps = options.GetValueOrDefault("deps") ?? tools.OpenUtauDependencies;
 
 try
 {
@@ -42,7 +46,7 @@ try
         ["voice", "create"] => VoiceCreate(options, store, deps),
         ["voice", "list"] => VoiceList(store),
         ["voice", "check", var name] => VoiceCheck(store.Load(name), deps),
-        ["render"] => RenderText(options, store, deps),
+        ["render"] => RenderText(options, store, deps, tools),
         ["render-phonemes"] => RenderPhonemes(options),
         _ => Fail($"Unknown command: {string.Join(" ", positional)}\n{Usage}"),
     };
@@ -138,7 +142,7 @@ static int VoiceCheck(VoicePreset preset, string? deps)
     return issues.Any(i => i.Severity == IssueSeverity.Error) ? 1 : 0;
 }
 
-static int RenderText(Dictionary<string, string> options, PresetStore store, string? deps)
+static int RenderText(Dictionary<string, string> options, PresetStore store, string? deps, ToolPaths tools)
 {
     var preset = options.TryGetValue("voice", out var voice)
         ? store.Load(voice)
@@ -149,6 +153,11 @@ static int RenderText(Dictionary<string, string> options, PresetStore store, str
         {
             Speed = options.TryGetValue("speed", out var speed) ? double.Parse(speed, CultureInfo.InvariantCulture) : preset.Prosody.Speed,
             BaseMidi = options.TryGetValue("midi", out var midi) ? float.Parse(midi, CultureInfo.InvariantCulture) : preset.Prosody.BaseMidi,
+            Rhythm = options.TryGetValue("rhythm", out var rhythm) ? ParseTts(rhythm) : preset.Prosody.Rhythm,
+            Intonation = options.TryGetValue("intonation", out var intonation) ? ParseTts(intonation) : preset.Prosody.Intonation,
+            DurationMode = options.TryGetValue("dur-mode", out var durMode) ? Enum.Parse<DurationMode>(durMode, ignoreCase: true) : preset.Prosody.DurationMode,
+            PitchMode = options.TryGetValue("pitch-mode", out var pitchMode) ? Enum.Parse<PitchMode>(pitchMode, ignoreCase: true) : preset.Prosody.PitchMode,
+            PitchRange = options.TryGetValue("range", out var range) ? float.Parse(range, CultureInfo.InvariantCulture) : preset.Prosody.PitchRange,
         },
         Render = preset.Render with { Steps = options.TryGetValue("steps", out var steps) ? int.Parse(steps, CultureInfo.InvariantCulture) : preset.Render.Steps },
     };
@@ -159,7 +168,8 @@ static int RenderText(Dictionary<string, string> options, PresetStore store, str
         return 1;
     }
     var sw = System.Diagnostics.Stopwatch.StartNew();
-    using var tts = new TextToSpeech(preset, deps);
+    using var services = new ProsodyServices(tools with { OpenUtauDependencies = deps });
+    using var tts = new TextToSpeech(preset, services);
     var audio = tts.Render(Required(options, "text"), w => Log.Warning("Word {Word}: unsupported phonemes [{Rejected}]", w.Text, string.Join(" ", w.Rejected)));
     var outPath = Required(options, "out");
     Wav.WriteMono16(outPath, audio, tts.SampleRate);
@@ -187,6 +197,28 @@ static int RenderPhonemes(Dictionary<string, string> options)
     var samples = synth.Render(phrase, new DsRenderSettings { Steps = int.Parse(options.GetValueOrDefault("steps", "20"), CultureInfo.InvariantCulture) });
     Wav.WriteMono16(Required(options, "out"), samples, synth.SampleRate);
     return 0;
+}
+
+static TtsVoice? ParseTts(string spec)
+{
+    if (spec == "ds")
+    {
+        return null;
+    }
+    var colon = spec.IndexOf(':', StringComparison.Ordinal);
+    if (colon <= 0)
+    {
+        throw new ArgumentException($"TTS voice \"{spec}\" should look like engine:modelDir[#speaker].");
+    }
+    var model = spec[(colon + 1)..];
+    var speaker = 0;
+    var hash = model.LastIndexOf('#');
+    if (hash > 0)
+    {
+        speaker = int.Parse(model[(hash + 1)..], CultureInfo.InvariantCulture);
+        model = model[..hash];
+    }
+    return new TtsVoice { Engine = spec[..colon], Model = Path.GetFullPath(model), Speaker = speaker };
 }
 
 static void PrintIssues(IEnumerable<VoiceIssue> issues)
