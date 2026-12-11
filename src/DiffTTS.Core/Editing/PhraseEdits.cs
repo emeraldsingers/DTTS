@@ -105,7 +105,7 @@ public static class PhraseEdits
             .Select(i => phonemeTone[OldIndexOf(i)])
             .DefaultIfEmpty(float.NaN).First()).ToArray();
         PitchCurve.FillGaps(groupMidi, timed.GroupMidi.FirstOrDefault(57));
-        return new TimedPhrase(newLayout, durations, groupMidi) { Pitch = pitch is null ? null : new AnchoredPitch(pitch), PitchOffsets = offsets };
+        return new TimedPhrase(newLayout, durations, groupMidi) { Pitch = pitch is null ? null : new AnchoredPitch(pitch), PitchOffsets = offsets, WordColors = timed.WordColors };
     }
 
     /// <summary>Moves the boundary between phoneme <paramref name="index"/> and the next one; the total length stays.</summary>
@@ -139,6 +139,15 @@ public static class PhraseEdits
         timed.PitchOffsets?.AsSpan(0, Math.Min(offsets.Length, timed.PitchOffsets.Length)).CopyTo(offsets);
         offsets[index] = Math.Clamp(semitones, -MaxOffsetSemitones, MaxOffsetSemitones);
         return timed with { PitchOffsets = offsets };
+    }
+
+    /// <summary>Gives one word a voice color (null: the line's color).</summary>
+    public static TimedPhrase SetWordColor(TimedPhrase timed, int wordIndex, string? color)
+    {
+        var colors = new string?[timed.Layout.Words.Count];
+        timed.WordColors?.AsSpan(0, Math.Min(colors.Length, timed.WordColors.Length)).CopyTo(colors);
+        colors[wordIndex] = color;
+        return timed with { WordColors = colors.All(c => c is null) ? null : colors };
     }
 
     /// <summary>Scales every duration (tempo) by <paramref name="factor"/>.</summary>

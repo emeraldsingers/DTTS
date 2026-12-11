@@ -24,11 +24,47 @@ public sealed record SpeakerSelection(string? Acoustic, string? Variance = null,
 }
 
 /// <summary>Builds spk_embed inputs for a model.</summary>
-internal static class DsSpeakers
+public static class DsSpeakers
 {
-    /// <summary>One embedding per frame.</summary>
-    public static float[] ByFrame(SpeakerTable speakers, DsPhrase phrase, ModelRole role) =>
-        speakers.Repeat(Resolve(speakers, phrase.Speakers.For(role), role), phrase.TotalFrames);
+    /// <summary>One embedding per frame; frames with voice colors get a mix of speaker embeddings.</summary>
+    public static float[] ByFrame(SpeakerTable speakers, DsPhrase phrase, ModelRole role)
+    {
+        var basic = Resolve(speakers, phrase.Speakers.For(role), role);
+        return phrase.Colors.Count == 0
+            ? speakers.Repeat(basic, phrase.TotalFrames)
+            : speakers.Mix(Weights(speakers, phrase, role, basic));
+    }
+
+    /// <summary>Per-frame speaker weights as in OpenUtau's PhraseSpeakerEmbedByFrame: colors add up, above 1 they are normalized, below 1 the base speaker fills the rest.</summary>
+    public static IReadOnlyList<float[]> Weights(SpeakerTable speakers, DsPhrase phrase, ModelRole role, int basic)
+    {
+        var indexes = phrase.Colors.Select(c => Resolve(speakers, c.Speaker.For(role), role)).ToList();
+        var rows = new float[phrase.TotalFrames][];
+        for (var f = 0; f < rows.Length; f++)
+        {
+            var row = new float[speakers.Names.Count];
+            var sum = 0f;
+            for (var c = 0; c < indexes.Count; c++)
+            {
+                var weight = f < phrase.Colors[c].Weights.Length ? Math.Clamp(phrase.Colors[c].Weights[f], 0, 1) : 0;
+                row[indexes[c]] += weight;
+                sum += weight;
+            }
+            if (sum > 1)
+            {
+                for (var i = 0; i < row.Length; i++)
+                {
+                    row[i] /= sum;
+                }
+            }
+            else
+            {
+                row[basic] += 1 - sum;
+            }
+            rows[f] = row;
+        }
+        return rows;
+    }
 
     /// <summary>One embedding per phoneme (duration model).</summary>
     public static float[] ByPhone(SpeakerTable speakers, string? speaker, int count) => speakers.Repeat(Resolve(speakers, speaker, ModelRole.Dur), count);

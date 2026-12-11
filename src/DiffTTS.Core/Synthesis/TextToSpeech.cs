@@ -180,7 +180,10 @@ public sealed class TextToSpeech : IDisposable
     }
 
     public float[] Render(TimedPhrase timed) =>
-        PhraseRenderer.Render(timed, Voice, Preset.Speakers, Preset.Render.ToSettings(), Preset.Prosody.ToPitchSettings());
+        PhraseRenderer.Render(timed, Voice, Preset.Speakers, Preset.Render.ToSettings(), Preset.Prosody.ToPitchSettings(), timed.WordColors is null ? null : ColorSpeaker);
+
+    /// <summary>The speaker of every model for a voice color of this voice (names as in subbanks), matched like the line's own color.</summary>
+    public SpeakerSelection ColorSpeaker(string name) => SpeakerMatcher.Match(Preset.Models, name).Selection;
 
     /// <summary>Times every sentence of the text once; the result can be edited and rendered any number of times with <see cref="Render(IReadOnlyList{TimedPhrase})"/>.</summary>
     public IReadOnlyList<TimedPhrase> Take(string text, Action<LaidWord>? onUnknownWord = null)

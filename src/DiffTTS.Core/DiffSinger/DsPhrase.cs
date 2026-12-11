@@ -3,6 +3,9 @@ namespace DiffTTS.Core.DiffSinger;
 /// <summary>One phoneme (or SP/AP) and its length in frames.</summary>
 public readonly record struct DsSegment(string Phoneme, int Frames);
 
+/// <summary>A speaker (per model) and how much of it each frame takes, 0 to 1.</summary>
+public sealed record SpeakerColor(SpeakerSelection Speaker, float[] Weights);
+
 /// <summary>A phrase laid out on the DiffSinger frame grid, including the 8 head and 8 tail SP frames. All curves have one value per frame.</summary>
 public sealed class DsPhrase
 {
@@ -28,6 +31,12 @@ public sealed class DsPhrase
 
     /// <summary>Speaker of each model; names are matched exactly, then by <see cref="SpeakerTable.Key"/>.</summary>
     public SpeakerSelection Speakers { get; set; } = SpeakerSelection.Same(null);
+
+    /// <summary>
+    /// Voice colors that replace part of the base speaker per frame (OpenUtau's CLR curves). Each frame mixes the colors by their weights;
+    /// what is left of 1 goes to <see cref="Speakers"/>, and weights summing above 1 are normalized.
+    /// </summary>
+    public IReadOnlyList<SpeakerColor> Colors { get; set; } = [];
 
     /// <summary>OpenUtau curve values per frame (GENC, VELC, SHFC, TENC, BREC, VOIC, ENE). Missing curves use OpenUtau defaults.</summary>
     public Dictionary<string, float[]> Curves { get; } = new(StringComparer.Ordinal);

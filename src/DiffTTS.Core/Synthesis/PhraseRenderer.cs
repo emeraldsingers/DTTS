@@ -5,7 +5,7 @@ namespace DiffTTS.Core.Synthesis;
 /// <summary>Lays a timed phrase onto the frame grid, builds pitch and renders audio.</summary>
 public static class PhraseRenderer
 {
-    public static DsPhrase ToFrames(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings, PitchSettings? pitchSettings = null)
+    public static DsPhrase ToFrames(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings, PitchSettings? pitchSettings = null, Func<string, SpeakerSelection>? colorSpeaker = null)
     {
         pitchSettings ??= new PitchSettings();
         var layout = timed.Layout;
@@ -14,6 +14,10 @@ public static class PhraseRenderer
         var rendered = Enumerable.Range(1, layout.Phonemes.Count - 1).ToList();
         var phrase = DsPhrase.FromMilliseconds([.. rendered.Select(i => (layout.Phonemes[i].Symbol, timed.DurationsMs[i]))], frameMs, timed.GroupMidi[0]);
         phrase.Speakers = speakers;
+        if (colorSpeaker is not null)
+        {
+            phrase.Colors = WordColorCurves(timed, [.. phrase.Segments.Select(s => s.Frames)], colorSpeaker);
+        }
 
         var notes = Notes(timed, phrase);
         float[] FromModel() => voice.Pitch is { } pitchModel
@@ -81,8 +85,32 @@ public static class PhraseRenderer
         return curve[frames[0]..^frames[^1]];
     }
 
-    public static float[] Render(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings, PitchSettings? pitchSettings = null) =>
-        voice.Synthesizer.Render(ToFrames(timed, voice, speakers, settings, pitchSettings), settings);
+    public static float[] Render(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings, PitchSettings? pitchSettings = null, Func<string, SpeakerSelection>? colorSpeaker = null) =>
+        voice.Synthesizer.Render(ToFrames(timed, voice, speakers, settings, pitchSettings, colorSpeaker), settings);
+
+    /// <summary>
+    /// One weight curve per color used by the words: 1 over the words of that color, ramping to its neighbours' colors across the phoneme joins
+    /// (the same plateaus and ramps as pitch offsets), so voices cross-fade instead of switching.
+    /// </summary>
+    public static IReadOnlyList<SpeakerColor> WordColorCurves(TimedPhrase timed, IReadOnlyList<int> segmentFrames, Func<string, SpeakerSelection> colorSpeaker)
+    {
+        if (timed.WordColors is not { } colors)
+        {
+            return [];
+        }
+        var result = new List<SpeakerColor>();
+        foreach (var color in colors.Where(c => c is not null).Distinct())
+        {
+            var values = new float[timed.Layout.Phonemes.Count];
+            for (var k = 1; k < values.Length; k++)
+            {
+                var word = timed.Layout.Phonemes[k].WordIndex;
+                values[k] = word >= 0 && word < colors.Length && colors[word] == color ? 1 : 0;
+            }
+            result.Add(new SpeakerColor(colorSpeaker(color!), PitchCurve.OffsetCurve(segmentFrames, values)));
+        }
+        return result;
+    }
 
     /// <summary>One note per group from its first phoneme; the head padding and group 0 consonants form a leading rest, like OpenUtau's PaddedNoteTimeline.</summary>
     private static DsNotes Notes(TimedPhrase timed, DsPhrase phrase)
