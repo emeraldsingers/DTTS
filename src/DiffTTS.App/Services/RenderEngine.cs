@@ -87,6 +87,7 @@ public sealed class RenderEngine : IDisposable
         {
             return;
         }
+        lowMemory = Environment.GetEnvironmentVariable("DIFFTTS_LOW_MEMORY") == "1";
         gate.Wait();
         try
         {
@@ -113,10 +114,68 @@ public sealed class RenderEngine : IDisposable
     public async Task<IReadOnlyCollection<string>> LanguagesAsync(VoicePreset preset) => await Locked(() => Voice(preset).Languages).ConfigureAwait(false);
 
     /// <summary>Times the sentences of a line with its prosody source: this is the TTS take, kept until text, voice, source, language or speed change.</summary>
-    public Task<LineTake> TakeAsync(VoicePreset preset, LineSettings line, string text) => Locked(() =>
+    public Task<LineTake> TakeAsync(VoicePreset preset, LineSettings line, string text) => Locked(() => lowMemory ? TimeLowMemory(preset, line, text) : TimeOrFallBack(preset, line, text));
+
+    /// <summary>Set after video memory ran out once: takes then run one stage at a time (TTS process first, DiffSinger after it is gone).</summary>
+    private bool lowMemory = Environment.GetEnvironmentVariable("DIFFTTS_LOW_MEMORY") == "1";
+
+    private LineTake TimeOrFallBack(VoicePreset preset, LineSettings line, string text)
     {
-        return FreeingMemory(releaseHosts: false, () => TimeOnce(preset, line, text));
-    });
+        try
+        {
+            return TimeOnce(preset, line, text);
+        }
+        catch (Exception e) when (OnnxSessions.Runner != OnnxRunner.Cpu && IsOutOfMemory(e))
+        {
+            Log.Warning("Out of video memory while timing ({Message}); taking one stage at a time from now on", e.Message.Split('\n')[0]);
+            lowMemory = true;
+            return TimeLowMemory(preset, line, text);
+        }
+    }
+
+    /// <summary>
+    /// Loads the TTS process alone on the GPU, takes the text with the DiffSinger models on the CPU, then unloads the TTS process,
+    /// so video memory never holds both. The next render loads the DiffSinger voice on the GPU.
+    /// </summary>
+    private LineTake TimeLowMemory(VoicePreset preset, LineSettings line, string text)
+    {
+        DropVoices();
+        services.ReleaseGpuHosts();
+        GC.Collect();
+        var runner = OnnxSessions.Runner;
+        try
+        {
+            if (line.Prosody is { Engine: ProsodyServices.QwenEngine })
+            {
+                // The process reads the runner when it starts.
+                services.HostFor(ProsodyServices.QwenEngine);
+            }
+            OnnxSessions.Runner = OnnxRunner.Cpu;
+            if (line.Prosody is { Engine: VoicevoxRunReader.Engine } voice && Catalog.All(e => e.Voice != voice))
+            {
+                AddVoicevox();
+            }
+            using var tts = new TextToSpeech(preset, services);
+            tts.Preset = line.Apply(preset, text, tts.Languages, Catalog);
+            Log.Information("Timing \"{Text}\" in low-memory mode with {Voice}", text, preset.Name);
+            var phrases = tts.Take(text, w => Log.Warning("Word {Word}: unsupported phonemes [{Rejected}]", w.Text, string.Join(" ", w.Rejected)));
+            return Take(tts, phrases, line.PitchShift);
+        }
+        finally
+        {
+            OnnxSessions.Runner = runner;
+            services.ReleaseGpuHosts();
+        }
+    }
+
+    private void DropVoices()
+    {
+        foreach (var voice in voices.Values)
+        {
+            voice.Dispose();
+        }
+        voices.Clear();
+    }
 
     private LineTake TimeOnce(VoicePreset preset, LineSettings line, string text)
     {
@@ -135,7 +194,7 @@ public sealed class RenderEngine : IDisposable
     });
 
     /// <summary>Renders a take with the line's current pitch, range, color and steps; the TTS is not asked again.</summary>
-    public Task<LineAudio> RenderAsync(VoicePreset preset, LineSettings line, string text, LineTake take) => Locked(() => FreeingMemory(releaseHosts: true, () =>
+    public Task<LineAudio> RenderAsync(VoicePreset preset, LineSettings line, string text, LineTake take) => Locked(() => FreeingMemory(() =>
     {
         var tts = Prepare(preset, line, text);
         Log.Information("Rendering \"{Text}\" with {Voice} (steps {Steps})", text, preset.Name, tts.Preset.Render.Steps);
@@ -144,9 +203,9 @@ public sealed class RenderEngine : IDisposable
     }));
 
     /// <summary>
-    /// Runs GPU work; when video memory runs out, unloads what is not in use (every loaded voice and, for a render, the Qwen3-TTS process) and tries once more.
+    /// Runs a render; when video memory runs out, unloads every voice and the Qwen3-TTS process and tries once more.
     /// </summary>
-    private T FreeingMemory<T>(bool releaseHosts, Func<T> work)
+    private T FreeingMemory<T>(Func<T> work)
     {
         try
         {
@@ -154,16 +213,10 @@ public sealed class RenderEngine : IDisposable
         }
         catch (Exception e) when (OnnxSessions.Runner != OnnxRunner.Cpu && IsOutOfMemory(e))
         {
-            Log.Warning("Out of video memory ({Message}); unloading unused voices{Hosts} and retrying", e.Message.Split('\n')[0], releaseHosts ? " and TTS processes" : "");
-            foreach (var voice in voices.Values)
-            {
-                voice.Dispose();
-            }
-            voices.Clear();
-            if (releaseHosts)
-            {
-                services.ReleaseGpuHosts();
-            }
+            Log.Warning("Out of video memory ({Message}); unloading the voices and TTS processes and retrying", e.Message.Split('\n')[0]);
+            lowMemory = true;
+            DropVoices();
+            services.ReleaseGpuHosts();
             GC.Collect();
             GC.WaitForPendingFinalizers();
             return work();
