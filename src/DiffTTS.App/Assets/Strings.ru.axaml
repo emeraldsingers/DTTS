@@ -61,7 +61,7 @@
   <x:String x:Key="Settings.Render">РЕНДЕР</x:String>
   <x:String x:Key="Settings.Window">ОКНО</x:String>
   <x:String x:Key="Settings.Runner">Устройство</x:String>
-  <x:String x:Key="Settings.Gpu">Номер видеокарты</x:String>
+  <x:String x:Key="Settings.Gpu">Видеокарта</x:String>
   <x:String x:Key="Settings.Steps">Шаги акустики по умолчанию</x:String>
   <x:String x:Key="Settings.Depth">Depth (глубина диффузии)</x:String>
   <x:String x:Key="Settings.Theme">Тема</x:String>

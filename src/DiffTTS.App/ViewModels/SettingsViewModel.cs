@@ -31,7 +31,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         Sides = [Side(PanelSide.Left), Side(PanelSide.Right)];
         Themes = [new ThemeChoice(Strings.Get("Theme.Dark"), AppTheme.Dark), new ThemeChoice(Strings.Get("Theme.Light"), AppTheme.Light)];
         runner = Runners.FirstOrDefault(r => r.Runner == settings.Runner) ?? Runners[0];
-        gpuDevice = settings.GpuDevice;
+        savedGpu = settings.GpuDevice;
+        RefreshGpus();
         steps = settings.Steps;
         depth = settings.Depth;
         railSide = Sides.First(s => s.Side == settings.RailSide);
@@ -47,8 +48,25 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private RunnerChoice runner;
 
+    private int savedGpu;
+
+    /// <summary>GPUs of the selected runner by name; empty for CPU.</summary>
     [ObservableProperty]
-    private decimal? gpuDevice;
+    private IReadOnlyList<GpuDevice> gpuDevices = [];
+
+    [ObservableProperty]
+    private GpuDevice? gpuDevice;
+
+    public bool HasGpus => GpuDevices.Count > 0;
+
+    partial void OnRunnerChanged(RunnerChoice value) => RefreshGpus();
+
+    private void RefreshGpus()
+    {
+        GpuDevices = Runner is null ? [] : Core.Onnx.GpuDevices.For(Runner.Runner);
+        GpuDevice = Core.Onnx.GpuDevices.Pick(GpuDevices, GpuDevice?.Index ?? savedGpu);
+        OnPropertyChanged(nameof(HasGpus));
+    }
 
     [ObservableProperty]
     private decimal? steps;
@@ -71,7 +89,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public AppSettings ToSettings() => original with
     {
         Runner = Runner.Runner,
-        GpuDevice = (int)(GpuDevice ?? 0),
+        GpuDevice = GpuDevice?.Index ?? original.GpuDevice,
         Steps = Math.Max(1, (int)(Steps ?? 20)),
         Depth = Depth,
         RailSide = RailSide.Side,

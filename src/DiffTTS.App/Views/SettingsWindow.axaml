@@ -9,8 +9,8 @@
     <TextBlock Classes="title" Text="{DynamicResource Settings.Render}" />
     <TextBlock Classes="caption" Text="{DynamicResource Settings.Runner}" />
     <ComboBox ItemsSource="{Binding Runners}" SelectedItem="{Binding Runner}" />
-    <TextBlock Classes="caption" Text="{DynamicResource Settings.Gpu}" />
-    <NumericUpDown Minimum="0" Maximum="16" Increment="1" Value="{Binding GpuDevice}" FormatString="0" />
+    <TextBlock Classes="caption" Text="{DynamicResource Settings.Gpu}" IsVisible="{Binding HasGpus}" />
+    <ComboBox ItemsSource="{Binding GpuDevices}" SelectedItem="{Binding GpuDevice}" IsVisible="{Binding HasGpus}" />
     <TextBlock Classes="caption" Text="{DynamicResource Settings.Steps}" />
     <NumericUpDown Minimum="1" Maximum="200" Increment="1" Value="{Binding Steps}" FormatString="0" />
     <DockPanel Margin="0,10,0,0">
