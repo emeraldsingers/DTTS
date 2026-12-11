@@ -51,7 +51,7 @@ try
         ["voice", "speakers"] => VoiceSpeakers(options),
         ["voice", "create"] => VoiceCreate(options, store, deps),
         ["voice", "list"] => VoiceList(store),
-        ["voicevox", "styles"] => VoicevoxStyles(options),
+        ["voicevox", "styles"] => VoicevoxStyles(options, tools),
         ["deps", "list"] => DepsCommands.List(new ComponentManager(ToolPaths.Home)),
         ["deps", "install", .. var ids] => await DepsCommands.InstallAsync(new ComponentManager(ToolPaths.Home), ids, options.ContainsKey("yes"), options.ContainsKey("force"), Cancellation()),
         ["deps", "verify", .. var ids] => await DepsCommands.VerifyAsync(new ComponentManager(ToolPaths.Home), ids, options.ContainsKey("full"), Cancellation()),
@@ -142,11 +142,13 @@ static int VoiceCreate(Dictionary<string, string> options, PresetStore store, st
     return issues.Any(i => i.Severity == IssueSeverity.Error) ? 1 : 0;
 }
 
-static int VoicevoxStyles(Dictionary<string, string> options)
+static int VoicevoxStyles(Dictionary<string, string> options, ToolPaths tools)
 {
-    foreach (var (id, name) in VoicevoxRunReader.Styles(options.GetValueOrDefault("url", VoicevoxRunReader.DefaultUrl)))
+    // Starts the configured engine when nothing answers, and stops it again afterwards.
+    using var services = new ProsodyServices(tools);
+    foreach (var style in services.VoicevoxStyles(options.GetValueOrDefault("url")))
     {
-        Console.WriteLine($"{id,4}  {name}");
+        Console.WriteLine($"{style.Id,4}  {style.Name}");
     }
     return 0;
 }

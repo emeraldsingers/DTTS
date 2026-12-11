@@ -13,7 +13,7 @@ namespace DiffTTS.Core.Prosody;
 /// Japanese from a VOICEVOX engine (HTTP API). The engine's audio query gives every mora's consonant and vowel length, so no aligner is needed;
 /// its phoneme names (OpenJTalk) match DiffSinger Japanese banks. Words take the engine's reading. TtsVoice.Model is the engine URL, Speaker the style id.
 /// </summary>
-public sealed class VoicevoxRunReader(Rmvpe rmvpe, G2pSet? g2pSet) : IRunReader
+public sealed class VoicevoxRunReader(Rmvpe rmvpe, G2pSet? g2pSet, string? defaultUrl = null) : IRunReader
 {
     public const string Engine = "voicevox";
     public const string DefaultUrl = "http://127.0.0.1:50021";
@@ -24,7 +24,7 @@ public sealed class VoicevoxRunReader(Rmvpe rmvpe, G2pSet? g2pSet) : IRunReader
 
     public RunTake Read(LanguageRun run, TtsVoice voice, char endMark)
     {
-        var url = (voice.Model.Length > 0 ? voice.Model : DefaultUrl).TrimEnd('/');
+        var url = (voice.Model.Length > 0 ? voice.Model : defaultUrl ?? DefaultUrl).TrimEnd('/');
         var text = run.Text + (run.IsLast ? (endMark is '?' or '!' ? endMark.ToString() : "\u3002") : "");
         var query = Post($"{url}/audio_query?text={Uri.EscapeDataString(text)}&speaker={voice.Speaker}", null).AsObject();
         query["speedScale"] = voice.Speed <= 0 ? 1.0 : (double)voice.Speed;
