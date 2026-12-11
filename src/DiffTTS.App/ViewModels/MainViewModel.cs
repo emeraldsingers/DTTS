@@ -27,7 +27,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         engine = new RenderEngine(settings);
         ReloadVoices();
         Lines.CollectionChanged += (_, _) => OnPropertyChanged(nameof(NoLines));
-        ProsodyChoices = [new ProsodyChoice(Strings.Get("Prosody.DsOnly"), null), .. engine.Catalog.Select(e => new ProsodyChoice(e.Label, e.Voice))];
+        Prosody = new ProsodyLibrary(engine);
         playbackTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => CheckPlayback());
         if (settings.LastScript is { } last && File.Exists(last))
         {
@@ -43,7 +43,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<VoiceItem> Voices { get; } = [];
     public ObservableCollection<LineViewModel> Lines { get; } = [];
     public bool NoLines => Lines.Count == 0;
-    public ObservableCollection<ProsodyChoice> ProsodyChoices { get; }
+    public ProsodyLibrary Prosody { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DeviceText))]
@@ -94,7 +94,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Status = Strings.Get("Status.NoVoices");
             return;
         }
-        var line = new LineViewModel(voice);
+        var line = new LineViewModel(voice, Prosody);
         if (after is not null)
         {
             line.CopySettingsFrom(after);
@@ -102,7 +102,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         else
         {
-            line.Prosody = DefaultProsody();
+            line.Prosody = Prosody.Default();
         }
         Lines.Insert(after is null ? Lines.Count : Lines.IndexOf(after) + 1, line);
         SelectedLine = line;
@@ -187,6 +187,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private async Task NewTake(LineViewModel? line)
+    {
+        line ??= SelectedLine;
+        if (line is not null)
+        {
+            line.Invalidate();
+            await Render(line);
+        }
+    }
+
+    [RelayCommand]
     private async Task PlayLine(LineViewModel? line)
     {
         line ??= SelectedLine;
@@ -262,10 +273,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     break;
                 }
                 var s = saved.Settings;
-                var line = new LineViewModel(voice) { Text = saved.Text };
+                var line = new LineViewModel(voice, Prosody) { Text = saved.Text };
                 line.Color = voice.Colors.FirstOrDefault(c => c.Speaker is not null && s.Speaker is not null && c.Speaker.EndsWith(s.Speaker, StringComparison.OrdinalIgnoreCase)) ?? voice.DefaultColor;
                 line.Language = line.LanguageChoices.FirstOrDefault(c => c.Code == s.Language) ?? line.LanguageChoices[0];
-                line.Prosody = ProsodyChoices.FirstOrDefault(c => c.Voice == s.Prosody) ?? (s.Prosody is null ? ProsodyChoices[0] : DefaultProsody());
+                line.Prosody = Prosody.Choice(s.Prosody);
                 line.PitchShift = s.PitchShift;
                 line.Range = s.Range;
                 line.Speed = s.Speed;
@@ -329,11 +340,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         value.Save();
         engine.Apply(value);
     }
-
-    private ProsodyChoice DefaultProsody() =>
-        ProsodyChoices.FirstOrDefault(c => c.Voice?.Engine == ProsodyServices.QwenEngine && c.Voice.Voice == "vivian")
-        ?? ProsodyChoices.FirstOrDefault(c => c.Voice?.Engine == ProsodyServices.QwenEngine)
-        ?? ProsodyChoices[0];
 
     private void ReloadVoices()
     {

@@ -32,6 +32,12 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
   </Style>
 
+  <Style Selector="Rectangle.hline">
+    <Setter Property="Fill" Value="{DynamicResource Brush.Line}" />
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+
   <!-- Text -->
   <Style Selector="TextBlock.dim">
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}" />

@@ -26,6 +26,17 @@
       <SolidColorBrush x:Key="Brush.Grid" Color="#26262B" />
       <SolidColorBrush x:Key="Brush.GridStrong" Color="#303037" />
       <SolidColorBrush x:Key="Brush.Cursor" Color="#FFB547" />
+      <SolidColorBrush x:Key="ComboBoxBackground" Color="#2A2A2F" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#34343A" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#34343A" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#2A2A2F" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#3E3E45" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#55555E" />
+      <SolidColorBrush x:Key="TextControlBackground" Color="#2A2A2F" />
+      <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#2F2F35" />
+      <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#18181B" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="#3E3E45" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#55555E" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Light">
       <Color x:Key="Color.Accent">#2F6FE0</Color>
@@ -43,6 +54,17 @@
       <SolidColorBrush x:Key="Brush.Grid" Color="#E4E4E9" />
       <SolidColorBrush x:Key="Brush.GridStrong" Color="#D6D6DD" />
       <SolidColorBrush x:Key="Brush.Cursor" Color="#D9740B" />
+      <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F3F3F6" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#E8E8EC" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#C8C8D0" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#A8A8B4" />
+      <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="#C8C8D0" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#A8A8B4" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

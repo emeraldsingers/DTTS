@@ -1,0 +1,81 @@
+using DiffTTS.App.Services;
+using DiffTTS.Core.Prosody;
+using DiffTTS.Core.Synthesis;
+
+namespace DiffTTS.App.ViewModels;
+
+/// <summary>A prosody engine: DiffSinger alone, or a TTS engine whose voices are listed apart.</summary>
+public sealed record EngineChoice(string Id, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>Prosody engines and their voices. VOICEVOX is looked up only when somebody picks it.</summary>
+public sealed class ProsodyLibrary
+{
+    public const string DsOnly = "diffsinger";
+    private readonly RenderEngine engine;
+    private readonly List<ProsodyChoice> voices = [];
+    private Task? voicevoxLoad;
+
+    public ProsodyLibrary(RenderEngine engine)
+    {
+        this.engine = engine;
+        DsOnlyChoice = new ProsodyChoice(Strings.Get("Prosody.DsOnly"), null);
+        voices.AddRange(engine.Catalog.Select(e => new ProsodyChoice(e.Label, e.Voice)));
+        var ids = voices.Select(v => v.Voice!.Engine).Distinct().ToList();
+        if (!ids.Contains(VoicevoxRunReader.Engine))
+        {
+            ids.Add(VoicevoxRunReader.Engine);
+        }
+        Engines = [new EngineChoice(DsOnly, Strings.Get("Engine." + DsOnly)), .. ids.Select(id => new EngineChoice(id, EngineLabel(id)))];
+    }
+
+    public IReadOnlyList<EngineChoice> Engines { get; }
+    public ProsodyChoice DsOnlyChoice { get; }
+    public static bool IsVoicevox(EngineChoice engine) => engine.Id == VoicevoxRunReader.Engine;
+
+    public IReadOnlyList<ProsodyChoice> VoicesOf(string engineId) => [.. voices.Where(v => v.Voice?.Engine == engineId)];
+
+    public EngineChoice EngineOf(ProsodyChoice choice) => Engines.First(e => e.Id == (choice.Voice?.Engine ?? DsOnly));
+
+    /// <summary>The choice for a saved voice; one that is not listed (its engine was not started yet) is added.</summary>
+    public ProsodyChoice Choice(TtsVoice? voice)
+    {
+        if (voice is null)
+        {
+            return DsOnlyChoice;
+        }
+        if (voices.FirstOrDefault(v => v.Voice == voice) is { } known)
+        {
+            return known;
+        }
+        var added = new ProsodyChoice(string.IsNullOrEmpty(voice.Label) ? voice.Engine : voice.Label, voice);
+        voices.Add(added);
+        return added;
+    }
+
+    /// <summary>Qwen3 vivian when it exists, else the first TTS voice, else DiffSinger alone.</summary>
+    public ProsodyChoice Default() =>
+        voices.FirstOrDefault(c => c.Voice?.Engine == ProsodyServices.QwenEngine && c.Voice.Voice == "vivian")
+        ?? voices.FirstOrDefault(c => c.Voice?.Engine == ProsodyServices.QwenEngine)
+        ?? voices.FirstOrDefault(c => c.Voice is not null && c.Voice.Engine != VoicevoxRunReader.Engine)
+        ?? DsOnlyChoice;
+
+    /// <summary>Asks the VOICEVOX engine for its voices (once); an engine that does not answer leaves the list empty.</summary>
+    public Task LoadVoicevoxAsync() => voicevoxLoad ??= Task.Run(() =>
+    {
+        foreach (var entry in engine.AddVoicevox())
+        {
+            if (voices.All(v => v.Voice != entry.Voice))
+            {
+                voices.Add(new ProsodyChoice(entry.Label, entry.Voice));
+            }
+        }
+    });
+
+    /// <summary>Lets the next <see cref="LoadVoicevoxAsync"/> ask again, after the engine was started.</summary>
+    public void ForgetVoicevox() => voicevoxLoad = null;
+
+    private static string EngineLabel(string id) => Strings.Get("Engine." + id) is var label && label != "Engine." + id ? label : id;
+}

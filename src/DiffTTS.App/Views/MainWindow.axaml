@@ -1,10 +1,22 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:DiffTTS.App.ViewModels"
+        xmlns:c="using:DiffTTS.App.Controls"
         x:Class="DiffTTS.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="{DynamicResource App.Title}"
         Width="1360" Height="820" MinWidth="980" MinHeight="560">
+
+  <Window.Resources>
+    <DataTemplate x:Key="VoiceTemplate" x:DataType="vm:VoiceItem">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Border Width="20" Height="20" CornerRadius="4" ClipToBounds="True" Background="{Binding Soft}">
+          <Image Source="{Binding Icon}" Stretch="UniformToFill" />
+        </Border>
+        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+      </StackPanel>
+    </DataTemplate>
+  </Window.Resources>
 
   <Grid RowDefinitions="Auto,*,Auto">
 
@@ -171,28 +183,51 @@
               <StackPanel DataContext="{Binding SelectedLine}" x:DataType="vm:LineViewModel">
                 <Expander Classes="section" Header="{DynamicResource Section.Voice}" IsExpanded="True">
                   <StackPanel>
-                    <TextBlock Classes="caption" Text="{DynamicResource Param.Voice}" />
-                    <ComboBox ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).Voices}" SelectedItem="{Binding Voice}" />
+                    <TextBlock Classes="caption" Text="{DynamicResource Param.Voice}" Margin="0,0,0,3" />
+                    <ComboBox ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).Voices}" SelectedItem="{Binding Voice}" ItemTemplate="{StaticResource VoiceTemplate}" />
                     <TextBlock Classes="caption" Text="{DynamicResource Param.Color}" />
                     <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding Color}" />
                   </StackPanel>
                 </Expander>
+                <Rectangle Classes="hline" />
                 <Expander Classes="section" Header="{DynamicResource Section.Prosody}" IsExpanded="True">
                   <StackPanel>
-                    <TextBlock Classes="caption" Text="{DynamicResource Param.Engine}" />
-                    <ComboBox ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).ProsodyChoices}" SelectedItem="{Binding Prosody}" />
+                    <TextBlock Classes="caption" Text="{DynamicResource Param.Engine}" Margin="0,0,0,3" />
+                    <ComboBox ItemsSource="{Binding Engines}" SelectedItem="{Binding Engine}" />
+                    <TextBlock Classes="caption" Text="{DynamicResource Param.EngineVoice}" IsVisible="{Binding HasEngineVoices}" />
+                    <ComboBox ItemsSource="{Binding EngineVoices}" SelectedItem="{Binding Prosody}" IsVisible="{Binding HasEngineVoices}" />
+                    <TextBlock Text="{Binding EngineHint}" Classes="dim" FontSize="11" Margin="0,3,0,0" IsVisible="{Binding HasEngineHint}" />
                     <TextBlock Classes="caption" Text="{DynamicResource Param.Language}" />
                     <ComboBox ItemsSource="{Binding LanguageChoices}" SelectedItem="{Binding Language}" />
+                    <Button Classes="flat" Margin="0,10,0,0" HorizontalAlignment="Stretch" IsVisible="{Binding HasEngineVoices}" ToolTip.Tip="{DynamicResource Param.NewTakeTip}"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).NewTakeCommand}" CommandParameter="{Binding}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource Icon.Sparkle}" Width="14" Height="14" />
+                        <TextBlock Text="{DynamicResource Param.NewTake}" />
+                      </StackPanel>
+                    </Button>
                   </StackPanel>
                 </Expander>
+                <Rectangle Classes="hline" />
                 <Expander Classes="section" Header="{DynamicResource Section.Expression}" IsExpanded="True">
-                  <StackPanel>
-                    <TextBlock Classes="caption" Text="{DynamicResource Param.Pitch}" />
-                    <Slider Minimum="-12" Maximum="12" Value="{Binding PitchShift}" SmallChange="0.1" />
+                  <StackPanel ToolTip.Tip="{DynamicResource Param.Reset}">
+                    <c:ParamSlider Label="{DynamicResource Param.Pitch}" Value="{Binding PitchShift}" Minimum="-12" Maximum="12" DefaultValue="0" Decimals="1" ShowSign="True" />
+                    <c:ParamSlider Label="{DynamicResource Param.Range}" Value="{Binding Range}" Minimum="0" Maximum="2" DefaultValue="1" Decimals="2" />
+                    <c:ParamSlider Label="{DynamicResource Param.Speed}" Value="{Binding Speed}" Minimum="0.5" Maximum="2" DefaultValue="1" Decimals="2" />
+                    <c:ParamSlider Label="{DynamicResource Param.Volume}" Value="{Binding Volume}" Minimum="0" Maximum="2" DefaultValue="1" Decimals="2" />
+                    <c:ParamSlider Label="{DynamicResource Param.Pause}" Value="{Binding PauseAfterMs}" Minimum="0" Maximum="3000" DefaultValue="400" Decimals="0" />
                   </StackPanel>
                 </Expander>
-                <Button Classes="flat" Margin="12,6" HorizontalAlignment="Stretch" Content="{DynamicResource Param.RenderLine}"
-                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RenderLineCommand}" CommandParameter="{Binding}" />
+                <Rectangle Classes="hline" />
+                <Expander Classes="section" Header="{DynamicResource Section.Render}" IsExpanded="True">
+                  <StackPanel>
+                    <c:ParamSlider Label="{DynamicResource Param.Steps}" Value="{Binding StepsValue}" Minimum="0" Maximum="100" DefaultValue="0" Decimals="0" />
+                    <Button Classes="flat" Margin="0,8,0,0" HorizontalAlignment="Stretch" Content="{DynamicResource Param.RenderLine}"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RenderLineCommand}" CommandParameter="{Binding}" />
+                    <Button Classes="flat" Margin="0,6,0,0" HorizontalAlignment="Stretch" Content="{DynamicResource Param.ApplyToAll}"
+                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ApplyToAllCommand}" />
+                  </StackPanel>
+                </Expander>
               </StackPanel>
             </ScrollViewer>
             <TextBlock Grid.Row="1" Text="{DynamicResource Param.NoSelection}" Classes="dim" Margin="12" IsVisible="{Binding !HasSelection}" />

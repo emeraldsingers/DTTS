@@ -27,6 +27,7 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// Dev check: DIFFTTS_SNAPSHOT=&lt;png&gt; saves an image of this window a few seconds after start and quits.
     /// DIFFTTS_SNAPSHOT_THEME=light|dark and DIFFTTS_SNAPSHOT_SELECT=&lt;line index&gt; set the theme and the selected line first.
+    /// DIFFTTS_SNAPSHOT_EDITOR=&lt;height&gt; sets the height of the phrase editor.
     /// DIFFTTS_SNAPSHOT_EXPORT=&lt;wav&gt; renders every line and exports the mix.
     /// </summary>
     protected override async void OnOpened(EventArgs e)
@@ -43,6 +44,10 @@ public sealed partial class MainWindow : Window
         if (int.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_SELECT"), out var select) && select >= 0 && select < Model.Lines.Count)
         {
             Model.SelectedLine = Model.Lines[select];
+        }
+        if (double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_EDITOR"), System.Globalization.CultureInfo.InvariantCulture, out var editor))
+        {
+            Workspace.RowDefinitions[2].Height = new GridLength(editor);
         }
         if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_EXPORT") is { Length: > 0 } wav)
         {

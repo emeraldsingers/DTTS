@@ -8,12 +8,21 @@ namespace DiffTTS.App.ViewModels;
 /// <summary>One line of the script: voice, text, per-line settings and its rendered audio.</summary>
 public sealed partial class LineViewModel : ObservableObject
 {
-    public LineViewModel(VoiceItem voice)
+    private readonly ProsodyLibrary library;
+    private bool syncingEngine;
+
+    public LineViewModel(VoiceItem voice, ProsodyLibrary library)
     {
+        this.library = library;
         this.voice = voice;
         color = voice.DefaultColor;
         language = LanguageChoices[0];
+        prosody = library.DsOnlyChoice;
+        engine = library.Engines[0];
+        engineVoices = [];
     }
+
+    public IReadOnlyList<EngineChoice> Engines => library.Engines;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Colors))]
@@ -29,8 +38,27 @@ public sealed partial class LineViewModel : ObservableObject
     [ObservableProperty]
     private LanguageChoice? language;
 
+    /// <summary>Prosody engine; its voices are in <see cref="EngineVoices"/> and the picked one is <see cref="Prosody"/>.</summary>
     [ObservableProperty]
+    private EngineChoice engine;
+
+    [ObservableProperty]
+    private IReadOnlyList<ProsodyChoice> engineVoices;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEngineVoices))]
     private ProsodyChoice? prosody;
+
+    [ObservableProperty]
+    private bool isEngineLoading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEngineHint))]
+    private string engineHint = "";
+
+    public bool HasEngineHint => EngineHint.Length > 0;
+
+    public bool HasEngineVoices => Engine.Id != ProsodyLibrary.DsOnly;
 
     [ObservableProperty]
     private double pitchShift;
@@ -49,7 +77,15 @@ public sealed partial class LineViewModel : ObservableObject
 
     /// <summary>Acoustic steps of this line; 0 uses the app default.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StepsValue))]
     private decimal? steps = 0;
+
+    /// <summary>Steps for a slider.</summary>
+    public double StepsValue
+    {
+        get => (double)(Steps ?? 0);
+        set => Steps = (decimal)Math.Round(value);
+    }
 
     [ObservableProperty]
     private string status = "";
@@ -105,6 +141,13 @@ public sealed partial class LineViewModel : ObservableObject
         Status = Strings.Format("Status.Rendered", audio.Seconds);
     }
 
+    /// <summary>Forgets the rendered audio so the next render starts from a new take.</summary>
+    public void Invalidate()
+    {
+        renderedKey = null;
+        Status = Strings.Get("Status.Changed");
+    }
+
     public void CopySettingsFrom(LineViewModel other)
     {
         Language = other.Language;
@@ -147,7 +190,73 @@ public sealed partial class LineViewModel : ObservableObject
 
     partial void OnColorChanged(ColorItem? value) => MarkChanged();
 
-    partial void OnProsodyChanged(ProsodyChoice? value) => MarkChanged();
+    partial void OnProsodyChanged(ProsodyChoice? value)
+    {
+        if (value is not null && !syncingEngine)
+        {
+            var owner = library.EngineOf(value);
+            if (owner != Engine)
+            {
+                SetEngine(owner, value);
+            }
+        }
+        MarkChanged();
+    }
+
+    partial void OnEngineChanged(EngineChoice value)
+    {
+        if (!syncingEngine)
+        {
+            SetEngine(value, null);
+        }
+        OnPropertyChanged(nameof(HasEngineVoices));
+    }
+
+    private void SetEngine(EngineChoice value, ProsodyChoice? keep)
+    {
+        syncingEngine = true;
+        try
+        {
+            Engine = value;
+            EngineVoices = value.Id == ProsodyLibrary.DsOnly ? [] : library.VoicesOf(value.Id);
+            Prosody = keep ?? (value.Id == ProsodyLibrary.DsOnly ? library.DsOnlyChoice : EngineVoices.Count > 0 ? EngineVoices[0] : null);
+            EngineHint = "";
+        }
+        finally
+        {
+            syncingEngine = false;
+        }
+        OnPropertyChanged(nameof(HasEngineVoices));
+        if (ProsodyLibrary.IsVoicevox(value) && EngineVoices.Count == 0)
+        {
+            _ = LoadVoicevoxAsync(value);
+        }
+    }
+
+    /// <summary>Looks for the VOICEVOX engine only now that somebody picked it.</summary>
+    private async Task LoadVoicevoxAsync(EngineChoice picked)
+    {
+        IsEngineLoading = true;
+        EngineHint = Strings.Get("Engine.Loading");
+        await library.LoadVoicevoxAsync();
+        IsEngineLoading = false;
+        if (Engine != picked)
+        {
+            return;
+        }
+        var voices = library.VoicesOf(picked.Id);
+        if (voices.Count == 0)
+        {
+            library.ForgetVoicevox();
+            EngineHint = Strings.Get("Engine.NoVoicevox");
+            return;
+        }
+        EngineHint = "";
+        EngineVoices = voices;
+        syncingEngine = true;
+        Prosody = voices[0];
+        syncingEngine = false;
+    }
 
     partial void OnLanguageChanged(LanguageChoice? value)
     {

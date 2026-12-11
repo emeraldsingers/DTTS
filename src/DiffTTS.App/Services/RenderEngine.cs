@@ -87,6 +87,10 @@ public sealed class RenderEngine : IDisposable
 
     public Task<LineAudio> RenderAsync(VoicePreset preset, LineSettings line, string text) => Locked(() =>
     {
+        if (line.Prosody is { Engine: VoicevoxRunReader.Engine } voice && Catalog.All(e => e.Voice != voice))
+        {
+            AddVoicevox();
+        }
         var tts = Voice(preset);
         tts.Preset = line.Apply(preset, text, tts.Languages, Catalog);
         Log.Information("Rendering \"{Text}\" with {Voice} ({Language}, prosody {Prosody})", text, preset.Name, tts.Preset.Language, line.Prosody?.Label ?? "DiffSinger");
