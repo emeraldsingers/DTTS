@@ -17,9 +17,10 @@ internal static class DsLinguistic
     }
 
     /// <summary>Word mode: tokens + word_div + word_dur (predict_dur true).</summary>
-    public static (DenseTensor<float> EncoderOut, DenseTensor<bool> XMasks) RunWordMode(DsModelFiles files, InferenceSession session, IReadOnlyList<string> phonemes, long[] wordDiv, long[] wordDur)
+    /// <param name="tolerant">Substitute unknown phonemes instead of failing (pitch models with an older phoneme set).</param>
+    public static (DenseTensor<float> EncoderOut, DenseTensor<bool> XMasks) RunWordMode(DsModelFiles files, InferenceSession session, IReadOnlyList<string> phonemes, long[] wordDiv, long[] wordDur, bool tolerant = false)
     {
-        var feed = Base(files, session, phonemes);
+        var feed = Base(files, session, phonemes, tolerant);
         feed.Add("word_div", wordDiv, 1, wordDiv.Length);
         feed.Add("word_dur", wordDur, 1, wordDur.Length);
         return Run(feed);

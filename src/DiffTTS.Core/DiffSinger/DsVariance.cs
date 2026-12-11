@@ -1,5 +1,7 @@
 using DiffTTS.Core.Onnx;
 using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime.Tensors;
+using OpenUtau.Api;
 
 namespace DiffTTS.Core.DiffSinger;
 
@@ -8,6 +10,7 @@ public sealed class DsVariance : IDisposable
 {
     private readonly InferenceSession linguistic;
     private readonly InferenceSession variance;
+    private G2pDictionary? vowels;
 
     public DsVariance(DsModelFiles files)
     {
@@ -38,11 +41,9 @@ public sealed class DsVariance : IDisposable
         var config = Files.Config;
         var phonemes = phrase.Segments.Select(s => s.Phoneme).ToList();
         var phDur = phrase.Durations;
-        if (config.PredictDur)
-        {
-            throw new NotSupportedException($"{Files.ConfigPath}: variance linguistic in word mode (predict_dur: true) is not supported yet.");
-        }
-        var (encoderOut, _) = DsLinguistic.RunPhonemeMode(Files, linguistic, phonemes, phDur);
+        var (encoderOut, _) = config.PredictDur
+            ? RunWordMode(phonemes, phDur)
+            : DsLinguistic.RunPhonemeMode(Files, linguistic, phonemes, phDur);
 
         var total = phrase.TotalFrames;
         var toneShift = phrase.Curve(Curves.ToneShift, 0);
@@ -81,6 +82,14 @@ public sealed class DsVariance : IDisposable
         {
             phrase.PredictedVariances[name] = outputs.First(o => o.Name == name + "_pred").AsTensor<float>().ToArray();
         }
+    }
+
+    /// <summary>Ported from OpenUtau DiffSingerVariance.Process: with predict_dur the linguistic encoder gets word_div and word_dur instead of ph_dur.</summary>
+    private (DenseTensor<float>, DenseTensor<bool>) RunWordMode(List<string> phonemes, long[] phDur)
+    {
+        vowels ??= DsWordDivision.LoadDictionary(Files);
+        var (wordDiv, wordDur) = DsWordDivision.Compute(Files, vowels, phonemes, phDur);
+        return DsLinguistic.RunWordMode(Files, linguistic, phonemes, wordDiv, wordDur);
     }
 
     public void Dispose()

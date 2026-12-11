@@ -1,5 +1,7 @@
 using DiffTTS.Core.Onnx;
 using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime.Tensors;
+using OpenUtau.Api;
 
 namespace DiffTTS.Core.DiffSinger;
 
@@ -12,6 +14,7 @@ public sealed class DsPitch : IDisposable
     private readonly InferenceSession linguistic;
     private readonly InferenceSession pitch;
     private readonly string pitchPath;
+    private G2pDictionary? vowels;
 
     public DsPitch(DsModelFiles files)
     {
@@ -34,11 +37,18 @@ public sealed class DsPitch : IDisposable
         }
         var phonemes = phrase.Segments.Select(s => s.Phoneme).ToList();
         var phDur = phrase.Durations;
+        DenseTensor<float> encoderOut;
         if (config.PredictDur)
         {
-            throw new NotSupportedException($"{Files.ConfigPath}: pitch linguistic in word mode (predict_dur: true) is not supported yet.");
+            // Ported from OpenUtau DiffSingerPitch.Process: predict_dur selects word mode.
+            vowels ??= DsWordDivision.LoadDictionary(Files);
+            var (wordDiv, wordDur) = DsWordDivision.Compute(Files, vowels, phonemes, phDur);
+            (encoderOut, _) = DsLinguistic.RunWordMode(Files, linguistic, phonemes, wordDiv, wordDur, tolerant: true);
         }
-        var (encoderOut, _) = DsLinguistic.RunPhonemeMode(Files, linguistic, phonemes, phDur, tolerant: true);
+        else
+        {
+            (encoderOut, _) = DsLinguistic.RunPhonemeMode(Files, linguistic, phonemes, phDur, tolerant: true);
+        }
         var total = phrase.TotalFrames;
         var feed = new OnnxFeed(pitch, pitchPath);
         feed.Add(NamedOnnxValue.CreateFromTensor("encoder_out", encoderOut));
