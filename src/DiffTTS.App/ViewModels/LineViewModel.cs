@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DiffTTS.App.Services;
+using DiffTTS.Core.Editing;
 using DiffTTS.Core.Synthesis;
 using DiffTTS.Core.Text;
 
@@ -127,11 +128,38 @@ public sealed partial class LineViewModel : ObservableObject
         Steps = Steps is > 0 ? (int)Steps : null,
     };
 
-    /// <summary>What decides the sound of the line; volume and pause are applied at playback and do not need a new render.</summary>
-    public string RenderKey(int defaultSteps, double depth) =>
-        System.Text.Json.JsonSerializer.Serialize(new { Voice.Name, Text, Settings = Settings with { Volume = 1, PauseAfterMs = 0 }, defaultSteps, depth }, Core.Voices.VoicePreset.JsonOptions);
+    private static readonly System.Text.Json.JsonSerializerOptions KeyOptions = Core.Voices.VoicePreset.JsonOptions;
+    private int takeId;
+    private int editVersion;
 
-    public bool IsRendered(int defaultSteps, double depth) => Audio is not null && renderedKey == RenderKey(defaultSteps, depth);
+    /// <summary>What a TTS take depends on: text, voice, prosody source, language and speed. Anything else re-renders DiffSinger only.</summary>
+    public string TakeKey() =>
+        System.Text.Json.JsonSerializer.Serialize(new { Voice.Name, Text, Language = Language?.Code, Prosody = Prosody?.Voice, Speed }, KeyOptions);
+
+    /// <summary>What decides the audio of a take: the take and its edits, color, pitch, range and steps. Volume and pause are applied at playback.</summary>
+    public string RenderKey(int defaultSteps, double depth) =>
+        System.Text.Json.JsonSerializer.Serialize(new { takeId, editVersion, Voice.Name, Color?.Speaker, PitchShift, Range, Steps, defaultSteps, depth }, KeyOptions);
+
+    /// <summary>Timings of the line's sentences with the user's edits; null before the first render.</summary>
+    public LineTake? Take { get; private set; }
+
+    private string? takeKey;
+    private IReadOnlyList<ProjectPhrase>? pendingPhrases;
+    private float pendingShift;
+    private string? pendingKey;
+
+    /// <summary>The render in progress, if any.</summary>
+    public Task<bool>? RenderTask { get; set; }
+
+    /// <summary>Raised after the user edited the take (boundaries, phonemes, pitch).</summary>
+    public event EventHandler? EditsChanged;
+
+    public bool HasCurrentTake => Take is not null && takeKey == TakeKey();
+
+    /// <summary>A take saved in a script that still fits the line.</summary>
+    public bool CanRestore => Take is null && pendingPhrases is not null && pendingKey == TakeKey();
+
+    public bool IsRendered(int defaultSteps, double depth) => Audio is not null && HasCurrentTake && renderedKey == RenderKey(defaultSteps, depth);
 
     public void SetAudio(LineAudio audio, string key, (int Steps, double Depth) defaults)
     {
@@ -141,10 +169,50 @@ public sealed partial class LineViewModel : ObservableObject
         Status = Strings.Format("Status.Rendered", audio.Seconds);
     }
 
-    /// <summary>Forgets the rendered audio so the next render starts from a new take.</summary>
+    public void SetTake(LineTake take)
+    {
+        Take = take;
+        takeKey = TakeKey();
+        takeId++;
+        editVersion = 0;
+        pendingPhrases = null;
+        OnPropertyChanged(nameof(Take));
+    }
+
+    /// <summary>Remembers phrases read from a script until the first render needs them.</summary>
+    public void SetPending(IReadOnlyList<ProjectPhrase> phrases, float pitchShift)
+    {
+        pendingPhrases = phrases;
+        pendingShift = pitchShift;
+        pendingKey = TakeKey();
+    }
+
+    public (IReadOnlyList<ProjectPhrase> Phrases, float PitchShift)? PendingTake => CanRestore ? (pendingPhrases!, pendingShift) : null;
+
+    /// <summary>The take as saved in a script: the current one, or one that was loaded and not used yet; null when the line changed since.</summary>
+    public (IReadOnlyList<ProjectPhrase> Phrases, float PitchShift)? SavedTake =>
+        HasCurrentTake ? ([.. Take!.Phrases.Select(ProjectPhrase.From)], Take.PitchShift) : PendingTake;
+
+    /// <summary>Replaces the sentences of the take after an edit; the audio is stale until the next render.</summary>
+    public void Edit(IReadOnlyList<TimedPhrase> phrases)
+    {
+        if (Take is null)
+        {
+            return;
+        }
+        Take = Take with { Phrases = phrases };
+        editVersion++;
+        OnPropertyChanged(nameof(Take));
+        Status = Strings.Get("Status.Changed");
+        EditsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Drops the take so the next render asks the TTS again.</summary>
     public void Invalidate()
     {
-        renderedKey = null;
+        Take = null;
+        pendingPhrases = null;
+        OnPropertyChanged(nameof(Take));
         Status = Strings.Get("Status.Changed");
     }
 
@@ -275,7 +343,7 @@ public sealed partial class LineViewModel : ObservableObject
     private void MarkChanged()
     {
         // Controls write back equal values (a number box re-sends 0), so only a different render key counts as a change.
-        if (Audio is not null && !IsBusy && RenderKey(renderedDefaults.Steps, renderedDefaults.Depth) != renderedKey)
+        if (Audio is not null && !IsBusy && !IsRendered(renderedDefaults.Steps, renderedDefaults.Depth))
         {
             Status = Strings.Get("Status.Changed");
         }

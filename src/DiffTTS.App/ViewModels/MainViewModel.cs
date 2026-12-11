@@ -104,6 +104,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             line.Prosody = Prosody.Default();
         }
+        Hook(line);
         Lines.Insert(after is null ? Lines.Count : Lines.IndexOf(after) + 1, line);
         SelectedLine = line;
     }
@@ -252,7 +253,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public void Save(string path)
     {
-        var script = new DttsScript { Lines = [.. Lines.Select(l => new ScriptLine(l.Voice.Name, l.Text, l.Settings))] };
+        var script = new DttsScript
+        {
+            Lines = [.. Lines.Select(l => l.SavedTake is { } take ? new ScriptLine(l.Voice.Name, l.Text, l.Settings, take.Phrases, take.PitchShift) : new ScriptLine(l.Voice.Name, l.Text, l.Settings))],
+        };
         script.Save(path);
         ScriptPath = path;
         UpdateSettings(Settings with { LastScript = path });
@@ -283,6 +287,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 line.Volume = s.Volume;
                 line.PauseAfterMs = s.PauseAfterMs;
                 line.Steps = s.Steps ?? 0;
+                if (saved.Phrases is { Count: > 0 } phrases)
+                {
+                    line.SetPending(phrases, saved.TakePitchShift);
+                }
+                Hook(line);
                 Lines.Add(line);
             }
             SelectedLine = Lines.FirstOrDefault();
@@ -341,6 +350,34 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         engine.Apply(value);
     }
 
+    private readonly Dictionary<LineViewModel, CancellationTokenSource> pendingRenders = [];
+
+    private void Hook(LineViewModel line) => line.EditsChanged += OnLineEdited;
+
+    /// <summary>Renders a line again once its edits stop coming (a boundary being dragged sends many).</summary>
+    private async void OnLineEdited(object? sender, EventArgs e)
+    {
+        if (sender is not LineViewModel line)
+        {
+            return;
+        }
+        if (pendingRenders.Remove(line, out var previous))
+        {
+            await previous.CancelAsync();
+        }
+        var cts = pendingRenders[line] = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(400, cts.Token);
+            pendingRenders.Remove(line);
+            await Render(line);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer edit took over.
+        }
+    }
+
     private void ReloadVoices()
     {
         Voices.Clear();
@@ -357,28 +394,59 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Makes the audio of a line current. The TTS is asked only when the line has no take that fits its text, voice, source, language and speed.</summary>
     private async Task<bool> Render(LineViewModel line)
+    {
+        while (true)
+        {
+            if (line.RenderTask is { IsCompleted: false } running)
+            {
+                if (!await running)
+                {
+                    return false;
+                }
+                continue;
+            }
+            if (line.IsRendered(Settings.Steps, Settings.Depth))
+            {
+                return true;
+            }
+            var task = RenderOnce(line);
+            line.RenderTask = task;
+            if (!await task)
+            {
+                return false;
+            }
+        }
+    }
+
+    private async Task<bool> RenderOnce(LineViewModel line)
     {
         var steps = Settings.Steps;
         var depth = Settings.Depth;
-        if (line.IsRendered(steps, depth))
-        {
-            return true;
-        }
         if (string.IsNullOrWhiteSpace(line.Text))
         {
             line.Status = Strings.Get("Status.Empty");
             return false;
         }
-        var key = line.RenderKey(steps, depth);
         var preset = line.Voice.Preset with { Render = line.Voice.Preset.Render with { Steps = steps, Depth = depth } };
+        var settings = line.Settings;
+        var text = line.Text;
         line.IsBusy = true;
         line.Status = Strings.Get("Status.Rendering");
         Status = Strings.Format("Status.RenderingLine", Lines.IndexOf(line) + 1, line.Voice.Name);
         try
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var audio = await engine.RenderAsync(preset, line.Settings, line.Text);
+            if (!line.HasCurrentTake)
+            {
+                var saved = line.PendingTake;
+                line.SetTake(saved is { } pending
+                    ? await engine.RestoreAsync(preset, settings, text, pending.Phrases, pending.PitchShift)
+                    : await engine.TakeAsync(preset, settings, text));
+            }
+            var key = line.RenderKey(steps, depth);
+            var audio = await engine.RenderAsync(preset, settings, text, line.Take!);
             line.SetAudio(audio, key, (steps, depth));
             Status = Strings.Format("Status.RenderedLine", Lines.IndexOf(line) + 1, watch.Elapsed.TotalSeconds);
             return true;

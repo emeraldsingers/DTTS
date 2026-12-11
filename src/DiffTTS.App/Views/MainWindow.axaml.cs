@@ -28,6 +28,8 @@ public sealed partial class MainWindow : Window
     /// Dev check: DIFFTTS_SNAPSHOT=&lt;png&gt; saves an image of this window a few seconds after start and quits.
     /// DIFFTTS_SNAPSHOT_THEME=light|dark and DIFFTTS_SNAPSHOT_SELECT=&lt;line index&gt; set the theme and the selected line first.
     /// DIFFTTS_SNAPSHOT_EDITOR=&lt;height&gt; sets the height of the phrase editor.
+    /// DIFFTTS_SNAPSHOT_RENDER=1 renders the selected line, then DIFFTTS_SNAPSHOT_PITCH=&lt;semitones&gt; changes its pitch and renders again.
+    /// DIFFTTS_SNAPSHOT_SAVE=&lt;dttsx&gt; saves the script after that.
     /// DIFFTTS_SNAPSHOT_EXPORT=&lt;wav&gt; renders every line and exports the mix.
     /// </summary>
     protected override async void OnOpened(EventArgs e)
@@ -48,6 +50,19 @@ public sealed partial class MainWindow : Window
         if (double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_EDITOR"), System.Globalization.CultureInfo.InvariantCulture, out var editor))
         {
             Workspace.RowDefinitions[2].Height = new GridLength(editor);
+        }
+        if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_RENDER") == "1" && Model.SelectedLine is { } toRender)
+        {
+            await Model.RenderLineCommand.ExecuteAsync(toRender);
+            if (double.TryParse(Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_PITCH"), System.Globalization.CultureInfo.InvariantCulture, out var pitch))
+            {
+                toRender.PitchShift = pitch;
+                await Model.RenderLineCommand.ExecuteAsync(toRender);
+            }
+        }
+        if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_SAVE") is { Length: > 0 } save)
+        {
+            Model.Save(save);
         }
         if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_EXPORT") is { Length: > 0 } wav)
         {
