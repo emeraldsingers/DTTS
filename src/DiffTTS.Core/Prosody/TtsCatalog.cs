@@ -9,17 +9,22 @@ public sealed record TtsCatalogEntry(string Label, TtsVoice Voice, IReadOnlyList
     public bool Speaks(string lang) => Languages.Count == 0 || Languages.Contains(lang);
 }
 
-/// <summary>TTS voices found in model folders: Piper (vits-piper-*), Kokoro (kokoro-*), Silero v5 ru (silero-*/v5_ru.pt) and Qwen3-TTS exports (embeddings/speaker_ids.json).</summary>
+/// <summary>TTS voices found in model folders: Piper (vits-piper-*), Kokoro (kokoro-*), Silero v5 CIS base (silero-*/v5_cis_base_nostress.pt) and Qwen3-TTS exports (embeddings/speaker_ids.json).</summary>
 public static class TtsCatalog
 {
     /// <summary>Qwen3-TTS reads these languages (ISO codes) with every voice.</summary>
     public static readonly IReadOnlyList<string> QwenLanguages = ["zh", "en", "ja", "ko", "de", "fr", "ru", "pt", "es", "it"];
 
-    /// <summary>Silero v5 Russian speakers (the "random" voice is left out).</summary>
-    public static readonly IReadOnlyList<string> SileroRussianVoices = ["aidar", "baya", "eugene", "kseniya", "xenia"];
+    /// <summary>Russian speakers of the Silero v5 CIS base model (read from its package).</summary>
+    public static readonly IReadOnlyList<string> SileroRussianVoices =
+    [
+        "ru_aigul", "ru_albina", "ru_alexandr", "ru_alfia", "ru_bogdan", "ru_dmitriy", "ru_eduard", "ru_ekaterina", "ru_gamat", "ru_igor",
+        "ru_karina", "ru_kejilgan", "ru_kermen", "ru_marat", "ru_miyau", "ru_nurgul", "ru_oksana", "ru_onaoy", "ru_ramilia", "ru_roman",
+        "ru_safarhuja", "ru_saida", "ru_sibday", "ru_vika", "ru_zara", "ru_zhadyra", "ru_zhazira", "ru_zinaida",
+    ];
 
     public const string SileroEngine = "silero";
-    public const string SileroModelFile = "v5_ru.pt";
+    public const string SileroModelFile = "v5_cis_base_nostress.pt";
 
     /// <summary>Voices in every model folder directly under each of <paramref name="roots"/>; missing roots are skipped.</summary>
     public static IReadOnlyList<TtsCatalogEntry> Scan(IEnumerable<string> roots)
@@ -52,7 +57,7 @@ public static class TtsCatalog
         {
             foreach (var voice in SileroRussianVoices)
             {
-                yield return new TtsCatalogEntry($"Silero v5 ru / {voice}", new TtsVoice { Engine = SileroEngine, Model = Path.Combine(dir, SileroModelFile), Voice = voice }, ["ru"]);
+                yield return new TtsCatalogEntry($"Silero v5 / {voice}", new TtsVoice { Engine = SileroEngine, Model = Path.Combine(dir, SileroModelFile), Voice = voice }, ["ru"]);
             }
         }
         else if (name.StartsWith("vits-piper-", StringComparison.OrdinalIgnoreCase) && PiperLanguage(name) is { } lang)

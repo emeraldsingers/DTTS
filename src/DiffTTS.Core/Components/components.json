@@ -891,18 +891,17 @@
       ]
     },
     {
-      "id": "silero-v5-ru",
-      "title": "Silero TTS v5 Russian (5 voices)",
+      "id": "silero-v5-cis-base",
+      "title": "Silero TTS v5 CIS base, Russian voices (MIT)",
       "kind": "model",
       "group": "silero",
-      "description": "Russian speech model with stress marks, used only as a prosody source. Needs the Silero runtime. The download size is not published by the source and is not verified.",
+      "description": "Silero v5 multilingual base model, used only as a prosody source for Russian (28 ru_* voices, it puts stress marks itself). Needs the Silero runtime. Downloaded from a Hugging Face mirror (adeshkin) of the official file at a pinned commit, checked against its sha256.",
       "license": {
-        "name": "CC BY-NC-SA 4.0 (non-commercial)",
-        "url": "https://github.com/snakers4/silero-models/blob/master/LICENSE",
-        "notice": "Non-commercial use only: do not publish or sell audio made with a project that uses this voice without checking the license terms yourself."
+        "name": "MIT (Silero cis base models)",
+        "url": "https://github.com/snakers4/silero-models/blob/master/LICENSE_CIS",
+        "notice": "A mirror by a third party, not by Silero; the file is pinned by hash. The Silero v5 ru model (CC BY-NC-SA) is not offered: its host is not reachable from here."
       },
-      "target": "tts/silero-v5-ru",
-      "approxBytes": 150000000,
+      "target": "tts/silero-v5-cis-base",
       "requires": [
         "silero-runtime"
       ],
@@ -911,15 +910,16 @@
           "type": "files",
           "files": [
             {
-              "url": "https://models.silero.ai/models/tts/ru/v5_ru.pt",
-              "size": 0,
-              "path": "v5_ru.pt"
+              "url": "https://huggingface.co/adeshkin/silero-models-v5-cis-base-nostress/resolve/7562e8eaf24cf8ed9f42c4b9bd67b88661ce33d4/v5_cis_base_nostress.pt",
+              "size": 91685438,
+              "sha256": "0405777e332906f0644e08a680f7cfdc2137ea864090079c1fdd30a43c1b8761",
+              "path": "v5_cis_base_nostress.pt"
             }
           ]
         }
       ],
       "markers": [
-        "v5_ru.pt"
+        "v5_cis_base_nostress.pt"
       ],
       "settings": [
         {

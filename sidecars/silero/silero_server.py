@@ -2,11 +2,11 @@
 
 Run with the python of an environment that has torch installed. Loads a Silero v5 package (.pt) once and speaks one request per stdin line,
 with the same protocol as the TTS host: one JSON object per stdin line, one JSON object per stdout line.
-Request:  {"id": 1, "engine": "silero", "model": "<path to v5_ru.pt>", "voice": "xenia", "text": "...", "out": "<path of the float32 file>"}
+Request:  {"id": 1, "engine": "silero", "model": "<path to v5_cis_base_nostress.pt>", "voice": "ru_marat", "text": "...", "out": "<path of the float32 file>"}
           {"id": 2, "engine": "voices", "model": "<path>"}
 Response: {"id": 1, "ok": true, "sampleRate": 24000}  (the audio is mono float32 samples in the "out" file)
-          {"id": 2, "ok": true, "voices": ["aidar", "baya", ...]}
-Silero models are licensed CC BY-NC-SA 4.0 (non-commercial).
+          {"id": 2, "ok": true, "voices": ["ru_marat", "ru_karina", ...]}
+The v5 CIS base models are MIT; the other Silero v5 models are CC BY-NC-SA 4.0 (non-commercial).
 """
 
 import json
@@ -43,8 +43,6 @@ def handle(request):
         text=request["text"],
         speaker=voice,
         sample_rate=SAMPLE_RATE,
-        put_accent=True,
-        put_yo=True,
     )
     samples = audio.detach().cpu().numpy().astype("float32")
     with open(request["out"], "wb") as stream:

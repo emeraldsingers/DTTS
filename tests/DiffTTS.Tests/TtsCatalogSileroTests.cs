@@ -5,23 +5,23 @@ namespace DiffTTS.Tests;
 public class TtsCatalogSileroTests
 {
     [Fact]
-    public void ASileroFolderWithItsModelListsFiveRussianVoices()
+    public void ASileroFolderWithItsModelListsTheRussianVoices()
     {
         var root = Directory.CreateTempSubdirectory("difftts-silero").FullName;
-        var dir = Path.Combine(root, "silero-v5-ru");
+        var dir = Path.Combine(root, "silero-v5-cis-base");
         Directory.CreateDirectory(dir);
-        File.WriteAllBytes(Path.Combine(dir, "v5_ru.pt"), [1]);
+        File.WriteAllBytes(Path.Combine(dir, "v5_cis_base_nostress.pt"), [1]);
 
         var entries = TtsCatalog.Scan([root]);
 
-        Assert.Equal(5, entries.Count);
+        Assert.Equal(28, entries.Count);
         Assert.All(entries, e =>
         {
             Assert.Equal("silero", e.Voice.Engine);
-            Assert.Equal(Path.Combine(dir, "v5_ru.pt"), e.Voice.Model);
+            Assert.Equal(Path.Combine(dir, "v5_cis_base_nostress.pt"), e.Voice.Model);
             Assert.Equal(["ru"], e.Languages);
         });
-        Assert.Contains(entries, e => e.Voice.Voice == "xenia");
+        Assert.Contains(entries, e => e.Voice.Voice == "ru_marat");
         Directory.Delete(root, recursive: true);
     }
 
@@ -29,7 +29,7 @@ public class TtsCatalogSileroTests
     public void ASileroFolderWithoutItsModelIsIgnored()
     {
         var root = Directory.CreateTempSubdirectory("difftts-silero").FullName;
-        Directory.CreateDirectory(Path.Combine(root, "silero-v5-ru"));
+        Directory.CreateDirectory(Path.Combine(root, "silero-v5-cis-base"));
         Assert.Empty(TtsCatalog.Scan([root]));
         Directory.Delete(root, recursive: true);
     }
