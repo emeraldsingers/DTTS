@@ -39,6 +39,9 @@ public sealed record TimedPhrase(PhraseLayout Layout, double[] DurationsMs, floa
     /// <summary>Voice color of single phonemes, per layout phoneme; an entry overrides the color of its word, and an empty one means the line's own color. Null means no phoneme has its own.</summary>
     public string?[]? PhonemeColors { get; init; }
 
+    /// <summary>Hand-drawn curves by OpenUtau abbreviation (pitd, genc, velc, ene, brec, voic, tenc), as points tied to phonemes; null means none.</summary>
+    public IReadOnlyDictionary<string, CurvePoint[]>? Curves { get; init; }
+
     /// <summary>The voice color of a layout phoneme: its own, else its word's, else null (the line's color).</summary>
     public string? ColorOf(int phoneme)
     {

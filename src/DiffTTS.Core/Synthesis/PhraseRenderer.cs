@@ -42,6 +42,33 @@ public static class PhraseRenderer
     private static DsPhrase WithOffsets(DsPhrase phrase, TimedPhrase timed)
     {
         phrase.PitchMidi = PitchCurve.ApplyOffsets(phrase.PitchMidi, [.. phrase.Segments.Select(s => s.Frames)], timed.PitchOffsets);
+        return WithCurves(phrase, timed);
+    }
+
+    /// <summary>Puts the hand-drawn curves of a phrase on its frame grid: pitch deviation moves the pitch, the others are read by the models.</summary>
+    public static DsPhrase WithCurves(DsPhrase phrase, TimedPhrase timed)
+    {
+        var frames = phrase.Segments.Select(s => s.Frames).ToArray();
+        if (timed.Curves is { } curves)
+        {
+            foreach (var (abbr, points) in curves)
+            {
+                if (PhraseCurves.Info(abbr) is not { } info)
+                {
+                    continue;
+                }
+                var values = PhraseCurves.ToFrames(points, frames, info.Default);
+                if (abbr == DiffSinger.Curves.PitchDeviation)
+                {
+                    // PITD is in cents, added to the pitch (OpenUtau RenderPhrase).
+                    phrase.PitchMidi = [.. phrase.PitchMidi.Select((m, i) => m + values[i] / 100f)];
+                }
+                else
+                {
+                    phrase.Curves[abbr] = values;
+                }
+            }
+        }
         return phrase;
     }
 

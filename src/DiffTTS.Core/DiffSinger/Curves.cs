@@ -3,6 +3,7 @@ namespace DiffTTS.Core.DiffSinger;
 /// <summary>OpenUtau expression abbreviations used by DiffSinger and how user values combine with predictions (OpenUtau DiffSingerUtils).</summary>
 public static class Curves
 {
+    public const string PitchDeviation = "pitd";
     public const string Gender = "genc";
     public const string Velocity = "velc";
     public const string ToneShift = "shfc";

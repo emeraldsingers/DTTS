@@ -105,7 +105,7 @@ public static class PhraseEdits
             .Select(i => phonemeTone[OldIndexOf(i)])
             .DefaultIfEmpty(float.NaN).First()).ToArray();
         PitchCurve.FillGaps(groupMidi, timed.GroupMidi.FirstOrDefault(57));
-        return new TimedPhrase(newLayout, durations, groupMidi) { Pitch = pitch is null ? null : new AnchoredPitch(pitch), PitchOffsets = offsets, WordColors = timed.WordColors, PhonemeColors = RemapPhonemeColors(timed.PhonemeColors, newIndexes, firstOld, shift, newLayout.Phonemes.Count) };
+        return new TimedPhrase(newLayout, durations, groupMidi) { Pitch = pitch is null ? null : new AnchoredPitch(pitch), PitchOffsets = offsets, WordColors = timed.WordColors, PhonemeColors = RemapPhonemeColors(timed.PhonemeColors, newIndexes, firstOld, shift, newLayout.Phonemes.Count), Curves = RemapCurves(timed.Curves, oldIndexes, [.. oldIndexes.Select(i => timed.DurationsMs[i])], newIndexes, wordDurations, firstOld, shift) };
     }
 
     /// <summary>Moves the boundary between phoneme <paramref name="index"/> and the next one; the total length stays.</summary>
@@ -206,6 +206,119 @@ public static class PhraseEdits
             colors[index] = null;
         }
         return timed with { PhonemeColors = colors.All(c => c is null) ? null : colors };
+    }
+
+    /// <summary>
+    /// Draws a straight stretch of a curve from (<paramref name="fromMs"/>, <paramref name="fromValue"/>) to (<paramref name="toMs"/>, <paramref name="toValue"/>), times counted from the start of phoneme 1.
+    /// Points of the curve inside the stretch are replaced, the way OpenUtau's UCurve.Set does; points are kept on a <see cref="PhraseCurves.GridMs"/> grid.
+    /// </summary>
+    public static TimedPhrase DrawCurve(TimedPhrase timed, CurveInfo curve, double fromMs, float fromValue, double toMs, float toValue)
+    {
+        if (toMs < fromMs)
+        {
+            (fromMs, toMs) = (toMs, fromMs);
+            (fromValue, toValue) = (toValue, fromValue);
+        }
+        var grid = PhraseCurves.GridMs;
+        var a = Math.Round(fromMs / grid) * grid;
+        var b = Math.Round(toMs / grid) * grid;
+        var begin = PhraseCurves.Begins(timed);
+        var end = begin.Length > 1 ? begin[^1] + timed.DurationsMs[^1] : 0;
+        var kept = (timed.Curves is { } all && all.TryGetValue(curve.Abbr, out var existing) ? existing : [])
+            .Where(p => p.Phoneme < 1 || p.Phoneme >= begin.Length || begin[p.Phoneme] + p.Pos * timed.DurationsMs[p.Phoneme] is var t && (t < a - 1e-6 || t > b + 1e-6))
+            .ToList();
+        var added = new List<(double Ms, float Value)> { (a, fromValue) };
+        for (var t = a + grid; t < b - 1e-6; t += grid)
+        {
+            added.Add((t, fromValue + (toValue - fromValue) * (float)((t - a) / Math.Max(1e-6, b - a))));
+        }
+        if (b > a)
+        {
+            added.Add((b, toValue));
+        }
+        foreach (var (ms, value) in added.Where(p => p.Ms >= 0 && p.Ms <= end))
+        {
+            var (phoneme, pos) = PhraseCurves.Anchor(timed, ms);
+            kept.Add(new CurvePoint(phoneme, pos, (float)Math.Round(Math.Clamp(value, curve.Min, curve.Max))));
+        }
+        return WithCurve(timed, curve.Abbr, kept);
+    }
+
+    /// <summary>Takes a curve's points between two times away, so the curve is at its default there (the right button in the curve lane).</summary>
+    public static TimedPhrase ClearCurve(TimedPhrase timed, string abbr, double fromMs, double toMs)
+    {
+        if (timed.Curves is not { } all || !all.TryGetValue(abbr, out var existing))
+        {
+            return timed;
+        }
+        var (a, b) = fromMs <= toMs ? (fromMs, toMs) : (toMs, fromMs);
+        var begin = PhraseCurves.Begins(timed);
+        var kept = existing.Where(p => p.Phoneme < 1 || p.Phoneme >= begin.Length || begin[p.Phoneme] + p.Pos * timed.DurationsMs[p.Phoneme] is var t && (t < a || t > b)).ToList();
+        return WithCurve(timed, abbr, kept);
+    }
+
+    private static TimedPhrase WithCurve(TimedPhrase timed, string abbr, List<CurvePoint> points)
+    {
+        var all = timed.Curves is null ? new Dictionary<string, CurvePoint[]>() : new Dictionary<string, CurvePoint[]>(timed.Curves);
+        if (points.Count == 0)
+        {
+            all.Remove(abbr);
+        }
+        else
+        {
+            all[abbr] = [.. points.OrderBy(p => p.Phoneme).ThenBy(p => p.Pos)];
+        }
+        return timed with { Curves = all.Count == 0 ? null : all };
+    }
+
+    /// <summary>
+    /// Carries curve points over a change of one word's phonemes (the old and new durations are those of the word's phonemes, same total):
+    /// points before the word stay, later ones shift, points inside the word keep their time in the word.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, CurvePoint[]>? RemapCurves(IReadOnlyDictionary<string, CurvePoint[]>? old, List<int> oldIndexes, double[] oldDurations, List<int> newIndexes, double[] newDurations, int firstOld, int shift)
+    {
+        if (old is null)
+        {
+            return null;
+        }
+        var oldStart = Cumulative(oldDurations);
+        var newStart = Cumulative(newDurations);
+        var result = new Dictionary<string, CurvePoint[]>();
+        foreach (var (abbr, points) in old)
+        {
+            var moved = new List<CurvePoint>();
+            foreach (var p in points)
+            {
+                var inWord = oldIndexes.IndexOf(p.Phoneme);
+                if (inWord < 0)
+                {
+                    moved.Add(p.Phoneme < firstOld ? p : p with { Phoneme = p.Phoneme + shift });
+                    continue;
+                }
+                if (newIndexes.Count == 0)
+                {
+                    continue;
+                }
+                var t = oldStart[inWord] + p.Pos * oldDurations[inWord];
+                var k = Math.Min(Math.Max(0, Array.FindLastIndex(newStart, s => s <= t + 1e-9)), newIndexes.Count - 1);
+                moved.Add(new CurvePoint(newIndexes[k], (float)Math.Clamp(newDurations[k] <= 0 ? 0 : (t - newStart[k]) / newDurations[k], 0, 1), p.Value));
+            }
+            if (moved.Count > 0)
+            {
+                result[abbr] = [.. moved];
+            }
+        }
+        return result.Count == 0 ? null : result;
+    }
+
+    private static double[] Cumulative(double[] durations)
+    {
+        var start = new double[durations.Length];
+        for (var i = 1; i < start.Length; i++)
+        {
+            start[i] = start[i - 1] + durations[i - 1];
+        }
+        return start;
     }
 
     /// <summary>Carries per-phoneme colors over a change of one word's phonemes: phonemes before it keep their place, later ones move by <paramref name="shift"/>, the word's own start over.</summary>
