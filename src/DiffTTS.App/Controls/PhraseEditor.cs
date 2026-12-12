@@ -18,9 +18,10 @@ public sealed class PhraseEditor : Control
     private const double RulerHeight = 22;
     private const double WordsHeight = 26;
     private const double PhonemesHeight = 32;
-    private const double ColorRowHeight = 18;
+    private const double ColorRowPreferred = 18;
+    private const double ColorRowMinimum = 12;
     private const double ColorCircleRadius = 4.5;
-    private const double ColorTop = RulerHeight + WordsHeight + PhonemesHeight;
+    private const double PhonemesBottom = RulerHeight + WordsHeight + PhonemesHeight;
     private const double GrabPixels = 5;
     private const double HandleRadius = 5.5;
 
@@ -43,6 +44,7 @@ public sealed class PhraseEditor : Control
         None,
         Boundary,
         Pitch,
+        ColorSplitter,
     }
 
     private LineTake? take;
@@ -267,15 +269,53 @@ public sealed class PhraseEditor : Control
     private double DsHeadTailMs() => take is null ? 0 : DiffTTS.Core.DiffSinger.DsPhrase.TailFrames * take.FrameMs;
 
     /// <summary>The color canvas has a row for the line's own color and one for every voice color.</summary>
-    private double ColorHeight => ColorOptionCount * ColorRowHeight + 4;
+    /// <summary>
+    /// The color canvas is a panel at the bottom of the editor, below the pitch, like OpenUtau's expression lane: its top edge is dragged to resize it
+    /// (the rows share the height equally) and it can be hidden. It is not drawn when hidden, and the pitch takes its place.
+    /// </summary>
+    public bool ShowColors
+    {
+        get => showColors;
+        set
+        {
+            showColors = value;
+            InvalidateVisual();
+        }
+    }
 
-    private double PitchTop => ColorTop + ColorHeight + 6;
+    private bool showColors = true;
 
-    private double YOf(double midi) => PitchTop + (Bounds.Height - PitchTop - 6) * (pitchMax - midi) / (pitchMax - pitchMin);
+    /// <summary>Height of the color canvas in pixels; 0 picks one that fits every option.</summary>
+    public double ColorLaneHeight
+    {
+        get => colorLaneHeight;
+        set
+        {
+            colorLaneHeight = value;
+            InvalidateVisual();
+        }
+    }
 
-    private double MidiOf(double y) => pitchMax - (y - PitchTop) / (Bounds.Height - PitchTop - 6) * (pitchMax - pitchMin);
+    private double colorLaneHeight;
 
-    private double SemitonesPerPixel => (pitchMax - pitchMin) / Math.Max(1, Bounds.Height - PitchTop - 6);
+    /// <summary>Raised when the user resized or closed the color canvas.</summary>
+    public event Action? ColorLaneChanged;
+
+    private double ColorHeight => ShowColors && take is not null ? Math.Clamp(ColorLaneHeight <= 0 ? ColorOptionCount * ColorRowPreferred + 4 : ColorLaneHeight, ColorOptionCount * ColorRowMinimum + 4, Math.Max(ColorOptionCount * ColorRowMinimum + 4, Bounds.Height * 0.6)) : 0;
+
+    private double ColorTop => Bounds.Height - ColorHeight;
+
+    private double ColorRowHeight => Math.Max(1, (ColorHeight - 4) / ColorOptionCount);
+
+    private static double PitchTop => PhonemesBottom + 6;
+
+    private double PitchHeight => Math.Max(20, Bounds.Height - PitchTop - 6 - (ColorHeight > 0 ? ColorHeight + 6 : 0));
+
+    private double YOf(double midi) => PitchTop + PitchHeight * (pitchMax - midi) / (pitchMax - pitchMin);
+
+    private double MidiOf(double y) => pitchMax - (y - PitchTop) / PitchHeight * (pitchMax - pitchMin);
+
+    private double SemitonesPerPixel => (pitchMax - pitchMin) / Math.Max(1, PitchHeight);
 
     private double X(double ms) => ms * ppms;
 
@@ -304,7 +344,7 @@ public sealed class PhraseEditor : Control
             DrawColors(context, view, left, right);
             DrawPitch(context, view, left, right);
         }
-        context.DrawLine(new Pen(Brush("Brush.Line"), 1), new Point(0, ColorTop + ColorHeight + 3), new Point(bounds.Width, ColorTop + ColorHeight + 3));
+
         DrawMarkers(context, bounds);
     }
 
@@ -390,8 +430,17 @@ public sealed class PhraseEditor : Control
     {
         var options = ColorOptionCount;
         var top = ColorTop + 2;
+        if (ColorHeight <= 0)
+        {
+            return;
+        }
         if (view.Index == 0)
         {
+            context.FillRectangle(Brush("Brush.Bg0"), new Rect(0, ColorTop - 6, Bounds.Width, ColorHeight + 6));
+            context.DrawLine(new Pen(Brush("Brush.Line"), 1), new Point(0, ColorTop - 3), new Point(Bounds.Width, ColorTop - 3));
+            var middle = ViewX + ViewportWidth / 2;
+            context.DrawRectangle(Brush("Brush.TextDim"), null, new Rect(middle - 16, ColorTop - 5, 32, 3), 1.5, 1.5);
+            context.DrawText(Text("\u00d7", 14, Brush("Brush.TextDim")), new Point(CloseBox.X + 3, CloseBox.Y - 1));
             for (var i = 0; i < options; i++)
             {
                 var label = Text(ColorOptionLabel(i), 12, Brush("Brush.Text"));
@@ -437,6 +486,14 @@ public sealed class PhraseEditor : Control
             context.DrawText(text, at);
         }
     }
+
+    private double ViewportWidth => (Parent as Control)?.Bounds.Width ?? Bounds.Width;
+
+    /// <summary>The close button of the color canvas, at its top right corner.</summary>
+    private Rect CloseBox => new(ViewX + ViewportWidth - 22, ColorTop + 3, 16, 16);
+
+    /// <summary>The strip above the canvas that resizes it.</summary>
+    private bool OnColorSplitter(Point p) => ColorHeight > 0 && p.Y >= ColorTop - 8 && p.Y < ColorTop;
 
     /// <summary>The line's own color and the voice colors; option 0 is the line's.</summary>
     private int ColorOptionCount => 1 + VoiceColors.Count;
@@ -730,7 +787,19 @@ public sealed class PhraseEditor : Control
         }
         Focus();
         var p = e.GetPosition(this);
-        if (p.Y >= ColorTop && p.Y < ColorTop + ColorHeight)
+        if (ColorHeight > 0 && buttons.IsLeftButtonPressed && CloseBox.Contains(p))
+        {
+            ShowColors = false;
+            ColorLaneChanged?.Invoke();
+            return;
+        }
+        if (buttons.IsLeftButtonPressed && OnColorSplitter(p))
+        {
+            drag = DragKind.ColorSplitter;
+            e.Pointer.Capture(this);
+            return;
+        }
+        if (ColorHeight > 0 && p.Y >= ColorTop && p.Y < ColorTop + ColorHeight)
         {
             colorEdit = new ColorEdit(buttons.IsRightButtonPressed, e.KeyModifiers == KeyModifiers.Shift, p);
             e.Pointer.Capture(this);
@@ -859,6 +928,11 @@ public sealed class PhraseEditor : Control
             Apply(dragPhrase, edited);
             return;
         }
+        if (drag == DragKind.ColorSplitter)
+        {
+            ColorLaneHeight = Bounds.Height - p.Y;
+            return;
+        }
         if (colorEdit is not null)
         {
             UpdateColors(p, e.KeyModifiers == KeyModifiers.Shift);
@@ -882,7 +956,9 @@ public sealed class PhraseEditor : Control
         }
         Cursor = new Cursor(p.Y >= RulerHeight + WordsHeight && p.Y < RulerHeight + WordsHeight + PhonemesHeight && BoundaryAt(p) is not null ? StandardCursorType.SizeWestEast
             : p.Y >= PitchTop - 6 && HandleAt(p) is not null ? StandardCursorType.SizeNorthSouth
-            : p.Y >= ColorTop && p.Y < ColorTop + ColorHeight && PhonemeAt(p) is not null ? StandardCursorType.Hand : StandardCursorType.Arrow);
+            : OnColorSplitter(p) ? StandardCursorType.SizeNorthSouth
+            : ColorHeight > 0 && CloseBox.Contains(p) ? StandardCursorType.Hand
+            : ColorHeight > 0 && p.Y >= ColorTop && p.Y < ColorTop + ColorHeight && PhonemeAt(p) is not null ? StandardCursorType.Hand : StandardCursorType.Arrow);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -893,6 +969,13 @@ public sealed class PhraseEditor : Control
             colorEdit = null;
             e.Pointer.Capture(null);
             InvalidateVisual();
+            return;
+        }
+        if (drag == DragKind.ColorSplitter)
+        {
+            drag = DragKind.None;
+            e.Pointer.Capture(null);
+            ColorLaneChanged?.Invoke();
             return;
         }
         if (drag != DragKind.None)

@@ -34,6 +34,15 @@ public sealed partial class EditorPanel : UserControl
         Editor.AddHandler(InputElement.PinchEvent, OnPinch);
         Editor.AddHandler(InputElement.PinchEndedEvent, (_, _) => lastPinch = 1);
         Editor.Edited += phrases => line?.Edit(phrases);
+        Editor.ColorLaneChanged += SaveColorLane;
+        DataContextChanged += (_, _) =>
+        {
+            if (Model is { } model)
+            {
+                Editor.ShowColors = model.Settings.ShowColorLane;
+                Editor.ColorLaneHeight = model.Settings.ColorLaneHeight;
+            }
+        };
         Editor.CursorRequested += seconds =>
         {
             if (Model is { } model)
@@ -64,6 +73,20 @@ public sealed partial class EditorPanel : UserControl
     }
 
     private MainViewModel? Model => DataContext as MainViewModel;
+
+    private void SaveColorLane()
+    {
+        if (Model is { } model && (model.Settings.ShowColorLane != Editor.ShowColors || Math.Abs(model.Settings.ColorLaneHeight - Editor.ColorLaneHeight) > 0.5))
+        {
+            model.UpdateSettings(model.Settings with { ShowColorLane = Editor.ShowColors, ColorLaneHeight = Editor.ColorLaneHeight });
+        }
+    }
+
+    private void OnToggleColors(object? sender, RoutedEventArgs e)
+    {
+        Editor.ShowColors = !Editor.ShowColors;
+        SaveColorLane();
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {

@@ -159,6 +159,8 @@
   <x:String x:Key="Editor.ZoomIn">Zoom in</x:String>
   <x:String x:Key="Editor.ZoomOut">Zoom out</x:String>
   <x:String x:Key="Editor.ZoomFit">Fit the whole line</x:String>
+  <x:String x:Key="Editor.ColorLane">Voice color</x:String>
+  <x:String x:Key="Editor.ColorLaneTip">Show or hide the voice color lane at the bottom. Drag its top edge to resize it</x:String>
   <x:String x:Key="Editor.LineColor">Line color</x:String>
   <x:String x:Key="Editor.Empty">Select a line and render it to edit phonemes</x:String>
 </ResourceDictionary>

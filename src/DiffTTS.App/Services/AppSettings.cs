@@ -46,6 +46,11 @@ public sealed record AppSettings
     public PanelSide InspectorSide { get; init; } = PanelSide.Right;
     public bool ShowPortrait { get; init; } = true;
     public double EditorHeight { get; init; } = 280;
+
+    /// <summary>The voice color canvas at the bottom of the editor: shown or hidden, and its height (0 fits every color).</summary>
+    public bool ShowColorLane { get; init; } = true;
+
+    public double ColorLaneHeight { get; init; }
     public string? LastScript { get; init; }
 
     private static string FilePath => Path.Combine(ToolPaths.Home, "app.json");

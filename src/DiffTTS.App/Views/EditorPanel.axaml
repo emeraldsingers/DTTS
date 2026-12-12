@@ -8,6 +8,10 @@
     <Border Classes="bar" BorderThickness="0,0,0,1" Height="28" Padding="8,0">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <Button Classes="tool" Padding="8,2" MinHeight="22" Click="OnToggleColors" ToolTip.Tip="{DynamicResource Editor.ColorLaneTip}">
+            <TextBlock Text="{DynamicResource Editor.ColorLane}" FontSize="12" />
+          </Button>
+          <Rectangle Classes="divider" />
           <Button Classes="tool" Padding="4" MinHeight="22" MinWidth="22" Click="OnZoomOut" ToolTip.Tip="{DynamicResource Editor.ZoomOut}">
             <PathIcon Data="{StaticResource Icon.ZoomOut}" Width="14" Height="14" />
           </Button>

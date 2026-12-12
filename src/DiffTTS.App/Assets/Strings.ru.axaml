@@ -176,6 +176,8 @@
   <x:String x:Key="Editor.ZoomIn">Приблизить</x:String>
   <x:String x:Key="Editor.ZoomOut">Отдалить</x:String>
   <x:String x:Key="Editor.ZoomFit">Вписать всю строку</x:String>
+  <x:String x:Key="Editor.ColorLane">Цвет голоса</x:String>
+  <x:String x:Key="Editor.ColorLaneTip">Показать или скрыть полосу цвета голоса внизу. Её верхний край тянется, чтобы изменить высоту</x:String>
   <x:String x:Key="Editor.LineColor">Цвет строки</x:String>
   <x:String x:Key="Editor.Empty">Выбери строку и сделай рендер, чтобы править фонемы</x:String>
 </ResourceDictionary>
