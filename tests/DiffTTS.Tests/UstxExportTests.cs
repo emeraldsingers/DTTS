@@ -29,8 +29,6 @@ public class UstxExportTests
 
     private static Dictionary<string, object> Parse(string yaml) => new DeserializerBuilder().Build().Deserialize<Dictionary<string, object>>(yaml);
 
-    private static readonly int[] Boundaries = [50, 150, 300];
-
     private static readonly Subbank[] Banks = [new("Soft", "soft"), new("Power", "power")];
 
     private static UstxLine Line(float[] midi, string? color = null, double pause = 400) =>
@@ -59,11 +57,12 @@ public class UstxExportTests
         var ys = ((List<object>)curve["ys"]).Select(y => int.Parse((string)y, System.Globalization.CultureInfo.InvariantCulture)).ToList();
         Assert.Equal(xs.Count, ys.Count);
         Assert.Equal(0, xs[0]);
-        Assert.Equal(499, xs[^1]);
-        Assert.All(xs.Zip(xs.Skip(1)), pair => Assert.True(pair.Second > pair.First));
-        // A point on each side of every note boundary, so the base pitch step does not leave a spike.
-        Assert.All(Boundaries, boundary => { Assert.Contains(boundary - 1, xs); Assert.Contains(boundary, xs); });
-        Assert.All(ys, y => Assert.InRange(y, -250, 250));
+        Assert.Equal(500, xs[^1]);
+        Assert.All(xs.Zip(xs.Skip(1)), pair => Assert.Equal(5, pair.Second - pair.First));
+        // One tone for the phrase: no base-pitch step between notes for PITD to fight.
+        var notes = ((List<object>)part["notes"]).Cast<Dictionary<object, object>>().ToList();
+        Assert.Single(notes.Select(n => (string)n["tone"]).Distinct());
+        Assert.All(ys, y => Assert.InRange(y, -1200, 1200));
     }
 
     [Fact]
@@ -73,6 +72,19 @@ public class UstxExportTests
         var parts = ((List<object>)root["voice_parts"]).Cast<Dictionary<object, object>>().ToList();
         Assert.Equal(["0", "750"], parts.Select(p => (string)p["position"]));
         Assert.Single((List<object>)root["tracks"]);
+    }
+
+    [Fact]
+    public void RoundedNotesNeverOverlap()
+    {
+        // Durations that do not land on whole ticks: 33.3 ms each.
+        var timed = Phrase([60, 60, 60]);
+        timed = timed with { DurationsMs = [0, 33.3, 33.3, 33.3, 33.3] };
+        var line = Line([60, 60, 60]) with { Phrases = [timed] };
+        var root = Parse(UstxExport.Build([line], "demo"));
+        var part = (Dictionary<object, object>)((List<object>)root["voice_parts"])[0];
+        var notes = ((List<object>)part["notes"]).Cast<Dictionary<object, object>>().Select(n => (Start: int.Parse((string)n["position"], System.Globalization.CultureInfo.InvariantCulture), Length: int.Parse((string)n["duration"], System.Globalization.CultureInfo.InvariantCulture))).ToList();
+        Assert.All(notes.Zip(notes.Skip(1)), pair => Assert.True(pair.First.Start + pair.First.Length <= pair.Second.Start));
     }
 
     [Fact]

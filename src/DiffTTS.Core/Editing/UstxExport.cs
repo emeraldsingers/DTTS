@@ -25,6 +25,7 @@ public static class UstxExport
     public const double Bpm = 125;
     public const string UstxVersion = "0.10";
     private const int PitdStepTicks = 5;
+    private const int PitdLimitCents = 1200;
     private const string PhonemizerNamespace = "OpenUtau.Core.DiffSinger.";
 
     private static readonly ISerializer Serializer = new SerializerBuilder()
@@ -143,29 +144,34 @@ public static class UstxExport
         var colors = ColorNames(line.Subbanks);
         var colorIndex = line.Color is null ? -1 : Array.IndexOf(colors, line.Color);
         var notes = new List<object>();
-        var spans = new List<(int BeginTick, int EndTick, int Tone)>();
+        var pitd = new List<(int X, int Y)>();
+        if (curve.Length == 0)
+        {
+            return (notes, pitd, starts[^1]);
+        }
+        // One tone for the whole phrase: OpenUtau steps the base pitch between notes on its own 5-tick grid, which leaves spikes in base + PITD. With a flat base PITD is the whole contour.
+        var tone = (int)Math.Round(curve.Order().ElementAt(curve.Length / 2));
+        var bounds = starts.Select(ms => Ticks(offsetMs + ms)).ToArray();
         for (var i = 1; i < layout.Phonemes.Count; i++)
         {
-            if (layout.Phonemes[i].IsPause || phrase.DurationsMs[i] <= 0 || curve.Length == 0)
+            // Durations come from neighbouring rounded boundaries, so notes never overlap.
+            var duration = bounds[i + 1] - bounds[i];
+            if (layout.Phonemes[i].IsPause || duration < 1)
             {
                 continue;
             }
-            var (begin, end) = (starts[i], starts[i + 1]);
-            var samples = Enumerable.Range(0, 5).Select(k => MidiAt(begin + (end - begin) * (k + 0.5) / 5)).Order().ToArray();
-            var tone = (int)Math.Round(samples[2]);
-            spans.Add((Ticks(offsetMs + begin), Ticks(offsetMs + begin) + Math.Max(1, Ticks(end - begin)), tone));
             notes.Add(new Dictionary<string, object>
             {
-                ["position"] = Ticks(offsetMs + begin),
-                ["duration"] = Math.Max(1, Ticks(end - begin)),
+                ["position"] = bounds[i],
+                ["duration"] = duration,
                 ["tone"] = tone,
                 ["lyric"] = "[" + layout.Phonemes[i].Symbol + "]",
                 ["pitch"] = new Dictionary<string, object>
                 {
                     ["data"] = new List<object>
                     {
-                        new Dictionary<string, object> { ["x"] = -1, ["y"] = 0, ["shape"] = "l" },
-                        new Dictionary<string, object> { ["x"] = 0, ["y"] = 0, ["shape"] = "l" },
+                        new Dictionary<string, object> { ["x"] = -25, ["y"] = 0, ["shape"] = "io" },
+                        new Dictionary<string, object> { ["x"] = 25, ["y"] = 0, ["shape"] = "io" },
                     },
                     ["snap_first"] = true,
                 },
@@ -177,19 +183,13 @@ public static class UstxExport
                 ["phoneme_overrides"] = new List<object>(),
             });
         }
-        // The base pitch steps from one tone to the next over the millisecond before a note, so the curve gets a point on both sides of every boundary.
-        var pitd = new List<(int X, int Y)>();
-        foreach (var (beginTick, endTick, tone) in spans)
+        if (notes.Count > 0)
         {
-            var ticks = new SortedSet<int> { beginTick, endTick - 1 };
-            for (var tick = (beginTick / PitdStepTicks + 1) * PitdStepTicks; tick < endTick - 1; tick += PitdStepTicks)
+            var from = bounds[1] / PitdStepTicks * PitdStepTicks;
+            for (var tick = from; tick <= bounds[^1]; tick += PitdStepTicks)
             {
-                ticks.Add(tick);
-            }
-            foreach (var tick in ticks)
-            {
-                var ms = tick * 60000.0 / (480 * Bpm) - offsetMs;
-                pitd.Add((tick, (int)Math.Round((MidiAt(ms) - tone) * 100)));
+                var ms = Math.Max(0, tick * 60000.0 / (480 * Bpm) - offsetMs);
+                pitd.Add((tick, Math.Clamp((int)Math.Round((MidiAt(ms) - tone) * 100), -PitdLimitCents, PitdLimitCents)));
             }
         }
         return (notes, pitd, starts[^1]);
