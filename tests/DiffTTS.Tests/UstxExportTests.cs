@@ -59,10 +59,55 @@ public class UstxExportTests
         Assert.Equal(0, xs[0]);
         Assert.Equal(500, xs[^1]);
         Assert.All(xs.Zip(xs.Skip(1)), pair => Assert.Equal(5, pair.Second - pair.First));
-        // One tone for the phrase: no base-pitch step between notes for PITD to fight.
-        var notes = ((List<object>)part["notes"]).Cast<Dictionary<object, object>>().ToList();
-        Assert.Single(notes.Select(n => (string)n["tone"]).Distinct());
         Assert.All(ys, y => Assert.InRange(y, -1200, 1200));
+    }
+
+    private static (List<(int Start, int End, int Tone)> Spans, List<int> Xs, List<int> Ys) Exported(float[] midi)
+    {
+        var root = Parse(UstxExport.Build([Line(midi)], "demo"));
+        var part = (Dictionary<object, object>)((List<object>)root["voice_parts"])[0];
+        int Int(object o) => int.Parse((string)o, System.Globalization.CultureInfo.InvariantCulture);
+        var spans = ((List<object>)part["notes"]).Cast<Dictionary<object, object>>().Select(n => (Start: Int(n["position"]), End: Int(n["position"]) + Int(n["duration"]), Tone: Int(n["tone"]))).ToList();
+        var curve = (Dictionary<object, object>)((List<object>)part["curves"])[0];
+        return (spans, ((List<object>)curve["xs"]).Select(Int).ToList(), ((List<object>)curve["ys"]).Select(Int).ToList());
+    }
+
+    [Fact]
+    public void NotesFollowTheMelodySoPitdStaysSmallEvenAcrossThreeOctaves()
+    {
+        // Group tones 48, 60 and 84: with one tone for the phrase PITD would need +-2400 cents and be cut at 1200.
+        var (spans, _, ys) = Exported([48, 60, 84]);
+        // The contour is smoothed between groups, so a short group sits a little toward its neighbours.
+        var tones = spans.Select(n => n.Tone).ToList();
+        Assert.InRange(tones[0], 48, 56);
+        Assert.InRange(tones[1], 57, 62);
+        Assert.InRange(tones[2], 82, 84);
+        Assert.Equal(tones[2], tones[3]);
+        // Only the glides between tones are left for PITD; a jump of two octaves is as hard as it gets, and nothing is cut at the limit.
+        Assert.DoesNotContain(ys, y => Math.Abs(y) >= 1100);
+    }
+
+    [Fact]
+    public void BaseAndPitdTogetherAreTheSmoothContourWithNoSpikesAtNoteBoundaries()
+    {
+        var (spans, xs, ys) = Exported([48, 60, 84]);
+        var total = xs.Zip(ys, (x, y) => UstxExport.BaseCents(spans, x) + y).ToList();
+        // The contour of the model moves at most a few semitones in 5 ms; a base that steps against PITD would show a jump of the whole interval.
+        Assert.All(total.Zip(total.Skip(1)), pair => Assert.InRange(pair.Second - pair.First, -250, 250));
+    }
+
+    [Fact]
+    public void BaseCentsGlideBetweenTouchingNotesLikeOpenUtau()
+    {
+        (int Start, int End, int Tone)[] notes = [(0, 100, 60), (100, 200, 72)];
+        Assert.Equal(6000, UstxExport.BaseCents(notes, 50), 6);
+        Assert.Equal(6000, UstxExport.BaseCents(notes, 74), 6);
+        Assert.Equal(6600, UstxExport.BaseCents(notes, 100), 6);
+        Assert.Equal(7200, UstxExport.BaseCents(notes, 125), 6);
+        Assert.Equal(7200, UstxExport.BaseCents(notes, 180), 6);
+        // A gap takes the tone of the note after it, no glide.
+        (int Start, int End, int Tone)[] apart = [(0, 100, 60), (150, 250, 72)];
+        Assert.Equal(7200, UstxExport.BaseCents(apart, 120), 6);
     }
 
     [Fact]

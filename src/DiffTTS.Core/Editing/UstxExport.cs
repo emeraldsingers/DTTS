@@ -163,8 +163,10 @@ public static class UstxExport
         {
             return (notes, pitd, starts[^1]);
         }
-        // One tone for the whole phrase: OpenUtau steps the base pitch between notes on its own 5-tick grid, which leaves spikes in base + PITD. With a flat base PITD is the whole contour.
-        var tone = (int)Math.Round(curve.Order().ElementAt(curve.Length / 2));
+        // Every note gets the tone the contour has over it, so the notes follow the melody and PITD only holds what is left.
+        var phraseTone = (int)Math.Round(curve.Order().ElementAt(curve.Length / 2));
+        var tones = PhonemeTones(phrase, starts, MidiAt, phraseTone);
+        var spans = new List<(int Start, int End, int Tone)>();
         var bounds = starts.Select(ms => Ticks(offsetMs + ms)).ToArray();
         for (var i = 1; i < layout.Phonemes.Count; i++)
         {
@@ -174,11 +176,12 @@ public static class UstxExport
             {
                 continue;
             }
+            spans.Add((bounds[i], bounds[i] + duration, tones[i]));
             notes.Add(new Dictionary<string, object>
             {
                 ["position"] = bounds[i],
                 ["duration"] = duration,
-                ["tone"] = tone,
+                ["tone"] = tones[i],
                 ["lyric"] = "[" + layout.Phonemes[i].Symbol + "]",
                 ["pitch"] = new Dictionary<string, object>
                 {
@@ -203,10 +206,79 @@ public static class UstxExport
             for (var tick = from; tick <= bounds[^1]; tick += PitdStepTicks)
             {
                 var ms = Math.Max(0, tick * 60000.0 / (480 * Bpm) - offsetMs);
-                pitd.Add((tick, Math.Clamp((int)Math.Round((MidiAt(ms) - tone) * 100), -PitdLimitCents, PitdLimitCents)));
+                // The contour minus the base pitch OpenUtau makes from these notes, glides between tones included, so base + PITD is the contour everywhere.
+                pitd.Add((tick, Math.Clamp((int)Math.Round(MidiAt(ms) * 100 - BaseCents(spans, tick)), -PitdLimitCents, PitdLimitCents)));
             }
         }
         return (notes, pitd, starts[^1]);
+    }
+
+    /// <summary>
+    /// The note tone of every layout phoneme: the median of the pitch contour over the phoneme itself, rounded. A consonant takes the pitch that is under it (it often already moves
+    /// toward the next vowel), not its vowel group's, so what is left for PITD stays small.
+    /// </summary>
+    private static int[] PhonemeTones(TimedPhrase phrase, double[] starts, Func<double, float> midiAt, int fallback)
+    {
+        var tones = new int[phrase.Layout.Phonemes.Count];
+        Array.Fill(tones, fallback);
+        for (var i = 1; i < tones.Length; i++)
+        {
+            var samples = new List<float>();
+            for (var ms = starts[i]; ms < starts[i + 1]; ms += 5)
+            {
+                samples.Add(midiAt(ms));
+            }
+            if (samples.Count == 0)
+            {
+                samples.Add(midiAt((starts[i] + starts[i + 1]) / 2));
+            }
+            samples.Sort();
+            tones[i] = (int)Math.Round(samples[samples.Count / 2]);
+        }
+        return tones;
+    }
+
+    /// <summary>Half the width of OpenUtau's default portamento between adjacent notes, in ticks (the pitch points at x = -25 and +25 ms).</summary>
+    private const int GlideTicks = 25;
+
+    /// <summary>
+    /// The base pitch (cents) OpenUtau makes at a tick from notes that carry the default pitch points ("io" shape, first point snapped to the previous tone): the tone of the note
+    /// the tick is in, with a half-cosine glide from the previous tone over [start - 25, start + 25) ticks when the notes touch. Ported from OpenUtau RenderPhrase (flat steps,
+    /// then each note's pitch points added as point - basePitch) and MusicMath.SinEasingInOut.
+    /// </summary>
+    public static double BaseCents(IReadOnlyList<(int Start, int End, int Tone)> notes, int tick)
+    {
+        if (notes.Count == 0)
+        {
+            return 0;
+        }
+        // Flat steps: a gap takes the tone of the note after it.
+        var flat = notes[^1].Tone;
+        for (var k = 0; k < notes.Count; k++)
+        {
+            if (tick < notes[k].End)
+            {
+                flat = notes[k].Tone;
+                break;
+            }
+        }
+        double total = flat * 100;
+        for (var j = 0; j < notes.Count; j++)
+        {
+            var note = notes[j];
+            if (tick < note.Start - GlideTicks || tick >= note.Start + GlideTicks)
+            {
+                continue;
+            }
+            var hasPrev = j > 0;
+            var touching = hasPrev && notes[j - 1].End == note.Start;
+            var from = (touching ? notes[j - 1].Tone : note.Tone) * 100.0;
+            var to = note.Tone * 100.0;
+            var glide = from + (to - from) * (1 - Math.Cos((tick - (note.Start - GlideTicks)) / (2.0 * GlideTicks) * Math.PI)) / 2;
+            var basePitch = hasPrev && tick < notes[j - 1].End ? notes[j - 1].Tone * 100.0 : to;
+            total += glide - basePitch;
+        }
+        return total;
     }
 
     /// <summary>480 ticks per beat.</summary>
