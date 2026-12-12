@@ -35,6 +35,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         engine = new RenderEngine(settings);
         voicevox = new VoicevoxController(() => engine.Paths);
         ReloadVoices();
+        Voices.CollectionChanged += (_, _) => RefreshFilteredVoices();
+        RefreshFilteredVoices();
         Lines.CollectionChanged += (_, _) => OnPropertyChanged(nameof(NoLines));
         Prosody = new ProsodyLibrary(engine);
         playbackTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => CheckPlayback());
@@ -58,6 +60,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     public ObservableCollection<VoiceItem> Voices { get; } = [];
+
+    /// <summary>The voices whose name or singer matches the search box of the rail.</summary>
+    public ObservableCollection<VoiceItem> FilteredVoices { get; } = [];
+
+    [ObservableProperty]
+    private string voiceFilter = "";
+
+    partial void OnVoiceFilterChanged(string value) => RefreshFilteredVoices();
+
+    private void RefreshFilteredVoices()
+    {
+        FilteredVoices.Clear();
+        foreach (var voice in Voices.Where(v => VoiceFilter.Length == 0 || v.Name.Contains(VoiceFilter, StringComparison.CurrentCultureIgnoreCase) || v.SingerName.Contains(VoiceFilter, StringComparison.CurrentCultureIgnoreCase)))
+        {
+            FilteredVoices.Add(voice);
+        }
+    }
     public ObservableCollection<LineViewModel> Lines { get; } = [];
     public bool NoLines => Lines.Count == 0;
     public ProsodyLibrary Prosody { get; }
@@ -431,10 +450,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             var script = DttsScript.Load(path);
+            var missing = new List<string>();
             Lines.Clear();
             foreach (var saved in script.Lines)
             {
-                var voice = Voices.FirstOrDefault(v => v.Name == saved.Voice) ?? Voices.FirstOrDefault();
+                var voice = Voices.FirstOrDefault(v => v.Name == saved.Voice) ?? Voices.FirstOrDefault(v => v.Preset.FormerNames.Contains(saved.Voice));
+                if (voice is null && Voices.Count > 0)
+                {
+                    voice = Voices[0];
+                    missing.Add(saved.Voice);
+                }
                 if (voice is null)
                 {
                     break;
@@ -465,6 +490,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
             savedJson = BuildScript().ToJson();
             Status = Strings.Format("Status.Opened", path);
+            if (missing.Count > 0)
+            {
+                Status = Strings.Format("Status.VoiceMissing", Strings.Format("Status.VoicesNotFound", string.Join(", ", missing.Distinct()), Voices[0].Name));
+            }
         }
         catch (Exception e) when (e is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -486,6 +515,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var edited = item.Preset with { IconPath = icon, PortraitPath = portrait };
             if (name != item.Name)
             {
+                edited = edited with { FormerNames = [.. edited.FormerNames.Append(item.Name).Distinct()] };
                 store.Rename(edited, name);
                 edited = edited with { Name = name };
             }

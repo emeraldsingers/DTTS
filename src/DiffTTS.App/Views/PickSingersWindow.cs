@@ -39,7 +39,17 @@ public sealed class PickSingersWindow : Window
         buttons.Children.Add(right);
         buttons.Children.Add(left);
         var layout = new DockPanel { Margin = new Thickness(16) };
-        var header = new TextBlock { Text = Strings.Format("Dialog.PickSingersHeader", singers.Count), Margin = new Thickness(0, 0, 0, 8) };
+        var header = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8) };
+        header.Children.Add(new TextBlock { Text = Strings.Format("Dialog.PickSingersHeader", singers.Count) });
+        var search = new TextBox { PlaceholderText = Strings.Get("Rail.Search") };
+        search.TextChanged += (_, _) =>
+        {
+            foreach (var (box, _) in items)
+            {
+                box.IsVisible = string.IsNullOrWhiteSpace(search.Text) || ((string?)box.Content ?? "").Contains(search.Text.Trim(), StringComparison.CurrentCultureIgnoreCase);
+            }
+        };
+        header.Children.Add(search);
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(buttons, Dock.Bottom);
         layout.Children.Add(header);
@@ -50,7 +60,7 @@ public sealed class PickSingersWindow : Window
 
     private void Toggle(bool value)
     {
-        foreach (var (box, _) in items)
+        foreach (var (box, _) in items.Where(i => i.Box.IsVisible))
         {
             box.IsChecked = value;
         }

@@ -27,4 +27,13 @@ public class PresetRenameTests
         Assert.Throws<IOException>(() => store.Rename(Preset("A"), "B"));
         Assert.Equal(["A", "B"], store.Names());
     }
+
+    [Fact]
+    public void FormerNamesSurviveSavingSoOldScriptsFindTheVoice()
+    {
+        var store = new PresetStore(Directory.CreateTempSubdirectory("difftts-rename").FullName);
+        var renamed = Preset("New") with { FormerNames = ["Old", "Older"] };
+        store.Save(renamed);
+        Assert.Equal(["Old", "Older"], store.Load("New").FormerNames);
+    }
 }

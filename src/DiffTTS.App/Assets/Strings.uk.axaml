@@ -160,7 +160,7 @@
   <x:String x:Key="Editor.ZoomOut">Віддалити</x:String>
   <x:String x:Key="Editor.ZoomFit">Вписати весь рядок</x:String>
   <x:String x:Key="Editor.ColorLane">Колір голосу</x:String>
-  <x:String x:Key="Editor.ColorLaneTip">Показати або сховати смугу кольору голосу внизу. Її верхній край тягнеться, щоб змінити висоту</x:String>
+  <x:String x:Key="Editor.ColorLaneTip">Показати або сховати смугу виразів внизу (кольори голосу та криві). Її верхній край тягнеться, щоб змінити висоту</x:String>
   <x:String x:Key="Editor.LineColor">Колір рядка</x:String>
   <x:String x:Key="Editor.Empty">Виберіть рядок і зробіть рендер, щоб правити фонеми</x:String>
   <x:String x:Key="Menu.File">Файл</x:String>
@@ -200,4 +200,8 @@
   <x:String x:Key="Settings.UpdatePrereleases">Пропонувати й бета-версії</x:String>
   <x:String x:Key="Update.Available">Доступна версія {0}</x:String>
   <x:String x:Key="Update.Tip">Відкрити сторінку релізу на GitHub</x:String>
+  <x:String x:Key="Editor.Expressions">Вирази</x:String>
+  <x:String x:Key="Rail.Search">Пошук голосу</x:String>
+  <x:String x:Key="Status.VoiceMissing">{0}</x:String>
+  <x:String x:Key="Status.VoicesNotFound">Немає голосу «{0}», рядки отримали голос «{1}»</x:String>
 </ResourceDictionary>

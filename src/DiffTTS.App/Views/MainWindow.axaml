@@ -83,13 +83,16 @@
         <!-- Voice rail -->
         <Border x:Name="RailPanel" Classes="panel" Width="232" BorderThickness="0,0,1,0">
           <Grid RowDefinitions="Auto,*,Auto,Auto">
+            <StackPanel>
             <DockPanel Margin="12,10,6,4">
               <Button DockPanel.Dock="Right" Classes="tool" Padding="4" MinHeight="24" MinWidth="24" Command="{Binding SwapRailCommand}" ToolTip.Tip="{DynamicResource Tool.SwapRail}">
                 <PathIcon Data="{StaticResource Icon.Swap}" Width="14" Height="14" />
               </Button>
               <TextBlock Classes="title" Text="{DynamicResource Rail.Title}" VerticalAlignment="Center" />
             </DockPanel>
-            <ListBox Grid.Row="1" Classes="rail" ItemsSource="{Binding Voices}" SelectedItem="{Binding SelectedLine.Voice, Mode=OneWay}" SelectionChanged="OnVoicePicked">
+            <TextBox Classes="compact" Margin="10,0,10,6" Text="{Binding VoiceFilter}" PlaceholderText="{DynamicResource Rail.Search}" />
+            </StackPanel>
+            <ListBox Grid.Row="1" Classes="rail" ItemsSource="{Binding FilteredVoices}" SelectedItem="{Binding SelectedLine.Voice, Mode=OneWay}" SelectionChanged="OnVoicePicked">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:VoiceItem">
                   <Grid ColumnDefinitions="4,Auto,*" Height="48" Background="Transparent">

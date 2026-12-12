@@ -102,6 +102,9 @@ public sealed record VoicePreset
     /// <summary>Icon and portrait chosen in the app; they replace the ones from character.yaml (the voicebank folder is never changed).</summary>
     public string? IconPath { get; init; }
 
+    /// <summary>Names the voice had before it was renamed; scripts saved under them still find it.</summary>
+    public List<string> FormerNames { get; init; } = [];
+
     public string? PortraitPath { get; init; }
 
     /// <summary>OpenUtau phonemizer class to use (e.g. DiffSingerARPAPlusEnglishPhonemizer); null picks the default for the language.</summary>
