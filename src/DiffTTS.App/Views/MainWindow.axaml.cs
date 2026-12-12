@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
@@ -21,6 +22,27 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         LinesList.PointerMoved += OnListPointerMoved;
         LinesList.PointerReleased += OnListPointerReleased;
+        AddHandler(KeyDownEvent, OnWindowKeyDown);
+    }
+
+    /// <summary>Enter outside any input adds a line (also in an empty script); Space toggles play and pause.</summary>
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.KeyModifiers != KeyModifiers.None || FocusManager?.GetFocusedElement() is TextBox or Button or ComboBox or ComboBoxItem or ToggleButton or Slider)
+        {
+            return;
+        }
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            Model.AddLineCommand.Execute(null);
+            FocusLine(Model.SelectedLine);
+        }
+        else if (e.Key == Key.Space)
+        {
+            e.Handled = true;
+            Model.TogglePlaybackCommand.Execute(null);
+        }
     }
 
     private MainViewModel Model => (MainViewModel)DataContext!;

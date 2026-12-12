@@ -271,6 +271,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Space: pauses or resumes while something plays, otherwise starts playback.</summary>
+    [RelayCommand]
+    private async Task TogglePlayback()
+    {
+        if (player.IsPlaying)
+        {
+            player.TogglePause();
+        }
+        else
+        {
+            await Play();
+        }
+    }
+
     [RelayCommand]
     private void Stop()
     {

@@ -22,12 +22,33 @@ public sealed class AudioPlayer : IDisposable
 
     public bool IsPlaying => stream != IntPtr.Zero && SDL.GetAudioStreamQueued(stream) > 0;
 
+    public bool IsPaused { get; private set; }
+
+    /// <summary>Pauses or resumes the current buffer; the queued data stays, so <see cref="Position"/> holds still.</summary>
+    public void TogglePause()
+    {
+        if (stream == IntPtr.Zero)
+        {
+            return;
+        }
+        IsPaused = !IsPaused;
+        if (IsPaused)
+        {
+            SDL.PauseAudioStreamDevice(stream);
+        }
+        else
+        {
+            SDL.ResumeAudioStreamDevice(stream);
+        }
+    }
+
     /// <summary>Seconds played since the last <see cref="Play"/>.</summary>
     public double Position => stream == IntPtr.Zero || sampleRate == 0 ? 0 : (totalBytes - SDL.GetAudioStreamQueued(stream)) / (double)sizeof(float) / sampleRate;
 
     public void Play(float[] samples, int rate)
     {
         Stop();
+        IsPaused = false;
         if (!ready || samples.Length == 0)
         {
             return;
@@ -60,6 +81,7 @@ public sealed class AudioPlayer : IDisposable
             SDL.DestroyAudioStream(stream);
             stream = IntPtr.Zero;
         }
+        IsPaused = false;
     }
 
     public void Dispose()
