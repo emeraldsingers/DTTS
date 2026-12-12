@@ -1,3 +1,4 @@
+using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DiffTTS.App.Services;
 using DiffTTS.Core.Components;
@@ -7,6 +8,8 @@ namespace DiffTTS.App.ViewModels;
 
 public sealed record SideChoice(string Label, PanelSide Side)
 {
+    public string Key => "Side." + Side;
+
     public override string ToString() => Label;
 }
 
@@ -15,13 +18,19 @@ public sealed record RunnerChoice(string Label, OnnxRunner Runner)
     public override string ToString() => Label;
 }
 
+public sealed record SectionItem(string Key);
+
 public sealed record ThemeChoice(string Label, AppTheme Theme)
 {
+    public string Key => "Theme." + Theme;
+
     public override string ToString() => Label;
 }
 
 public sealed record UiLanguageChoice(string Label, AppLanguage Language)
 {
+    public string Key => Language switch { AppLanguage.Ru => "Language.ru", AppLanguage.En => "Language.en", AppLanguage.Uk => "Language.uk", _ => "Language.Auto" };
+
     public override string ToString() => Label;
 }
 
@@ -39,7 +48,15 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             toolsChanged();
             _ = Voicevox.RefreshAsync();
         }, voicevox.Stop);
-        Sections = [Strings.Get("SettingsSection.General"), Strings.Get("SettingsSection.Render"), Strings.Get("SettingsSection.Engines"), Strings.Get("SettingsSection.Components")];
+        Sections = [new("SettingsSection.General"), new("SettingsSection.Render"), new("SettingsSection.Engines"), new("SettingsSection.Components")];
+        Components.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ComponentsViewModel.HasPendingInstall) or nameof(ComponentsViewModel.IsConfirming))
+            {
+                OnPropertyChanged(nameof(OkKey));
+            }
+        };
+        Strings.Changed += OnLanguageChanged;
         Runners = [.. OnnxSessions.AvailableRunners.Select(r => new RunnerChoice(r.ToString().ToUpperInvariant(), r))];
         Sides = [Side(PanelSide.Left), Side(PanelSide.Right)];
         Themes = [new ThemeChoice(Strings.Get("Theme.Dark"), AppTheme.Dark), new ThemeChoice(Strings.Get("Theme.Light"), AppTheme.Light)];
@@ -56,7 +73,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         uiLanguage = UiLanguages.First(l => l.Language == settings.Language);
     }
 
-    public IReadOnlyList<string> Sections { get; }
+    public IReadOnlyList<SectionItem> Sections { get; }
     public VoicevoxViewModel Voicevox { get; }
     public ComponentsViewModel Components { get; }
 
@@ -69,7 +86,40 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public bool IsEngines => Section == 2;
     public bool IsComponents => Section == 3;
 
-    public void Dispose() => Components.Dispose();
+    /// <summary>OK, or the install action while components are ticked or waiting for confirmation.</summary>
+    public string OkKey => Components.IsConfirming ? "Comp.Go" : Components.HasPendingInstall ? "Comp.InstallSelected" : "Settings.Ok";
+
+    /// <summary>The language applies as soon as it is picked; Cancel puts the saved one back.</summary>
+    partial void OnUiLanguageChanged(UiLanguageChoice value)
+    {
+        if (Application.Current is { } app && !disposed)
+        {
+            Strings.Apply(app, value.Language);
+        }
+    }
+
+    public void RevertLanguage()
+    {
+        if (Application.Current is { } app)
+        {
+            Strings.Apply(app, original.Language);
+        }
+    }
+
+    private bool disposed;
+
+    private void OnLanguageChanged()
+    {
+        Components.Refresh();
+        _ = Voicevox.RefreshAsync();
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        Strings.Changed -= OnLanguageChanged;
+        Components.Dispose();
+    }
 
     public IReadOnlyList<UiLanguageChoice> UiLanguages { get; }
 

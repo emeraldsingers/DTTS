@@ -347,5 +347,9 @@ public sealed partial class MainWindow : Window
         {
             Model.UpdateSettings(settings.ToSettings());
         }
+        else
+        {
+            settings.RevertLanguage();
+        }
     }
 }

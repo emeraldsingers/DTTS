@@ -1,5 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DiffTTS.App.ViewModels"
+             xmlns:ctl="using:DiffTTS.App.Controls"
              x:Class="DiffTTS.App.App"
              RequestedThemeVariant="Dark">
   <Application.Resources>
@@ -11,6 +13,14 @@
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
+  <Application.DataTemplates>
+    <DataTemplate DataType="vm:EngineChoice"><ctl:LocalizedText Key="{Binding Key}" Fallback="{Binding Label}" /></DataTemplate>
+    <DataTemplate DataType="vm:ProsodyChoice"><ctl:LocalizedText Key="{Binding Key}" Fallback="{Binding Label}" /></DataTemplate>
+    <DataTemplate DataType="vm:LanguageChoice"><ctl:LocalizedText Key="{Binding Key}" Fallback="{Binding Label}" /></DataTemplate>
+    <DataTemplate DataType="vm:SideChoice"><ctl:LocalizedText Key="{Binding Key}" Fallback="{Binding Label}" /></DataTemplate>
+    <DataTemplate DataType="vm:ThemeChoice"><ctl:LocalizedText Key="{Binding Key}" Fallback="{Binding Label}" /></DataTemplate>
+    <DataTemplate DataType="vm:UiLanguageChoice"><ctl:LocalizedText Key="{Binding Key}" Fallback="{Binding Label}" /></DataTemplate>
+  </Application.DataTemplates>
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://DiffTTS/Assets/Styles.axaml" />

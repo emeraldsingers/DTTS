@@ -113,7 +113,7 @@ public sealed partial class LineViewModel : ObservableObject
     public IReadOnlyList<ColorItem> Colors => Voice.Colors;
 
     /// <summary>"Auto" and the languages of the voice.</summary>
-    public IReadOnlyList<LanguageChoice> LanguageChoices => [new(Strings.Get("Lang.auto"), null), .. Voice.Languages.Select(l => new LanguageChoice(Strings.Get("Lang." + l) is var name && name != "Lang." + l ? name : l, l))];
+    public IReadOnlyList<LanguageChoice> LanguageChoices => [new((string?)null), .. Voice.Languages.Select(l => new LanguageChoice(l))];
 
     public LineSettings Settings => new()
     {

@@ -131,7 +131,6 @@
   <x:String x:Key="Install.Close">Закрыть</x:String>
 
   <x:String x:Key="Settings.Language">Язык интерфейса</x:String>
-  <x:String x:Key="Settings.LanguageHint">Применится после перезапуска приложения.</x:String>
   <x:String x:Key="Language.Auto">Как в системе</x:String>
   <x:String x:Key="Language.ru">Русский</x:String>
   <x:String x:Key="Language.en">English</x:String>

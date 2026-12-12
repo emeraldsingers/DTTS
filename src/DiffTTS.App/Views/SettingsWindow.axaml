@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:DiffTTS.App.ViewModels"
+        xmlns:ctl="using:DiffTTS.App.Controls"
         x:Class="DiffTTS.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Title="{DynamicResource Settings.Title}"
@@ -8,12 +9,20 @@
   <DockPanel Margin="0">
     <Border DockPanel.Dock="Bottom" Classes="bar" Padding="14,10">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button Classes="accent" Content="{DynamicResource Settings.Ok}" IsDefault="True" Click="OnOk" MinWidth="80" />
+        <Button Classes="accent" IsDefault="True" Click="OnOk" MinWidth="80">
+          <ctl:LocalizedText Key="{Binding OkKey}" />
+        </Button>
         <Button Classes="flat" Content="{DynamicResource Settings.Cancel}" IsCancel="True" Click="OnCancel" MinWidth="80" />
       </StackPanel>
     </Border>
     <Border DockPanel.Dock="Left" Classes="panel" Width="190">
-      <ListBox Classes="script" ItemsSource="{Binding Sections}" SelectedIndex="{Binding Section}" Margin="8" />
+      <ListBox Classes="script" ItemsSource="{Binding Sections}" SelectedIndex="{Binding Section}" Margin="8">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:SectionItem">
+            <ctl:LocalizedText Key="{Binding Key}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
     </Border>
     <ScrollViewer>
       <Panel Margin="22,18">
@@ -28,7 +37,6 @@
           <ComboBox ItemsSource="{Binding Sides}" SelectedItem="{Binding InspectorSide}" MinWidth="240" />
           <TextBlock Classes="caption" Text="{DynamicResource Settings.Language}" />
           <ComboBox ItemsSource="{Binding UiLanguages}" SelectedItem="{Binding UiLanguage}" MinWidth="240" />
-          <TextBlock Classes="dim" Text="{DynamicResource Settings.LanguageHint}" FontSize="11" />
           <CheckBox Content="{DynamicResource Settings.ShowPortrait}" IsChecked="{Binding ShowPortrait}" Margin="0,8,0,0" />
         </StackPanel>
 
@@ -95,7 +103,7 @@
                     <TextBlock Classes="dim" Text="{Binding License}" TextTrimming="CharacterEllipsis" FontSize="11" />
                   </StackPanel>
                   <TextBlock Grid.Column="2" Classes="dim" Text="{Binding Size}" VerticalAlignment="Center" Margin="12,0" MinWidth="64" TextAlignment="Right" />
-                  <TextBlock Grid.Column="3" Text="{Binding State}" VerticalAlignment="Center" MinWidth="130" />
+                  <ctl:LocalizedText Grid.Column="3" Key="{Binding StateKey}" VerticalAlignment="Center" MinWidth="130" />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

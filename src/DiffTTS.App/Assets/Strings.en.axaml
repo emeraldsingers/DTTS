@@ -119,7 +119,6 @@
   <x:String x:Key="Install.Item">Component {0} of {1}: {2}</x:String>
   <x:String x:Key="Install.Close">Close</x:String>
   <x:String x:Key="Settings.Language">Interface language</x:String>
-  <x:String x:Key="Settings.LanguageHint">Applies after the app is restarted.</x:String>
   <x:String x:Key="Language.Auto">Same as the system</x:String>
   <x:String x:Key="Language.ru">Русский</x:String>
   <x:String x:Key="Language.en">English</x:String>

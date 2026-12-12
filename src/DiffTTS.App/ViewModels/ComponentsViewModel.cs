@@ -9,14 +9,14 @@ using Serilog;
 namespace DiffTTS.App.ViewModels;
 
 /// <summary>A component in the list: its state, size and license, and whether it is ticked for installation.</summary>
-public sealed partial class ComponentRow(ComponentStatus status, string state, bool removable) : ObservableObject
+public sealed partial class ComponentRow(ComponentStatus status, string stateKey, bool removable) : ObservableObject
 {
     public ComponentDef Def => status.Def;
     public string Title => Def.Title;
     public string Group => Def.Group ?? "";
     public string License => Def.License.Name;
     public string Size => FormatBytes(Def.ApproxBytes > 0 ? Def.ApproxBytes : Def.DownloadBytes(), Def.ApproxBytes > 0);
-    public string State { get; } = state;
+    public string StateKey { get; } = stateKey;
     public bool IsInstalled => status.IsInstalled;
     /// <summary>Not on disk (or damaged), so installing makes sense.</summary>
     public bool CanInstall => status.State is InstallState.NotInstalled or InstallState.Damaged;
@@ -107,18 +107,29 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
 
     public void Refresh()
     {
+        var ticked = Rows.Where(r => r.IsSelected).Select(r => r.Def.Id).ToHashSet();
         Rows.Clear();
         foreach (var status in manager.InspectAll())
         {
             var state = status.State switch
             {
-                InstallState.Installed or InstallState.Found => Strings.Get("Comp.Installed"),
-                InstallState.Damaged => Strings.Get("Comp.Damaged"),
-                InstallState.Unavailable => Strings.Get("Comp.Unavailable"),
-                _ => Strings.Get("Comp.NotInstalled"),
+                InstallState.Installed or InstallState.Found => "Comp.Installed",
+                InstallState.Damaged => "Comp.Damaged",
+                InstallState.Unavailable => "Comp.Unavailable",
+                _ => "Comp.NotInstalled",
             };
-            Rows.Add(new ComponentRow(status, state, status.State is InstallState.Installed or InstallState.Damaged or InstallState.Found && status.Location is { } where && IsUnderDeps(where)));
+            var row = new ComponentRow(status, state, status.State is InstallState.Installed or InstallState.Damaged or InstallState.Found && status.Location is { } where && IsUnderDeps(where));
+            row.IsSelected = row.CanSelect && ticked.Contains(row.Def.Id);
+            row.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ComponentRow.IsSelected))
+                {
+                    OnPropertyChanged(nameof(HasPendingInstall));
+                }
+            };
+            Rows.Add(row);
         }
+        OnPropertyChanged(nameof(HasPendingInstall));
     }
 
     private bool IsUnderDeps(string path) =>

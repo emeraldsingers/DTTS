@@ -7,6 +7,8 @@ namespace DiffTTS.App.ViewModels;
 /// <summary>A prosody engine: DiffSinger alone, or a TTS engine whose voices are listed apart.</summary>
 public sealed record EngineChoice(string Id, string Label)
 {
+    public string Key => "Engine." + Id;
+
     public override string ToString() => Label;
 }
 

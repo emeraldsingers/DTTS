@@ -119,7 +119,6 @@
   <x:String x:Key="Install.Item">Компонент {0} з {1}: {2}</x:String>
   <x:String x:Key="Install.Close">Закрити</x:String>
   <x:String x:Key="Settings.Language">Мова інтерфейсу</x:String>
-  <x:String x:Key="Settings.LanguageHint">Застосується після перезапуску застосунку.</x:String>
   <x:String x:Key="Language.Auto">Як у системі</x:String>
   <x:String x:Key="Language.ru">Русский</x:String>
   <x:String x:Key="Language.en">English</x:String>

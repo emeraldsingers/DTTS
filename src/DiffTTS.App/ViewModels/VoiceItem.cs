@@ -1,3 +1,4 @@
+using DiffTTS.App.Services;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using DiffTTS.Core.Voices;
@@ -102,11 +103,18 @@ public sealed class VoiceItem
 /// <summary>A prosody source choice; a null voice means DiffSinger models alone.</summary>
 public sealed record ProsodyChoice(string Label, DiffTTS.Core.Prosody.TtsVoice? Voice)
 {
-    public override string ToString() => Label;
+    /// <summary>Resource key of the label when it is translated (DiffSinger alone); voices are named by their models.</summary>
+    public string? Key => Voice is null ? "Prosody.DsOnly" : null;
+
+    public override string ToString() => Key is { } key ? Strings.Get(key) : Label;
 }
 
 /// <summary>A main-language choice; a null code guesses the language from the text.</summary>
-public sealed record LanguageChoice(string Label, string? Code)
+public sealed record LanguageChoice(string? Code)
 {
+    public string Key => Code is null ? "Lang.auto" : "Lang." + Code;
+
+    public string Label => Strings.TryGet(Key, out var name) ? name : Code ?? "";
+
     public override string ToString() => Label;
 }

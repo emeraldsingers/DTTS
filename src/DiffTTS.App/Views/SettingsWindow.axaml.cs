@@ -33,7 +33,11 @@ public sealed partial class SettingsWindow : Window
         if (DataContext is SettingsViewModel { Components: { } components } settings && (components.HasPendingInstall || components.IsConfirming))
         {
             settings.Section = 3;
-            if (!components.IsConfirming && components.IsIdle)
+            if (components.IsConfirming)
+            {
+                await components.ConfirmCommand.ExecuteAsync(null);
+            }
+            else if (components.IsIdle)
             {
                 await components.InstallSelectedCommand.ExecuteAsync(null);
             }
