@@ -11,21 +11,24 @@ public class LanguageVoiceTests
     private static TtsVoice Voice(string model) => new() { Engine = "sherpa-vits", Model = model };
 
     [Fact]
-    public void ChosenVoiceOfALanguageWinsOverTheAutomaticOne()
+    public void ChosenVoiceOfARunWinsOnlyForThatRun()
     {
         var main = Voice("/m/main");
         var picked = Voice("/m/picked");
-        var settings = new LineSettings { Prosody = main, LanguageVoices = new Dictionary<string, TtsVoice> { ["en"] = picked } };
-        var applied = settings.Apply(Preset(), "hello", ["en", "ru"], []);
-        Assert.Equal(picked, applied.Prosody.RhythmFor("en"));
-        Assert.Equal(main, applied.Prosody.RhythmFor("ru"));
+        var settings = new LineSettings { Prosody = main, RunVoices = new Dictionary<string, TtsVoice> { [PresetProsody.RunKey(1, 2)] = picked } };
+        var prosody = settings.Apply(Preset(), "hello", ["en", "ru"], []).Prosody;
+        Assert.Equal(picked, prosody.RhythmForRun(1, 2, "en"));
+        Assert.Equal(main, prosody.RhythmForRun(1, 1, "en"));
+        Assert.Equal(main, prosody.RhythmForRun(0, 2, "en"));
+        Assert.Equal(picked, prosody.IntonationForRun(1, 2, "en"));
     }
 
     [Fact]
     public void WithoutAnOverrideNothingChanges()
     {
         var main = Voice("/m/main");
-        var applied = new LineSettings { Prosody = main }.Apply(Preset(), "hello", ["en"], []);
-        Assert.Equal(main, applied.Prosody.RhythmFor("en"));
+        var prosody = new LineSettings { Prosody = main }.Apply(Preset(), "hello", ["en"], []).Prosody;
+        Assert.Equal(main, prosody.RhythmForRun(0, 0, "en"));
+        Assert.Null(prosody.RunVoices);
     }
 }

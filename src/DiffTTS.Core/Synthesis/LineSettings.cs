@@ -16,8 +16,8 @@ public sealed record LineSettings
     /// <summary>TTS voice that gives rhythm and intonation; null renders with DiffSinger models alone.</summary>
     public TtsVoice? Prosody { get; init; }
 
-    /// <summary>TTS voices picked by hand for the words of a language (code to voice); they win over the voice chosen automatically for that language.</summary>
-    public Dictionary<string, TtsVoice>? LanguageVoices { get; init; }
+    /// <summary>TTS voices picked by hand for single runs of words ("sentence:run" to voice, see <see cref="PresetProsody.RunVoices"/>); they win over the voice chosen automatically.</summary>
+    public Dictionary<string, TtsVoice>? RunVoices { get; init; }
 
     /// <summary>Semitones added to the voice's pitch center.</summary>
     public float PitchShift { get; init; }
@@ -54,10 +54,6 @@ public sealed record LineSettings
                 }
             }
         }
-        foreach (var (lang, voice) in LanguageVoices ?? [])
-        {
-            (others ??= [])[lang] = new LanguageVoices(voice with { Speed = 1 });
-        }
         return preset with
         {
             Language = language,
@@ -67,6 +63,7 @@ public sealed record LineSettings
                 Rhythm = Prosody,
                 Intonation = null,
                 Languages = others,
+                RunVoices = RunVoices is { Count: > 0 } ? RunVoices.ToDictionary(kv => kv.Key, kv => kv.Value with { Speed = 1 }) : null,
                 BaseMidi = preset.Prosody.BaseMidi + PitchShift,
                 PitchRange = Range,
                 Speed = Speed,

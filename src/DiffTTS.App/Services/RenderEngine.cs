@@ -205,6 +205,13 @@ public sealed class RenderEngine : IDisposable
         return Take(tts, phrases, line.PitchShift);
     }
 
+    /// <summary>Times one sentence of the line again (after a voice was picked for one of its runs) without touching the rest.</summary>
+    public Task<TimedPhrase> RetakeSentenceAsync(VoicePreset preset, LineSettings line, string text, int sentence) => Locked(() =>
+    {
+        var tts = Prepare(preset, line, text);
+        return tts.TakeSentence(text, sentence);
+    });
+
     /// <summary>Takes saved in a script, checked against the voice's dictionary.</summary>
     public Task<LineTake> RestoreAsync(VoicePreset preset, LineSettings line, string text, IReadOnlyList<ProjectPhrase> saved, float pitchShift) => Locked(() =>
     {

@@ -425,10 +425,10 @@ public sealed class PhraseEditor : Control
     }
 
     /// <summary>Which TTS voice reads a language (code of a word; empty for the line's main language), as text; null shows no strip (DiffSinger alone).</summary>
-    public Func<string, string?>? VoiceLabel { get; set; }
+    public Func<int, int, string, string?>? VoiceLabel { get; set; }
 
     /// <summary>A label of the voice strip was clicked: phrase, language code of the run and the label's rectangle.</summary>
-    public event Action<int, string, Rect>? VoiceActivated;
+    public event Action<int, int, string, Rect>? VoiceActivated;
 
     /// <summary>Runs of spoken words of one language with the pixel span of each; pauses do not break a run.</summary>
     private List<(string Lang, double Left, double Right)> VoiceRuns(PhraseView view)
@@ -460,9 +460,11 @@ public sealed class PhraseEditor : Control
         {
             return;
         }
-        foreach (var (lang, x0, x1) in VoiceRuns(view))
+        var runs = VoiceRuns(view);
+        for (var run = 0; run < runs.Count; run++)
         {
-            if (x1 < left || x0 > right || VoiceLabel(lang) is not { } label)
+            var (lang, x0, x1) = runs[run];
+            if (x1 < left || x0 > right || VoiceLabel(view.Index, run, lang) is not { } label)
             {
                 continue;
             }
@@ -1056,11 +1058,13 @@ public sealed class PhraseEditor : Control
         {
             foreach (var view in views)
             {
-                foreach (var (lang, x0, x1) in VoiceRuns(view))
+                var runs = VoiceRuns(view);
+                for (var run = 0; run < runs.Count; run++)
                 {
-                    if (VoiceLabel?.Invoke(lang) is not null && p.X >= x0 && p.X <= x1)
+                    var (lang, x0, x1) = runs[run];
+                    if (VoiceLabel?.Invoke(view.Index, run, lang) is not null && p.X >= x0 && p.X <= x1)
                     {
-                        VoiceActivated?.Invoke(view.Index, lang, new Rect(x0, RulerHeight, x1 - x0, EngineRowHeight));
+                        VoiceActivated?.Invoke(view.Index, run, lang, new Rect(x0, RulerHeight, x1 - x0, EngineRowHeight));
                         return;
                     }
                 }

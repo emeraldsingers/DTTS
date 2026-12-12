@@ -193,7 +193,7 @@ public sealed class TextToSpeech : IDisposable
     public IReadOnlyList<PhraseLayout> Layout(string text) => [.. TextSplitter.Split(text).Select(s => PhraseLayout.Build(s, G2p))];
 
     /// <summary>Timing (and pitch, with a TTS intonation voice) for one sentence. May return a layout with pauses moved to where the TTS paused.</summary>
-    public TimedPhrase Time(PhraseLayout layout)
+    public TimedPhrase Time(PhraseLayout layout, int sentenceIndex = 0)
     {
         var prosody = Preset.Prosody;
         var settings = prosody.ToDsOnlySettings();
@@ -201,17 +201,17 @@ public sealed class TextToSpeech : IDisposable
         if (prosody.Rhythm is not null)
         {
             var takes = services!.Takes();
-            var rhythm = takes.Take(layout, lang => prosody.RhythmFor(lang)!);
+            var rhythm = takes.Take(layout, (run, r) => prosody.RhythmForRun(sentenceIndex, run, r.Lang)!);
             layout = PhraseLayout.FromWords(ProsodyTransfer.MatchPauses(layout, rhythm), G2p, layout.EndMark);
-            var sameVoices = ProsodyTransfer.LanguageRuns(layout).All(r => prosody.IntonationFor(r.Lang) == prosody.RhythmFor(r.Lang));
-            var pitch = sameVoices ? rhythm : takes.Take(layout, lang => prosody.IntonationFor(lang)!);
+            var sameVoices = ProsodyTransfer.LanguageRuns(layout).Select((r, i) => prosody.IntonationForRun(sentenceIndex, i, r.Lang) == prosody.RhythmForRun(sentenceIndex, i, r.Lang)).All(same => same);
+            var pitch = sameVoices ? rhythm : takes.Take(layout, (run, r) => prosody.IntonationForRun(sentenceIndex, run, r.Lang)!);
             return TtsProsody.Time(layout, rhythm, pitch, prosody.DurationMode, Voice.Duration, settings, durSpeaker);
         }
         var dur = Voice.Duration ?? throw new InvalidOperationException($"Voice {Preset.Name} has no duration model and no TTS rhythm voice.");
         var timed = DsOnlyProsody.Time(layout, dur, settings, durSpeaker);
         if (prosody.Intonation is not null)
         {
-            var take = services!.Takes().Take(layout, lang => prosody.IntonationFor(lang)!);
+            var take = services!.Takes().Take(layout, (run, r) => prosody.IntonationForRun(sentenceIndex, run, r.Lang)!);
             timed = timed with { Pitch = ProsodyTransfer.Anchor(ProsodyTransfer.Spans(layout, take), take.F0) };
         }
         return timed;
@@ -229,15 +229,25 @@ public sealed class TextToSpeech : IDisposable
     public IReadOnlyList<TimedPhrase> Take(string text, Action<LaidWord>? onUnknownWord = null)
     {
         var phrases = new List<TimedPhrase>();
+        var sentence = 0;
         foreach (var layout in Layout(text))
         {
             foreach (var word in layout.Words.Where(w => w.Rejected.Length > 0 || w.Phonemes.Length == 0))
             {
                 onUnknownWord?.Invoke(word);
             }
-            phrases.Add(Time(layout));
+            phrases.Add(Time(layout, sentence++));
         }
         return phrases;
+    }
+
+    /// <summary>Times one sentence of the text again (for example after a TTS voice was picked for one of its runs), leaving the others alone.</summary>
+    public TimedPhrase TakeSentence(string text, int sentenceIndex)
+    {
+        var layouts = Layout(text);
+        return sentenceIndex >= 0 && sentenceIndex < layouts.Count
+            ? Time(layouts[sentenceIndex], sentenceIndex)
+            : throw new ArgumentOutOfRangeException(nameof(sentenceIndex), sentenceIndex, "The text has no such sentence.");
     }
 
     /// <summary>Renders timed sentences and joins them with the preset's sentence pause.</summary>

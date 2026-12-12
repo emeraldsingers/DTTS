@@ -87,10 +87,10 @@ public sealed class ProsodyLibrary
     }
 
     /// <summary>The TTS voice that reads words of <paramref name="lang"/> in a line, after the automatic choice and the user's picks; null when the line has no TTS.</summary>
-    public TtsVoice? VoiceFor(DiffTTS.Core.Voices.VoicePreset preset, LineSettings settings, string text, IReadOnlyCollection<string> voiceLanguages, string lang) =>
-        settings.Prosody is null ? null : Resolve(settings.Apply(preset, text, voiceLanguages, engine.Catalog), lang);
+    public TtsVoice? VoiceFor(DiffTTS.Core.Voices.VoicePreset preset, LineSettings settings, string text, IReadOnlyCollection<string> voiceLanguages, int sentence, int run, string lang) =>
+        settings.Prosody is null ? null : Resolve(settings.Apply(preset, text, voiceLanguages, engine.Catalog), sentence, run, lang);
 
-    private static TtsVoice? Resolve(DiffTTS.Core.Voices.VoicePreset applied, string lang) => applied.Prosody.RhythmFor(lang.Length > 0 ? lang : applied.Language);
+    private static TtsVoice? Resolve(DiffTTS.Core.Voices.VoicePreset applied, int sentence, int run, string lang) => applied.Prosody.RhythmForRun(sentence, run, lang.Length > 0 ? lang : applied.Language);
 
     /// <summary>"Engine: voice" for a TTS voice, the way the pickers name it.</summary>
     public string DescribeVoice(TtsVoice voice)

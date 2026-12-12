@@ -469,7 +469,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 line.Color = voice.Colors.FirstOrDefault(c => c.Speaker is not null && s.Speaker is not null && c.Speaker.EndsWith(s.Speaker, StringComparison.OrdinalIgnoreCase)) ?? voice.DefaultColor;
                 line.Language = line.LanguageChoices.FirstOrDefault(c => c.Code == s.Language) ?? line.LanguageChoices[0];
                 line.Prosody = Prosody.Choice(s.Prosody);
-                line.LanguageVoices = s.LanguageVoices is null ? null : new Dictionary<string, DiffTTS.Core.Prosody.TtsVoice>(s.LanguageVoices);
+                line.RunVoices = s.RunVoices is null ? null : new Dictionary<string, DiffTTS.Core.Prosody.TtsVoice>(s.RunVoices);
+                line.RunVoicesText = saved.Text;
                 line.PitchShift = s.PitchShift;
                 line.Range = s.Range;
                 line.Speed = s.Speed;
@@ -774,6 +775,37 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Times one sentence of a rendered line again with the voices now picked for its runs, and puts it in the take. The other sentences keep their timing and every edit made to them;
+    /// the line is rendered again afterwards, but only the sentence that changed is synthesized anew.
+    /// </summary>
+    public async Task RetakeSentenceAsync(LineViewModel line, int sentence)
+    {
+        if (line.Take is not { } take || sentence < 0 || sentence >= take.Phrases.Count)
+        {
+            return;
+        }
+        line.IsBusy = true;
+        line.Status = Strings.Get("Status.Rendering");
+        try
+        {
+            var fresh = await engine.RetakeSentenceAsync(PresetFor(line), line.Settings, line.Text, sentence);
+            var phrases = take.Phrases.ToList();
+            // The take's other sentences were made for take.PitchShift; this one was made for the line's current shift.
+            phrases[sentence] = fresh.Shifted(take.PitchShift - (float)line.PitchShift);
+            line.Edit(phrases);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Log.Error(e, "Could not time the sentence again");
+            line.Status = Strings.Format("Status.Error", e.Message);
+        }
+        finally
+        {
+            line.IsBusy = false;
+        }
+    }
+
     private async Task<bool> RenderOnce(LineViewModel line)
     {
         var steps = Settings.Steps;
@@ -782,6 +814,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             line.Status = Strings.Get("Status.Empty");
             return false;
+        }
+        if (line.RunVoices is not null && line.RunVoicesText != line.Text)
+        {
+            line.RunVoices = null;
         }
         var preset = PresetFor(line);
         var settings = line.Settings;

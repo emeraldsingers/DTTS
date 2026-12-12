@@ -56,7 +56,19 @@ public sealed record PresetProsody
 
     public TtsVoice? IntonationVoice => Intonation ?? Rhythm;
 
+    /// <summary>
+    /// TTS voices picked by hand for single runs of words: the key is "sentence:run" (both counted from 0, a run being consecutive words of one language).
+    /// A run listed here is read by this voice whatever its language.
+    /// </summary>
+    public Dictionary<string, TtsVoice>? RunVoices { get; init; }
+
+    public static string RunKey(int sentence, int run) => $"{sentence}:{run}";
+
     public TtsVoice? RhythmFor(string lang) => Languages?.GetValueOrDefault(lang)?.Rhythm ?? Rhythm;
+
+    public TtsVoice? RhythmForRun(int sentence, int run, string lang) => RunVoices?.GetValueOrDefault(RunKey(sentence, run)) ?? RhythmFor(lang);
+
+    public TtsVoice? IntonationForRun(int sentence, int run, string lang) => RunVoices?.GetValueOrDefault(RunKey(sentence, run)) ?? IntonationFor(lang);
 
     public TtsVoice? IntonationFor(string lang)
     {

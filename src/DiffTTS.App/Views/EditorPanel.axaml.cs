@@ -89,22 +89,21 @@ public sealed partial class EditorPanel : UserControl
         }
     }
 
-    /// <summary>A click on the voice strip: lists the voices that can read that language, picking one makes the line take a new TTS take with it.</summary>
-    private void OnVoiceActivated(int phrase, string lang, Avalonia.Rect rect)
+    /// <summary>A click on the voice strip: lists the voices that can read that run, picking one times that sentence again with it; other sentences and their edits stay.</summary>
+    private void OnVoiceActivated(int phrase, int run, string lang, Avalonia.Rect rect)
     {
         if (line is not { } current || Model is not { } model)
         {
             return;
         }
-        var language = lang.Length > 0 ? lang : current.Language?.Code ?? current.Voice.Preset.Language;
         var menu = new ContextMenu();
         foreach (var choice in current.VoiceChoicesFor(lang))
         {
             var item = new MenuItem { Header = $"{choice.Label}" };
             item.Click += async (_, _) =>
             {
-                current.SetLanguageVoice(language, choice.Voice!);
-                await model.RenderLineCommand.ExecuteAsync(current);
+                current.SetRunVoice(phrase, run, choice.Voice!);
+                await model.RetakeSentenceAsync(current, phrase);
             };
             menu.Items.Add(item);
         }
@@ -237,8 +236,29 @@ public sealed partial class EditorPanel : UserControl
         var settings = prosody.ToPitchSettings() with { CenterMidi = prosody.BaseMidi + (float)line.PitchShift, Range = (float)line.Range };
         Editor.Accent = line.Voice.Chip;
         // Labels are worked out once per refresh, not on every redraw.
-        var labels = line.Settings.Prosody is null ? null : take.Phrases.SelectMany(p => p.Layout.Words).Select(w => w.Lang).Distinct().ToDictionary(l => l, line.VoiceLabelFor);
-        Editor.VoiceLabel = labels is null ? null : l => labels.GetValueOrDefault(l);
+        Dictionary<(int, int), string?>? labels = null;
+        if (line.Settings.Prosody is not null)
+        {
+            labels = [];
+            for (var sentence = 0; sentence < take.Phrases.Count; sentence++)
+            {
+                // The same words the editor's strip counts: spoken words that have phonemes.
+                var layout = take.Phrases[sentence].Layout;
+                var runs = layout.Words.Where((w, i) => w.Kind != DiffTTS.Core.Text.TokenKind.Pause && layout.Phonemes.Any(p => p.WordIndex == i)).Select(w => w.Lang).ToList();
+                var run = -1;
+                string? previous = null;
+                foreach (var lang in runs)
+                {
+                    if (previous is null || lang != previous)
+                    {
+                        run++;
+                        labels[(sentence, run)] = line.VoiceLabelFor(sentence, run, lang);
+                    }
+                    previous = lang;
+                }
+            }
+        }
+        Editor.VoiceLabel = labels is null ? null : (sentence, run, _) => labels.GetValueOrDefault((sentence, run));
         // Kept through edits (the audio is dropped until the next render) so the curve does not flicker.
         Editor.RealCurves = line.Audio?.RealCurves ?? Editor.RealCurves;
         if (!ReferenceEquals(laneVoice, line.Voice))

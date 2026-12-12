@@ -48,7 +48,7 @@ public sealed class TakeBuilder(Func<TtsVoice, IRunReader> readerFor)
     private const double JoinGapSec = 0.03;
     private const double JoinPauseSec = 0.25;
 
-    public SourceTake Take(PhraseLayout layout, Func<string, TtsVoice> voiceFor)
+    public SourceTake Take(PhraseLayout layout, Func<int, LanguageRun, TtsVoice> voiceFor)
     {
         var runs = ProsodyTransfer.LanguageRuns(layout);
         var words = new WordTiming?[ProsodyTransfer.SpokenWords(layout).Count];
@@ -57,9 +57,10 @@ public sealed class TakeBuilder(Func<TtsVoice, IRunReader> readerFor)
         var labels = new List<string>();
         float? referenceMedian = null;
         var cursor = 0.0;
-        foreach (var run in runs)
+        for (var runIndex = 0; runIndex < runs.Count; runIndex++)
         {
-            var voice = voiceFor(run.Lang);
+            var run = runs[runIndex];
+            var voice = voiceFor(runIndex, run);
             labels.Add(voice.Label);
             var (runWords, f0) = readerFor(voice).Read(run, voice, layout.EndMark);
             var aligned = runWords.Where(w => w is not null).Select(w => w!).ToList();
