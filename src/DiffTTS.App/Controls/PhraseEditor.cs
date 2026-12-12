@@ -335,6 +335,11 @@ public sealed class PhraseEditor : Control
         public bool Reset { get; } = reset;
         public Point Last { get; set; } = start;
         public string? Tip { get; set; }
+
+        /// <summary>With Shift held the stroke stays at the height it had when Shift went down.</summary>
+        public bool ShiftWas { get; set; }
+
+        public double FlatY { get; set; }
     }
 
     private double LaneInnerTop => ColorTop + 4;
@@ -603,13 +608,65 @@ public sealed class PhraseEditor : Control
         }
     }
 
+    /// <summary>A right click on a drawn line erases the whole line under it: the run of points around the click that are one grid step apart.</summary>
+    private void EraseStrokeAt(Point p)
+    {
+        if (LaneCurve is not { } curve)
+        {
+            return;
+        }
+        foreach (var view in views.ToList())
+        {
+            if (p.X < X(view.StartMs) || p.X > X(view.EndMs))
+            {
+                continue;
+            }
+            var points = PhraseCurves.Points(phrases[view.Index], curve.Abbr);
+            var ms = p.X / ppms - view.StartMs;
+            var near = -1;
+            for (var i = 0; i < points.Count; i++)
+            {
+                if (near < 0 || Math.Abs(points[i].Ms - ms) < Math.Abs(points[near].Ms - ms))
+                {
+                    near = i;
+                }
+            }
+            if (near < 0 || Math.Abs(points[near].Ms - ms) > Math.Max(3 * PhraseCurves.GridMs, 12 / ppms))
+            {
+                return;
+            }
+            var (from, to) = (near, near);
+            while (from > 0 && points[from].Ms - points[from - 1].Ms <= PhraseCurves.GridMs * 1.5)
+            {
+                from--;
+            }
+            while (to < points.Count - 1 && points[to + 1].Ms - points[to].Ms <= PhraseCurves.GridMs * 1.5)
+            {
+                to++;
+            }
+            phrases[view.Index] = PhraseEdits.ClearCurve(phrases[view.Index], curve.Abbr, points[from].Ms - 0.5, points[to].Ms + 0.5);
+            Rebuild(rescale: false);
+            Notify();
+            return;
+        }
+    }
+
     /// <summary>A stroke over the curve lane: every phrase the pointer passed between its last and current position gets the straight stretch drawn (or cleared).</summary>
-    private void UpdateCurve(Point p)
+    private void UpdateCurve(Point p, bool shift = false)
     {
         if (curveEdit is not { } edit || LaneCurve is not { } curve)
         {
             return;
         }
+        if (shift && !edit.Reset)
+        {
+            if (!edit.ShiftWas)
+            {
+                edit.FlatY = edit.Last.Y;
+            }
+            p = new Point(p.X, edit.FlatY);
+        }
+        edit.ShiftWas = shift;
         var (a, b) = edit.Last.X <= p.X ? (edit.Last, p) : (p, edit.Last);
         var changed = false;
         foreach (var view in views.ToList())
@@ -960,7 +1017,11 @@ public sealed class PhraseEditor : Control
         {
             curveEdit = new CurveStroke(buttons.IsRightButtonPressed, p);
             e.Pointer.Capture(this);
-            UpdateCurve(p);
+            if (curveEdit.Reset)
+            {
+                EraseStrokeAt(p);
+            }
+            UpdateCurve(p, e.KeyModifiers == KeyModifiers.Shift);
             return;
         }
         if (ColorHeight > 0 && p.Y >= ColorTop && p.Y < ColorTop + ColorHeight)
@@ -1131,7 +1192,7 @@ public sealed class PhraseEditor : Control
         }
         if (curveEdit is not null)
         {
-            UpdateCurve(p);
+            UpdateCurve(p, e.KeyModifiers == KeyModifiers.Shift);
             return;
         }
         if (colorEdit is not null)
