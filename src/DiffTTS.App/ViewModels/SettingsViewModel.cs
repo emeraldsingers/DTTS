@@ -68,6 +68,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         railSide = Sides.First(s => s.Side == settings.RailSide);
         inspectorSide = Sides.First(s => s.Side == settings.InspectorSide);
         showPortrait = settings.ShowPortrait;
+        checkUpdates = settings.CheckUpdates;
+        updatePrereleases = settings.UpdatePrereleases;
         theme = Themes.First(t => t.Theme == settings.Theme);
         UiLanguages = [new(Strings.Get("Language.Auto"), AppLanguage.Auto), new(Strings.Get("Language.ru"), AppLanguage.Ru), new(Strings.Get("Language.en"), AppLanguage.En), new(Strings.Get("Language.uk"), AppLanguage.Uk)];
         uiLanguage = UiLanguages.First(l => l.Language == settings.Language);
@@ -169,6 +171,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private bool showPortrait;
 
     [ObservableProperty]
+    private bool checkUpdates;
+
+    [ObservableProperty]
+    private bool updatePrereleases;
+
+    [ObservableProperty]
     private ThemeChoice theme;
 
     public AppSettings ToSettings() => original with
@@ -180,6 +188,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         RailSide = RailSide.Side,
         InspectorSide = InspectorSide.Side,
         ShowPortrait = ShowPortrait,
+        CheckUpdates = CheckUpdates,
+        UpdatePrereleases = UpdatePrereleases,
         Theme = Theme.Theme,
         Language = UiLanguage.Language,
     };

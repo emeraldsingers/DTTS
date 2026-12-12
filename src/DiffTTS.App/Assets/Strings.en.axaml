@@ -196,4 +196,8 @@
   <x:String x:Key="Voice.FromCharacter">as in character.yaml</x:String>
   <x:String x:Key="Dialog.Image">Images</x:String>
   <x:String x:Key="Status.VoiceEdited">Voice saved: {0}</x:String>
+  <x:String x:Key="Settings.CheckUpdates">Check for updates at start</x:String>
+  <x:String x:Key="Settings.UpdatePrereleases">Offer beta versions too</x:String>
+  <x:String x:Key="Update.Available">Version {0} is available</x:String>
+  <x:String x:Key="Update.Tip">Open the release page on GitHub</x:String>
 </ResourceDictionary>

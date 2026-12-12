@@ -26,6 +26,7 @@
     <Border Grid.Row="0" Classes="bar" BorderThickness="0,0,0,1" Height="46" Padding="8,0">
       <DockPanel VerticalAlignment="Center">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+          <Button Classes="accent" Command="{Binding OpenUpdateCommand}" IsVisible="{Binding HasUpdate}" Content="{Binding UpdateText}" ToolTip.Tip="{DynamicResource Update.Tip}" Margin="0,0,8,0" />
           <Button Classes="tool" Command="{Binding TogglePortraitCommand}" ToolTip.Tip="{DynamicResource Tool.Portrait}">
             <PathIcon Data="{StaticResource Icon.Eye}" />
           </Button>

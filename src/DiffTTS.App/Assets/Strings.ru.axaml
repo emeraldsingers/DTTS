@@ -213,4 +213,8 @@
   <x:String x:Key="Voice.FromCharacter">как в character.yaml</x:String>
   <x:String x:Key="Dialog.Image">Картинки</x:String>
   <x:String x:Key="Status.VoiceEdited">Голос сохранён: {0}</x:String>
+  <x:String x:Key="Settings.CheckUpdates">Проверять обновления при запуске</x:String>
+  <x:String x:Key="Settings.UpdatePrereleases">Предлагать и бета-версии</x:String>
+  <x:String x:Key="Update.Available">Доступна версия {0}</x:String>
+  <x:String x:Key="Update.Tip">Открыть страницу релиза на GitHub</x:String>
 </ResourceDictionary>

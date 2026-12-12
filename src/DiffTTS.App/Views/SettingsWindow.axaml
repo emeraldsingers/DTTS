@@ -39,6 +39,8 @@
           <TextBlock Classes="caption" Text="{DynamicResource Settings.Language}" />
           <ComboBox ItemsSource="{Binding UiLanguages}" SelectedItem="{Binding UiLanguage}" MinWidth="240" />
           <CheckBox Content="{DynamicResource Settings.ShowPortrait}" IsChecked="{Binding ShowPortrait}" Margin="0,8,0,0" />
+          <CheckBox Content="{DynamicResource Settings.CheckUpdates}" IsChecked="{Binding CheckUpdates}" />
+          <CheckBox Content="{DynamicResource Settings.UpdatePrereleases}" IsChecked="{Binding UpdatePrereleases}" IsEnabled="{Binding CheckUpdates}" />
         </StackPanel>
 
         <!-- Render -->

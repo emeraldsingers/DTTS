@@ -53,6 +53,12 @@ public sealed record AppSettings
     public double ColorLaneHeight { get; init; }
     public string? LastScript { get; init; }
 
+    /// <summary>Ask GitHub for a newer release when the app starts.</summary>
+    public bool CheckUpdates { get; init; } = true;
+
+    /// <summary>Also offer prereleases (betas).</summary>
+    public bool UpdatePrereleases { get; init; }
+
     private static string FilePath => Path.Combine(ToolPaths.Home, "app.json");
 
     public static AppSettings Load()

@@ -54,6 +54,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         savedJson = BuildScript().ToJson();
         autosaveTimer = new DispatcherTimer(TimeSpan.FromSeconds(20), DispatcherPriority.Background, (_, _) => Autosave());
         autosaveTimer.Start();
+        _ = CheckForUpdateAsync();
     }
 
     public ObservableCollection<VoiceItem> Voices { get; } = [];
@@ -504,6 +505,56 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Status = Strings.Format("Status.Error", e.Message);
+        }
+    }
+
+    [ObservableProperty]
+    private string? updateUrl;
+
+    [ObservableProperty]
+    private string updateText = "";
+
+    public bool HasUpdate => UpdateUrl is not null;
+
+    partial void OnUpdateUrlChanged(string? value) => OnPropertyChanged(nameof(HasUpdate));
+
+    /// <summary>Asks GitHub once, a few seconds after start, whether a newer release exists; a network error is only logged.</summary>
+    private async Task CheckForUpdateAsync()
+    {
+        if (!Settings.CheckUpdates)
+        {
+            return;
+        }
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            var current = (typeof(MainViewModel).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false).FirstOrDefault() as System.Reflection.AssemblyInformationalVersionAttribute)?.InformationalVersion ?? "0.0.0";
+#if ONNXRUNTIME_CUDA
+            var platform = OperatingSystem.IsWindows() ? "win-x64-cuda" : "linux-x64";
+#else
+            var platform = OperatingSystem.IsWindows() ? "win-x64" : "linux-x64";
+#endif
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            if (await DiffTTS.Core.Updates.UpdateChecker.CheckAsync(http, current, platform, Settings.UpdatePrereleases) is { } update)
+            {
+                UpdateText = Strings.Format("Update.Available", update.Version);
+                UpdateUrl = update.PageUrl;
+                Log.Information("Update {Version} is available: {Url}", update.Version, update.PageUrl);
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            Log.Information("Update check failed: {Message}", e.Message);
+        }
+    }
+
+    /// <summary>Opens the release page in the browser; installing is done by hand from the archive there.</summary>
+    [RelayCommand]
+    private void OpenUpdate()
+    {
+        if (UpdateUrl is { } url && url.StartsWith("https://", StringComparison.Ordinal))
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
         }
     }
 
