@@ -2,6 +2,15 @@ name: build
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub release with the builds"
+        type: boolean
+        default: false
+      tag:
+        description: "Release tag, e.g. v0.1.0 (used when 'Publish a GitHub release' is on; created if it does not exist)"
+        type: string
+        default: ""
   push:
     tags: ["v*"]
 
@@ -17,7 +26,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       # v1.2.3 -> 1.2.3; builds that are not from a tag get a dev version. Not named VERSION: MSBuild reads every environment variable as a property, and "v1.2.3" is not a valid package version.
-      DIFFTTS_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.0.0-dev' }}
+      DIFFTTS_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.release && inputs.tag != '' && inputs.tag) || 'v0.0.0-dev' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -58,8 +67,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    # Only a pushed tag makes a release; a manual run just leaves the builds as workflow artifacts.
-    if: startsWith(github.ref, 'refs/tags/v')
+    # A pushed v* tag makes a release; a manual run makes one only when "Publish a GitHub release" is switched on, otherwise it leaves the builds as workflow artifacts.
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release)
     needs: publish
     runs-on: ubuntu-latest
     permissions:
@@ -90,9 +99,10 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
         run: |
+          if [[ "$TAG" != v* ]]; then echo "The release tag must start with v (for example v0.1.0); it is '$TAG'."; exit 1; fi
           flags=()
           # v1.2.0-beta1 and the like are marked as pre-releases.
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "DiffTTS $TAG" --notes-file notes.md --generate-notes "${flags[@]}"
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DiffTTS $TAG" --notes-file notes.md --generate-notes "${flags[@]}"
