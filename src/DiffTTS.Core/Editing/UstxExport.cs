@@ -143,7 +143,7 @@ public static class UstxExport
         var colors = ColorNames(line.Subbanks);
         var colorIndex = line.Color is null ? -1 : Array.IndexOf(colors, line.Color);
         var notes = new List<object>();
-        var spans = new List<(double Begin, double End, int Tone)>();
+        var spans = new List<(int BeginTick, int EndTick, int Tone)>();
         for (var i = 1; i < layout.Phonemes.Count; i++)
         {
             if (layout.Phonemes[i].IsPause || phrase.DurationsMs[i] <= 0 || curve.Length == 0)
@@ -153,7 +153,7 @@ public static class UstxExport
             var (begin, end) = (starts[i], starts[i + 1]);
             var samples = Enumerable.Range(0, 5).Select(k => MidiAt(begin + (end - begin) * (k + 0.5) / 5)).Order().ToArray();
             var tone = (int)Math.Round(samples[2]);
-            spans.Add((begin, end, tone));
+            spans.Add((Ticks(offsetMs + begin), Ticks(offsetMs + begin) + Math.Max(1, Ticks(end - begin)), tone));
             notes.Add(new Dictionary<string, object>
             {
                 ["position"] = Ticks(offsetMs + begin),
@@ -164,8 +164,8 @@ public static class UstxExport
                 {
                     ["data"] = new List<object>
                     {
+                        new Dictionary<string, object> { ["x"] = -1, ["y"] = 0, ["shape"] = "l" },
                         new Dictionary<string, object> { ["x"] = 0, ["y"] = 0, ["shape"] = "l" },
-                        new Dictionary<string, object> { ["x"] = 1, ["y"] = 0, ["shape"] = "l" },
                     },
                     ["snap_first"] = true,
                 },
@@ -177,24 +177,19 @@ public static class UstxExport
                 ["phoneme_overrides"] = new List<object>(),
             });
         }
+        // The base pitch steps from one tone to the next over the millisecond before a note, so the curve gets a point on both sides of every boundary.
         var pitd = new List<(int X, int Y)>();
-        if (spans.Count > 0)
+        foreach (var (beginTick, endTick, tone) in spans)
         {
-            var from = Ticks(offsetMs + spans[0].Begin);
-            var to = Ticks(offsetMs + spans[^1].End);
-            var span = 0;
-            for (var tick = from; tick <= to; tick += PitdStepTicks)
+            var ticks = new SortedSet<int> { beginTick, endTick - 1 };
+            for (var tick = (beginTick / PitdStepTicks + 1) * PitdStepTicks; tick < endTick - 1; tick += PitdStepTicks)
+            {
+                ticks.Add(tick);
+            }
+            foreach (var tick in ticks)
             {
                 var ms = tick * 60000.0 / (480 * Bpm) - offsetMs;
-                while (span < spans.Count - 1 && ms >= spans[span].End)
-                {
-                    span++;
-                }
-                if (ms < spans[span].Begin || ms > spans[span].End)
-                {
-                    continue;
-                }
-                pitd.Add((tick, (int)Math.Round((MidiAt(ms) - spans[span].Tone) * 100)));
+                pitd.Add((tick, (int)Math.Round((MidiAt(ms) - tone) * 100)));
             }
         }
         return (notes, pitd, starts[^1]);

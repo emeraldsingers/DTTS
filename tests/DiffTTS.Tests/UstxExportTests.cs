@@ -29,6 +29,8 @@ public class UstxExportTests
 
     private static Dictionary<string, object> Parse(string yaml) => new DeserializerBuilder().Build().Deserialize<Dictionary<string, object>>(yaml);
 
+    private static readonly int[] Boundaries = [50, 150, 300];
+
     private static readonly Subbank[] Banks = [new("Soft", "soft"), new("Power", "power")];
 
     private static UstxLine Line(float[] midi, string? color = null, double pause = 400) =>
@@ -57,8 +59,10 @@ public class UstxExportTests
         var ys = ((List<object>)curve["ys"]).Select(y => int.Parse((string)y, System.Globalization.CultureInfo.InvariantCulture)).ToList();
         Assert.Equal(xs.Count, ys.Count);
         Assert.Equal(0, xs[0]);
-        Assert.Equal(500, xs[^1]);
-        Assert.All(xs.Zip(xs.Skip(1)), pair => Assert.Equal(5, pair.Second - pair.First));
+        Assert.Equal(499, xs[^1]);
+        Assert.All(xs.Zip(xs.Skip(1)), pair => Assert.True(pair.Second > pair.First));
+        // A point on each side of every note boundary, so the base pitch step does not leave a spike.
+        Assert.All(Boundaries, boundary => { Assert.Contains(boundary - 1, xs); Assert.Contains(boundary, xs); });
         Assert.All(ys, y => Assert.InRange(y, -250, 250));
     }
 
