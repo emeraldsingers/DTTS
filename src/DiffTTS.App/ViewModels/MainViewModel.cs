@@ -396,6 +396,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Writes the script when it changed since the last save: into its own file, or into the autosave file while it has no name.</summary>
     private void Autosave()
     {
+        // While the window closes the list boxes can clear a line's voice; saving then would drop lines.
+        if (Lines.Any(l => l.Voice is null))
+        {
+            return;
+        }
         try
         {
             var script = BuildScript();

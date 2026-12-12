@@ -20,6 +20,7 @@ public sealed partial class EditorPanel : UserControl
     private IReadOnlyList<string> symbols = [];
     private bool listing;
     private bool needFit = true;
+    private VoiceItem? laneVoice;
 
     public EditorPanel()
     {
@@ -79,6 +80,50 @@ public sealed partial class EditorPanel : UserControl
         if (Model is { } model && (model.Settings.ShowColorLane != Editor.ShowColors || Math.Abs(model.Settings.ColorLaneHeight - Editor.ColorLaneHeight) > 0.5))
         {
             model.UpdateSettings(model.Settings with { ShowColorLane = Editor.ShowColors, ColorLaneHeight = Editor.ColorLaneHeight });
+        }
+    }
+
+    private sealed record LaneChoice(string Label, DiffTTS.Core.Synthesis.CurveInfo? Curve)
+    {
+        public override string ToString() => Label;
+    }
+
+    private bool laneRebuilding;
+
+    /// <summary>Lists what the bottom lane can show for the voice of the line: its voice colors, then each curve its models take.</summary>
+    private void RebuildLaneChoices(IReadOnlyList<DiffTTS.Core.Synthesis.CurveInfo> curves, bool hasColors)
+    {
+        var current = Editor.LaneCurve?.Abbr;
+        laneRebuilding = true;
+        try
+        {
+            // A voice with a single color has nothing to choose between, so the color lane is only offered from two colors on.
+            var choices = new List<LaneChoice>();
+            if (hasColors)
+            {
+                choices.Add(new LaneChoice(Strings.Get("Editor.ColorLane"), null));
+            }
+            choices.AddRange(curves.Select(c => new LaneChoice(Strings.Get("Curve." + c.Abbr), c)));
+            LaneBox.ItemsSource = choices;
+            LaneBox.SelectedItem = choices.FirstOrDefault(c => c.Curve?.Abbr == current) ?? choices[0];
+        }
+        finally
+        {
+            laneRebuilding = false;
+        }
+        Editor.LaneCurve = (LaneBox.SelectedItem as LaneChoice)?.Curve;
+    }
+
+    private void OnLanePicked(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!laneRebuilding && LaneBox.SelectedItem is LaneChoice choice)
+        {
+            Editor.LaneCurve = choice.Curve;
+            if (!Editor.ShowColors)
+            {
+                Editor.ShowColors = true;
+                SaveColorLane();
+            }
         }
     }
 
@@ -149,6 +194,11 @@ public sealed partial class EditorPanel : UserControl
         var prosody = line.Voice.Preset.Prosody;
         var settings = prosody.ToPitchSettings() with { CenterMidi = prosody.BaseMidi + (float)line.PitchShift, Range = (float)line.Range };
         Editor.Accent = line.Voice.Chip;
+        if (!ReferenceEquals(laneVoice, line.Voice))
+        {
+            laneVoice = line.Voice;
+            RebuildLaneChoices(line.Voice.Curves, line.Voice.Colors.Count(c => c.Speaker is not null) >= 2);
+        }
         Editor.VoiceColors = [.. line.Voice.Colors.Where(c => c.Speaker is not null).Select(c => (ColorKey(c), c.Label))];
         Editor.SetTake(take, settings, (float)line.PitchShift - take.PitchShift);
         if (needFit)

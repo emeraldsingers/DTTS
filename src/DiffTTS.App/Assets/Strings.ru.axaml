@@ -190,4 +190,13 @@
   <x:String x:Key="Menu.ExportSeparate">WAV по строкам</x:String>
   <x:String x:Key="Menu.ExportUstx">Проект OpenUtau (.ustx)</x:String>
   <x:String x:Key="Dialog.PickExportFolder">Папка для WAV</x:String>
+  <x:String x:Key="Editor.LanePick">Что показывает нижняя полоса: цвета голоса или кривая</x:String>
+  <x:String x:Key="Editor.CurveReset">сброс</x:String>
+  <x:String x:Key="Curve.pitd">Отклонение высоты</x:String>
+  <x:String x:Key="Curve.genc">Гендер</x:String>
+  <x:String x:Key="Curve.velc">Скорость (velocity)</x:String>
+  <x:String x:Key="Curve.ene">Энергия</x:String>
+  <x:String x:Key="Curve.brec">Придыхание</x:String>
+  <x:String x:Key="Curve.voic">Озвончённость</x:String>
+  <x:String x:Key="Curve.tenc">Напряжение</x:String>
 </ResourceDictionary>

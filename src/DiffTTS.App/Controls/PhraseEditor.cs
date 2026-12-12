@@ -301,7 +301,46 @@ public sealed class PhraseEditor : Control
     /// <summary>Raised when the user resized or closed the color canvas.</summary>
     public event Action? ColorLaneChanged;
 
-    private double ColorHeight => ShowColors && take is not null ? Math.Clamp(ColorLaneHeight <= 0 ? ColorOptionCount * ColorRowPreferred + 4 : ColorLaneHeight, ColorOptionCount * ColorRowMinimum + 4, Math.Max(ColorOptionCount * ColorRowMinimum + 4, Bounds.Height * 0.6)) : 0;
+    private const double CurveLanePreferred = 120;
+    private const double CurveLaneMinimum = 60;
+
+    private double ColorHeight => ShowColors && take is not null
+        ? LaneCurve is null
+            ? Math.Clamp(ColorLaneHeight <= 0 ? ColorOptionCount * ColorRowPreferred + 4 : ColorLaneHeight, ColorOptionCount * ColorRowMinimum + 4, Math.Max(ColorOptionCount * ColorRowMinimum + 4, Bounds.Height * 0.6))
+            : Math.Clamp(ColorLaneHeight <= 0 ? CurveLanePreferred : ColorLaneHeight, CurveLaneMinimum, Math.Max(CurveLaneMinimum, Bounds.Height * 0.6))
+        : 0;
+
+    /// <summary>The curve the bottom lane edits; null shows the voice colors.</summary>
+    public CurveInfo? LaneCurve
+    {
+        get => laneCurve;
+        set
+        {
+            laneCurve = value;
+            curveEdit = null;
+            InvalidateVisual();
+            ColorLaneChanged?.Invoke();
+        }
+    }
+
+    private CurveInfo? laneCurve;
+    private CurveStroke? curveEdit;
+
+    /// <summary>One stroke in the curve lane: the left button draws, the right button puts the curve back to its default.</summary>
+    private sealed class CurveStroke(bool reset, Point start)
+    {
+        public bool Reset { get; } = reset;
+        public Point Last { get; set; } = start;
+        public string? Tip { get; set; }
+    }
+
+    private double LaneInnerTop => ColorTop + 4;
+
+    private double LaneInnerHeight => Math.Max(1, ColorHeight - 8);
+
+    private double CurveY(CurveInfo curve, double value) => LaneInnerTop + LaneInnerHeight * (1 - (value - curve.Min) / (curve.Max - curve.Min));
+
+    private float CurveValueAt(CurveInfo curve, double y) => (float)Math.Clamp(curve.Min + (curve.Max - curve.Min) * (1 - (y - LaneInnerTop) / LaneInnerHeight), curve.Min, curve.Max);
 
     private double ColorTop => Bounds.Height - ColorHeight;
 
@@ -441,13 +480,18 @@ public sealed class PhraseEditor : Control
             var middle = ViewX + ViewportWidth / 2;
             context.DrawRectangle(Brush("Brush.TextDim"), null, new Rect(middle - 16, ColorTop - 5, 32, 3), 1.5, 1.5);
             context.DrawText(Text("\u00d7", 14, Brush("Brush.TextDim")), new Point(CloseBox.X + 3, CloseBox.Y - 1));
-            for (var i = 0; i < options; i++)
+            for (var i = 0; i < (LaneCurve is null ? options : 0); i++)
             {
                 var label = Text(ColorOptionLabel(i), 12, Brush("Brush.Text"));
                 var y = Math.Round(OptionY(i) - label.Height / 2);
                 context.DrawRectangle(Brush("Brush.Bg1"), new Pen(Brush("Brush.Line"), 1), new Rect(ViewX + 8, y - 0.5, label.Width + 8, label.Height + 2), 4, 4);
                 context.DrawText(label, new Point(ViewX + 12, y));
             }
+        }
+        if (LaneCurve is { } curve)
+        {
+            DrawCurveLane(context, view, curve, left, right);
+            return;
         }
         var faint = new Pen(Brush("Brush.Line"), 1);
         var ring = new Pen(Brush("Brush.TextDim"), 1);
@@ -484,6 +528,98 @@ public sealed class PhraseEditor : Control
             var at = new Point(Math.Min(colorEdit.Last.X + 14, Bounds.Width - text.Width - 12), Math.Max(top, colorEdit.Last.Y - text.Height - 8));
             context.DrawRectangle(Brush("Brush.Bg2"), new Pen(Brush("Brush.Accent"), 1), new Rect(at.X - 4, at.Y - 1, text.Width + 8, text.Height + 2), 4, 4);
             context.DrawText(text, at);
+        }
+    }
+
+    private void DrawCurveLane(DrawingContext context, PhraseView view, CurveInfo curve, double left, double right)
+    {
+        var from = Math.Max(left, X(view.StartMs));
+        var to = Math.Min(right, X(view.EndMs));
+        if (view.Index == 0)
+        {
+            var name = Text($"{Strings.Get("Curve." + curve.Abbr)}  {curve.Min:0}..{curve.Max:0}", 12, Brush("Brush.Text"));
+            context.DrawRectangle(Brush("Brush.Bg1"), new Pen(Brush("Brush.Line"), 1), new Rect(ViewX + 8, LaneInnerTop - 0.5, name.Width + 8, name.Height + 2), 4, 4);
+            context.DrawText(name, new Point(ViewX + 12, LaneInnerTop));
+        }
+        var baseline = CurveY(curve, curve.Default);
+        if (to > from)
+        {
+            context.DrawLine(new Pen(Brush("Brush.Line"), 1, dashStyle: DashStyle.Dash), new Point(from, baseline), new Point(to, baseline));
+        }
+        var points = PhraseCurves.Points(view.Timed, curve.Abbr);
+        if (points.Count > 0)
+        {
+            var path = points.Select(p => new Point(X(view.StartMs + p.Ms), CurveY(curve, p.Value))).ToList();
+            var geometry = new StreamGeometry();
+            using (var g = geometry.Open())
+            {
+                g.BeginFigure(new Point(path[0].X, baseline), true);
+                foreach (var point in path)
+                {
+                    g.LineTo(point);
+                }
+                g.LineTo(new Point(path[^1].X, baseline));
+                g.EndFigure(true);
+            }
+            var accent = Brush("Brush.Accent");
+            context.DrawGeometry(accent is ISolidColorBrush solid ? new SolidColorBrush(solid.Color, 0.2) : accent, null, geometry);
+            var pen = new Pen(accent, 2);
+            for (var i = 1; i < path.Count; i++)
+            {
+                context.DrawLine(pen, path[i - 1], path[i]);
+            }
+            if (path.Count == 1)
+            {
+                context.DrawEllipse(accent, null, path[0], 3, 3);
+            }
+        }
+        if (curveEdit is { Tip: { } tip } && view.Index == 0)
+        {
+            var text = Text(tip, 12, Brush("Brush.Text"));
+            var at = new Point(Math.Min(curveEdit.Last.X + 14, Bounds.Width - text.Width - 12), Math.Max(LaneInnerTop, curveEdit.Last.Y - text.Height - 8));
+            context.DrawRectangle(Brush("Brush.Bg2"), new Pen(Brush("Brush.Accent"), 1), new Rect(at.X - 4, at.Y - 1, text.Width + 8, text.Height + 2), 4, 4);
+            context.DrawText(text, at);
+        }
+    }
+
+    /// <summary>A stroke over the curve lane: every phrase the pointer passed between its last and current position gets the straight stretch drawn (or cleared).</summary>
+    private void UpdateCurve(Point p)
+    {
+        if (curveEdit is not { } edit || LaneCurve is not { } curve)
+        {
+            return;
+        }
+        var (a, b) = edit.Last.X <= p.X ? (edit.Last, p) : (p, edit.Last);
+        var changed = false;
+        foreach (var view in views.ToList())
+        {
+            var lo = Math.Max(a.X, X(view.StartMs));
+            var hi = Math.Min(b.X, X(view.EndMs));
+            if (lo > hi)
+            {
+                continue;
+            }
+            double YAt(double x) => Math.Abs(b.X - a.X) < 1e-6 ? b.Y : a.Y + (b.Y - a.Y) * (x - a.X) / (b.X - a.X);
+            var timed = phrases[view.Index];
+            var edited = edit.Reset
+                ? PhraseEdits.ClearCurve(timed, curve.Abbr, lo / ppms - view.StartMs, hi / ppms - view.StartMs)
+                : PhraseEdits.DrawCurve(timed, curve, lo / ppms - view.StartMs, CurveValueAt(curve, YAt(lo)), hi / ppms - view.StartMs, CurveValueAt(curve, YAt(hi)));
+            if (!ReferenceEquals(edited, timed))
+            {
+                phrases[view.Index] = edited;
+                changed = true;
+            }
+        }
+        edit.Tip = edit.Reset ? Strings.Get("Editor.CurveReset") : $"{CurveValueAt(curve, p.Y):0}";
+        edit.Last = p;
+        if (changed)
+        {
+            Rebuild(rescale: false);
+            Notify();
+        }
+        else
+        {
+            InvalidateVisual();
         }
     }
 
@@ -799,6 +935,13 @@ public sealed class PhraseEditor : Control
             e.Pointer.Capture(this);
             return;
         }
+        if (ColorHeight > 0 && p.Y >= ColorTop && p.Y < ColorTop + ColorHeight && LaneCurve is not null)
+        {
+            curveEdit = new CurveStroke(buttons.IsRightButtonPressed, p);
+            e.Pointer.Capture(this);
+            UpdateCurve(p);
+            return;
+        }
         if (ColorHeight > 0 && p.Y >= ColorTop && p.Y < ColorTop + ColorHeight)
         {
             colorEdit = new ColorEdit(buttons.IsRightButtonPressed, e.KeyModifiers == KeyModifiers.Shift, p);
@@ -933,6 +1076,11 @@ public sealed class PhraseEditor : Control
             ColorLaneHeight = Bounds.Height - p.Y;
             return;
         }
+        if (curveEdit is not null)
+        {
+            UpdateCurve(p);
+            return;
+        }
         if (colorEdit is not null)
         {
             UpdateColors(p, e.KeyModifiers == KeyModifiers.Shift);
@@ -958,12 +1106,20 @@ public sealed class PhraseEditor : Control
             : p.Y >= PitchTop - 6 && HandleAt(p) is not null ? StandardCursorType.SizeNorthSouth
             : OnColorSplitter(p) ? StandardCursorType.SizeNorthSouth
             : ColorHeight > 0 && CloseBox.Contains(p) ? StandardCursorType.Hand
+            : ColorHeight > 0 && p.Y >= ColorTop && p.Y < ColorTop + ColorHeight && LaneCurve is not null ? StandardCursorType.Cross
             : ColorHeight > 0 && p.Y >= ColorTop && p.Y < ColorTop + ColorHeight && PhonemeAt(p) is not null ? StandardCursorType.Hand : StandardCursorType.Arrow);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (curveEdit is not null)
+        {
+            curveEdit = null;
+            e.Pointer.Capture(null);
+            InvalidateVisual();
+            return;
+        }
         if (colorEdit is not null)
         {
             colorEdit = null;

@@ -173,4 +173,13 @@
   <x:String x:Key="Menu.ExportSeparate">WAV separately</x:String>
   <x:String x:Key="Menu.ExportUstx">OpenUtau project (.ustx)</x:String>
   <x:String x:Key="Dialog.PickExportFolder">Folder for the WAV files</x:String>
+  <x:String x:Key="Editor.LanePick">What the bottom lane shows: voice colors or a curve</x:String>
+  <x:String x:Key="Editor.CurveReset">reset</x:String>
+  <x:String x:Key="Curve.pitd">Pitch deviation</x:String>
+  <x:String x:Key="Curve.genc">Gender</x:String>
+  <x:String x:Key="Curve.velc">Velocity</x:String>
+  <x:String x:Key="Curve.ene">Energy</x:String>
+  <x:String x:Key="Curve.brec">Breathiness</x:String>
+  <x:String x:Key="Curve.voic">Voicing</x:String>
+  <x:String x:Key="Curve.tenc">Tension</x:String>
 </ResourceDictionary>

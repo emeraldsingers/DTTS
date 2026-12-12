@@ -36,13 +36,16 @@ public sealed class VoiceItem
         }
         try
         {
-            var languages = DiffTTS.Core.DiffSinger.DsModelFiles.Load(preset.Models.Acoustic).Languages.Keys.Order(StringComparer.Ordinal).ToList();
+            var acoustic = DiffTTS.Core.DiffSinger.DsModelFiles.Load(preset.Models.Acoustic);
+            var languages = acoustic.Languages.Keys.Order(StringComparer.Ordinal).ToList();
             Languages = languages.Count > 0 ? languages : [preset.Language];
+            Curves = DiffTTS.Core.Synthesis.PhraseCurves.For(acoustic.Config, preset.Models.Variance is not null);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or YamlDotNet.Core.YamlException)
         {
             Log.Warning(e, "Could not read the models of {Voice}", preset.Name);
             Languages = [preset.Language];
+            Curves = [DiffTTS.Core.Synthesis.PhraseCurves.PitchDeviation];
         }
         var hue = HueOf(preset.Name);
         Chip = new SolidColorBrush(new HslColor(1, hue, 0.55, 0.56).ToRgb());
@@ -62,6 +65,9 @@ public sealed class VoiceItem
     /// <summary>Stable color of the voice for chips and row stripes, and a see-through version for backgrounds.</summary>
     public IBrush Chip { get; }
     public IBrush Soft { get; }
+
+    /// <summary>Curves the voice's models take (pitch deviation, gender, velocity and the variance channels the acoustic model reads).</summary>
+    public IReadOnlyList<DiffTTS.Core.Synthesis.CurveInfo> Curves { get; }
 
     /// <summary>Languages of the acoustic model.</summary>
     public IReadOnlyList<string> Languages { get; }
