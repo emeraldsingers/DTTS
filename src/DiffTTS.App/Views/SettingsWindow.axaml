@@ -4,6 +4,7 @@
         xmlns:ctl="using:DiffTTS.App.Controls"
         x:Class="DiffTTS.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
+        Icon="avares://DiffTTS/Assets/icon.png"
         Title="{DynamicResource Settings.Title}"
         Width="820" Height="600" MinWidth="700" MinHeight="480" WindowStartupLocation="CenterOwner">
   <DockPanel Margin="0">

@@ -5,6 +5,7 @@
         xmlns:local="using:DiffTTS.App.Views"
         x:Class="DiffTTS.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
+        Icon="avares://DiffTTS/Assets/icon.png"
         Title="{DynamicResource App.Title}"
         Width="1360" Height="820" MinWidth="980" MinHeight="560">
 

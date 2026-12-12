@@ -3,6 +3,7 @@
         xmlns:vm="using:DiffTTS.App.ViewModels"
         x:Class="DiffTTS.App.Views.InstallWindow"
         x:DataType="vm:ComponentsViewModel"
+        Icon="avares://DiffTTS/Assets/icon.png"
         Title="{DynamicResource Install.Title}"
         Width="520" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <StackPanel Margin="22,18" Spacing="10">
