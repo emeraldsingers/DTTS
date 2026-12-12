@@ -77,6 +77,7 @@ public sealed partial class MainWindow : Window
     /// DIFFTTS_SNAPSHOT_THEME=light|dark and DIFFTTS_SNAPSHOT_SELECT=&lt;line index&gt; set the theme and the selected line first.
     /// DIFFTTS_SNAPSHOT_EDITOR=&lt;height&gt; sets the height of the phrase editor.
     /// DIFFTTS_SNAPSHOT_RENDER=1 renders the selected line, then DIFFTTS_SNAPSHOT_PITCH=&lt;semitones&gt; changes its pitch and renders again.
+    /// DIFFTTS_SNAPSHOT_LANE=&lt;abbr&gt; shows that curve (for example tenc) in the editor's bottom lane after the render.
     /// DIFFTTS_SNAPSHOT_EDIT=1 edits the rendered line (phoneme, boundary, pitch handle) and renders it again.
     /// DIFFTTS_SNAPSHOT_CURSOR=&lt;ms&gt; and DIFFTTS_SNAPSHOT_PLAYHEAD=&lt;ms&gt; draw the editor's start cursor and playhead.
     /// DIFFTTS_SNAPSHOT_SAVE=&lt;dttsx&gt; saves the script after that.
@@ -110,6 +111,10 @@ public sealed partial class MainWindow : Window
                 toRender.PitchShift = pitch;
                 await Model.RenderLineCommand.ExecuteAsync(toRender);
             }
+        }
+        if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_LANE") is { Length: > 0 } lane)
+        {
+            EditorArea.ShowLane(lane);
         }
         if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT_EDIT") == "1" && Model.SelectedLine is { Take: { } take } edited)
         {

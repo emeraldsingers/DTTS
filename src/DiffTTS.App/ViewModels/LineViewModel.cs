@@ -164,6 +164,7 @@ public sealed partial class LineViewModel : ObservableObject
     public void SetAudio(LineAudio audio, string key, (int Steps, double Depth) defaults)
     {
         Audio = audio;
+        OnPropertyChanged(nameof(Audio));
         renderedKey = key;
         renderedDefaults = defaults;
         Status = Strings.Format("Status.Rendered", audio.Seconds);

@@ -114,6 +114,15 @@ public sealed partial class EditorPanel : UserControl
         Editor.LaneCurve = (LaneBox.SelectedItem as LaneChoice)?.Curve;
     }
 
+    /// <summary>Dev check: selects a curve in the lane picker by abbreviation.</summary>
+    public void ShowLane(string abbr)
+    {
+        if (LaneBox.ItemsSource is IEnumerable<LaneChoice> choices && choices.FirstOrDefault(c => c.Curve?.Abbr == abbr) is { } choice)
+        {
+            LaneBox.SelectedItem = choice;
+        }
+    }
+
     private void OnLanePicked(object? sender, SelectionChangedEventArgs e)
     {
         if (!laneRebuilding && LaneBox.SelectedItem is LaneChoice choice)
@@ -164,6 +173,7 @@ public sealed partial class EditorPanel : UserControl
             line.PropertyChanged -= OnLineChanged;
         }
         line = next;
+        Editor.RealCurves = null;
         needFit = true;
         if (line is not null)
         {
@@ -175,7 +185,7 @@ public sealed partial class EditorPanel : UserControl
 
     private void OnLineChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(LineViewModel.Take) or nameof(LineViewModel.PitchShift) or nameof(LineViewModel.Range))
+        if (e.PropertyName is nameof(LineViewModel.Take) or nameof(LineViewModel.Audio) or nameof(LineViewModel.PitchShift) or nameof(LineViewModel.Range))
         {
             Refresh();
         }
@@ -194,6 +204,8 @@ public sealed partial class EditorPanel : UserControl
         var prosody = line.Voice.Preset.Prosody;
         var settings = prosody.ToPitchSettings() with { CenterMidi = prosody.BaseMidi + (float)line.PitchShift, Range = (float)line.Range };
         Editor.Accent = line.Voice.Chip;
+        // Kept through edits (the audio is dropped until the next render) so the curve does not flicker.
+        Editor.RealCurves = line.Audio?.RealCurves ?? Editor.RealCurves;
         if (!ReferenceEquals(laneVoice, line.Voice))
         {
             laneVoice = line.Voice;

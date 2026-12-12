@@ -2,6 +2,9 @@ using DiffTTS.Core.DiffSinger;
 
 namespace DiffTTS.Core.Synthesis;
 
+/// <summary>Audio of one phrase and its real variance curves per frame, by curve abbreviation.</summary>
+public sealed record RenderedPhrase(float[] Samples, IReadOnlyDictionary<string, float[]> RealCurves);
+
 /// <summary>Lays a timed phrase onto the frame grid, builds pitch and renders audio.</summary>
 public static class PhraseRenderer
 {
@@ -116,7 +119,28 @@ public static class PhraseRenderer
     }
 
     public static float[] Render(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings, PitchSettings? pitchSettings = null, Func<string, SpeakerSelection>? colorSpeaker = null) =>
-        voice.Synthesizer.Render(ToFrames(timed, voice, speakers, settings, pitchSettings, colorSpeaker), settings);
+        RenderWithCurves(timed, voice, speakers, settings, pitchSettings, colorSpeaker).Samples;
+
+    /// <summary>Renders a phrase and also returns the variance values the acoustic model was fed (prediction plus the user's curve), which the editor shows as real curves.</summary>
+    public static RenderedPhrase RenderWithCurves(TimedPhrase timed, DsVoice voice, SpeakerSelection speakers, DsRenderSettings settings, PitchSettings? pitchSettings = null, Func<string, SpeakerSelection>? colorSpeaker = null)
+    {
+        var phrase = ToFrames(timed, voice, speakers, settings, pitchSettings, colorSpeaker);
+        var samples = voice.Synthesizer.Render(phrase, settings);
+        return new RenderedPhrase(samples, RealCurves(phrase, voice.Synthesizer.Acoustic.RequiredVariances));
+    }
+
+    /// <summary>Final variance values per frame by curve abbreviation, as fed to the acoustic model (OpenUtau's real curves).</summary>
+    public static IReadOnlyDictionary<string, float[]> RealCurves(DsPhrase phrase, IEnumerable<string> required)
+    {
+        var result = new Dictionary<string, float[]>();
+        foreach (var name in required.Where(phrase.PredictedVariances.ContainsKey))
+        {
+            var (abbr, userDefault) = DiffSinger.Curves.UserCurveFor(name);
+            var user = phrase.Curve(abbr, userDefault);
+            result[abbr] = [.. phrase.PredictedVariances[name].Select((p, i) => DiffSinger.Curves.ApplyVarianceDelta(abbr, p, user[i]))];
+        }
+        return result;
+    }
 
     /// <summary>
     /// One weight curve per color used by the words and phonemes: 1 over the words of that color, ramping to its neighbours' colors across the phoneme joins

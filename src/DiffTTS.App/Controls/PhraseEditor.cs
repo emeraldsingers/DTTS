@@ -324,6 +324,9 @@ public sealed class PhraseEditor : Control
     }
 
     private CurveInfo? laneCurve;
+
+    /// <summary>The variance values the last render fed to the acoustic model, per phrase and curve abbreviation; drawn under the user's curve.</summary>
+    public IReadOnlyList<IReadOnlyDictionary<string, float[]>>? RealCurves { get; set; }
     private CurveStroke? curveEdit;
 
     /// <summary>One stroke in the curve lane: the left button draws, the right button puts the curve back to its default.</summary>
@@ -545,6 +548,24 @@ public sealed class PhraseEditor : Control
         if (to > from)
         {
             context.DrawLine(new Pen(Brush("Brush.Line"), 1, dashStyle: DashStyle.Dash), new Point(from, baseline), new Point(to, baseline));
+        }
+        if (take is not null && RealCurves is { } real && view.Index < real.Count && real[view.Index].TryGetValue(curve.Abbr, out var frames))
+        {
+            var pen = new Pen(Brush("Brush.TextDim"), 1.5);
+            Point? previous = null;
+            for (var f = 0; f < frames.Length; f++)
+            {
+                if (PhraseCurves.RealPosition(curve.Abbr, frames[f]) is not { } position)
+                {
+                    break;
+                }
+                var point = new Point(X(view.StartMs + (f - DiffTTS.Core.DiffSinger.DsPhrase.HeadFrames) * take.FrameMs), LaneInnerTop + LaneInnerHeight * (1 - position));
+                if (previous is { } last && point.X >= left && last.X <= to)
+                {
+                    context.DrawLine(pen, last, point);
+                }
+                previous = point;
+            }
         }
         var points = PhraseCurves.Points(view.Timed, curve.Abbr);
         if (points.Count > 0)

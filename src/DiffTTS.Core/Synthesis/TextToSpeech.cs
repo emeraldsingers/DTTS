@@ -118,7 +118,7 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
 }
 
 /// <summary>Rendered sentences joined in one buffer; <see cref="StartsMs"/> is where each sentence's phoneme timeline (after its head padding) starts.</summary>
-public sealed record PhraseAudio(float[] Samples, IReadOnlyList<double> StartsMs);
+public sealed record PhraseAudio(float[] Samples, IReadOnlyList<double> StartsMs, IReadOnlyList<IReadOnlyDictionary<string, float[]>>? RealCurves = null);
 
 /// <summary>A loaded preset that turns text into audio, with prosody from DiffSinger models or from TTS voices.</summary>
 public sealed class TextToSpeech : IDisposable
@@ -217,8 +217,10 @@ public sealed class TextToSpeech : IDisposable
         return timed;
     }
 
-    public float[] Render(TimedPhrase timed) =>
-        PhraseRenderer.Render(timed, Voice, Preset.Speakers, Preset.Render.ToSettings(), Preset.Prosody.ToPitchSettings(), PhraseRenderer.ColorMapFor(timed, ColorSpeaker));
+    public float[] Render(TimedPhrase timed) => RenderPhrase(timed).Samples;
+
+    public RenderedPhrase RenderPhrase(TimedPhrase timed) =>
+        PhraseRenderer.RenderWithCurves(timed, Voice, Preset.Speakers, Preset.Render.ToSettings(), Preset.Prosody.ToPitchSettings(), PhraseRenderer.ColorMapFor(timed, ColorSpeaker));
 
     /// <summary>The speaker of every model for a voice color of this voice (names as in subbanks), matched like the line's own color.</summary>
     public SpeakerSelection ColorSpeaker(string name) => SpeakerMatcher.Match(Preset.Models, name).Selection;
@@ -245,6 +247,7 @@ public sealed class TextToSpeech : IDisposable
         var headMs = DsPhrase.HeadFrames * Voice.Synthesizer.FrameMs;
         var audio = new List<float>();
         var starts = new List<double>();
+        var real = new List<IReadOnlyDictionary<string, float[]>>();
         foreach (var timed in phrases)
         {
             if (audio.Count > 0)
@@ -252,9 +255,11 @@ public sealed class TextToSpeech : IDisposable
                 audio.AddRange(gap);
             }
             starts.Add(audio.Count * 1000.0 / SampleRate + headMs);
-            audio.AddRange(Render(timed));
+            var rendered = RenderPhrase(timed);
+            audio.AddRange(rendered.Samples);
+            real.Add(rendered.RealCurves);
         }
-        return new PhraseAudio([.. audio], starts);
+        return new PhraseAudio([.. audio], starts, real);
     }
 
     /// <summary>Times and renders every sentence of the text.</summary>

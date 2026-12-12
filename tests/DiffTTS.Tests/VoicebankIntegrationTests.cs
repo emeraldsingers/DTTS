@@ -84,6 +84,28 @@ public class VoicebankIntegrationTests
     }
 
     [Fact]
+    public void RealCurvesFollowTheUserCurveOnTheEmeraldTensionChannel()
+    {
+        if (Bank is null)
+        {
+            return;
+        }
+        using var voice = DsVoice.Load(DsVoiceSpec.FromOpenUtauSinger(Path.Combine(Bank, "singers/emerald")));
+        var g2p = voice.CreateG2p(LanguageProfiles.ForLanguage("ru"));
+        var layout = PhraseLayout.Build(Assert.Single(TextSplitter.Split("\u0434\u0430")), g2p);
+        var timed = new TimedPhrase(layout, [.. layout.Phonemes.Select((_, i) => i == 0 ? 0.0 : 120.0)], [.. layout.Groups.Select(_ => 60f)]);
+        var settings = new DsRenderSettings { Steps = 5 };
+        var plain = PhraseRenderer.RenderWithCurves(timed, voice, SpeakerSelection.Same(null), settings);
+        Assert.True(plain.RealCurves.ContainsKey("tenc"));
+        var drawn = PhraseEdits.DrawCurve(timed, PhraseCurves.Tension, 0, 100, timed.DurationsMs.Sum(), 100);
+        var raised = PhraseRenderer.RenderWithCurves(drawn, voice, SpeakerSelection.Same(null), settings);
+        // +100 on the user curve is +5 on the predicted tension (clamped at 10); the prediction itself is noisy, so compare the means.
+        var inside = DsPhrase.HeadFrames..^DsPhrase.TailFrames;
+        var difference = raised.RealCurves["tenc"][inside].Average() - plain.RealCurves["tenc"][inside].Average();
+        Assert.InRange(difference, 2.5f, 5.5f);
+    }
+
+    [Fact]
     public void RendersRussianTextWithDurationAndPitchModels()
     {
         if (Bank is null)

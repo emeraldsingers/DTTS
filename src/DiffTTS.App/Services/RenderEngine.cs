@@ -9,7 +9,7 @@ using Serilog;
 namespace DiffTTS.App.Services;
 
 /// <summary>Rendered audio of one line; <see cref="StartsMs"/> is where each sentence's phoneme timeline starts in it.</summary>
-public sealed record LineAudio(float[] Samples, int SampleRate, IReadOnlyList<double>? StartsMs = null)
+public sealed record LineAudio(float[] Samples, int SampleRate, IReadOnlyList<double>? StartsMs = null, IReadOnlyList<IReadOnlyDictionary<string, float[]>>? RealCurves = null)
 {
     public double Seconds => Samples.Length / (double)SampleRate;
 }
@@ -216,7 +216,7 @@ public sealed class RenderEngine : IDisposable
         var tts = Prepare(preset, line, text);
         Log.Information("Rendering \"{Text}\" with {Voice} (steps {Steps})", text, preset.Name, tts.Preset.Render.Steps);
         var audio = tts.Render([.. take.Phrases.Select(p => p.Shifted(line.PitchShift - take.PitchShift))]);
-        return new LineAudio(audio.Samples, tts.SampleRate, audio.StartsMs);
+        return new LineAudio(audio.Samples, tts.SampleRate, audio.StartsMs, audio.RealCurves);
     }));
 
     /// <summary>

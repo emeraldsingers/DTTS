@@ -22,10 +22,10 @@ public static class PhraseCurves
     public static readonly CurveInfo Voicing = new(Curves.Voicing, "Voicing", 0, 100, 100);
     public static readonly CurveInfo Tension = new(Curves.Tension, "Tension", -100, 100, 0);
 
-    /// <summary>The curves a voice takes: pitch deviation always, the rest as its acoustic model declares them (variance channels need a variance model).</summary>
+    /// <summary>The curves a voice takes, as its acoustic model declares them (pitch is edited with the handles, so pitch deviation is not offered) (variance channels need a variance model).</summary>
     public static IReadOnlyList<CurveInfo> For(DsConfig acoustic, bool hasVarianceModel)
     {
-        var list = new List<CurveInfo> { PitchDeviation };
+        var list = new List<CurveInfo>();
         if (acoustic.UseKeyShiftEmbed)
         {
             list.Add(Gender);
@@ -43,6 +43,14 @@ public static class PhraseCurves
         }
         return list;
     }
+
+    /// <summary>Position 0..1 in the lane of a real (final) variance value, like OpenUtau's real curve display; null for curves that have none.</summary>
+    public static double? RealPosition(string abbr, float value) => abbr switch
+    {
+        Curves.Energy or Curves.Breathiness or Curves.Voicing => Math.Clamp(value, -96f, 0f) / 96.0 + 1,
+        Curves.Tension => Math.Clamp(value, -10f, 10f) / 20.0 + 0.5,
+        _ => null,
+    };
 
     public static CurveInfo? Info(string abbr) => new[] { PitchDeviation, Gender, Velocity, Energy, Breathiness, Voicing, Tension }.FirstOrDefault(c => c.Abbr == abbr);
 
