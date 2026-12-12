@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <AssemblyName>difftts</AssemblyName>
+    <AssemblyName>difftts-cli</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

@@ -77,6 +77,19 @@ jobs:
         run: |
           dotnet publish src/DiffTTS.TtsHost -c Release -r ${{ matrix.rid }} --self-contained true -o out/${{ matrix.name }}/tts-host
           dotnet publish src/DiffTTS.QwenHost -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}/qwen-host
+      - name: Check the app is in the folder
+        # The app and the CLI are published into one folder. Their file names must not differ only by case: on Windows the CLI once overwrote DiffTTS.exe and the release held no window.
+        shell: bash
+        run: |
+          dir="out/${{ matrix.name }}"
+          ext=""; if [[ "${{ matrix.rid }}" == win-* ]]; then ext=".exe"; fi
+          for f in "DiffTTS$ext" DiffTTS.dll DiffTTS.deps.json DiffTTS.runtimeconfig.json "difftts-cli$ext" difftts-cli.dll; do
+            test -f "$dir/$f" || { echo "missing $dir/$f"; exit 1; }
+          done
+          # The app is far bigger than the CLI: a tiny DiffTTS.dll means it was overwritten.
+          size=$(wc -c < "$dir/DiffTTS.dll")
+          if [ "$size" -lt 150000 ]; then echo "DiffTTS.dll is only $size bytes: it is not the app"; exit 1; fi
+          ls "$dir" | grep -i '^difftts' | sort
       - name: Pack (Windows)
         if: runner.os == 'Windows'
         # 7z, because Compress-Archive cannot write archives over 2 GB.
