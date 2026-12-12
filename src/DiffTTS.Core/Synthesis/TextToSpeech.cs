@@ -218,7 +218,7 @@ public sealed class TextToSpeech : IDisposable
     }
 
     public float[] Render(TimedPhrase timed) =>
-        PhraseRenderer.Render(timed, Voice, Preset.Speakers, Preset.Render.ToSettings(), Preset.Prosody.ToPitchSettings(), timed.WordColors is null ? null : ColorSpeaker);
+        PhraseRenderer.Render(timed, Voice, Preset.Speakers, Preset.Render.ToSettings(), Preset.Prosody.ToPitchSettings(), PhraseRenderer.ColorMapFor(timed, ColorSpeaker));
 
     /// <summary>The speaker of every model for a voice color of this voice (names as in subbanks), matched like the line's own color.</summary>
     public SpeakerSelection ColorSpeaker(string name) => SpeakerMatcher.Match(Preset.Models, name).Selection;

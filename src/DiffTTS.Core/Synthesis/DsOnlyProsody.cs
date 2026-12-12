@@ -50,6 +50,17 @@ public sealed record TimedPhrase(PhraseLayout Layout, double[] DurationsMs, floa
         return WordColors is { } words && word >= 0 && word < words.Length ? words[word] : null;
     }
 
+    /// <summary>True when the phoneme's voice color was set on purpose (by phoneme or by word), as opposed to following the line's color.</summary>
+    public bool ColorIsSet(int phoneme)
+    {
+        if (PhonemeColors is { } own && phoneme < own.Length && own[phoneme] is not null)
+        {
+            return true;
+        }
+        var word = Layout.Phonemes[phoneme].WordIndex;
+        return WordColors is { } words && word >= 0 && word < words.Length && words[word] is not null;
+    }
+
     /// <summary>True when any word or phoneme has a voice color of its own.</summary>
     public bool HasColors => WordColors is not null || PhonemeColors is not null;
 

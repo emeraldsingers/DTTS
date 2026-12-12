@@ -1,4 +1,5 @@
 using DiffTTS.Core.DiffSinger;
+using DiffTTS.Core.Editing;
 using DiffTTS.Core.G2p;
 using DiffTTS.Core.Synthesis;
 using DiffTTS.Core.Text;
@@ -101,6 +102,42 @@ public class VoicebankIntegrationTests
         Assert.InRange(voicedPitch.Average(), 44, 56);
         var samples = voice.Synthesizer.Render(phrase, settings);
         Assert.Equal(phrase.TotalFrames * 512, samples.Length);
+    }
+
+    /// <summary>
+    /// The bug this guards: phoneme colors were set in the editor but the renderer only looked at word colors, so the audio never changed.
+    /// Diffusion noise makes two renders of the same input differ as much as a speaker change does, so this checks the speaker embedding the acoustic model is fed.
+    /// </summary>
+    [Fact]
+    public void PhonemeColorsReachTheSpeakerEmbeddingOfTheAcousticModel()
+    {
+        if (Bank is null)
+        {
+            return;
+        }
+        var singer = Path.Combine(Bank, "singers/emerald");
+        using var voice = DsVoice.Load(DsVoiceSpec.FromOpenUtauSinger(singer));
+        var table = DsModelFiles.Load(Path.Combine(singer, "dsconfig.yaml")).Speakers!;
+        var names = table.Names;
+        var preset = DiffTTS.Core.Voices.OpenUtauSinger.CreatePreset(singer, "color-test", names[0], "ru");
+        SpeakerSelection Speaker(string name) => DiffTTS.Core.Voices.SpeakerMatcher.Match(preset.Models, name).Selection;
+        var g2p = voice.CreateG2p(LanguageProfiles.ForLanguage("ru"));
+        var sentence = Assert.Single(TextSplitter.Split(TestText.Get("ru_privet") + "!"));
+        var plain = DsOnlyProsody.Time(PhraseLayout.Build(sentence, g2p), voice.Duration!, new DsOnlySettings { BaseMidi = 50 }, null);
+        var last = plain.Layout.Phonemes.Count - 1;
+        var colored = PhraseEdits.SetPhonemeColors(plain, [last - 1, last], names[1]);
+        var settings = new DsRenderSettings { Steps = 4 };
+
+        float[] Embedding(TimedPhrase timed) =>
+            DsSpeakers.ByFrame(table, PhraseRenderer.ToFrames(timed, voice, Speaker(names[0]), settings, null, PhraseRenderer.ColorMapFor(timed, Speaker)), ModelRole.Acoustic);
+        var before = Embedding(plain);
+        var after = Embedding(colored);
+
+        Assert.Equal(before.Length, after.Length);
+        var hidden = table.HiddenSize;
+        var frames = before.Length / hidden;
+        Assert.Equal(before[..(hidden * 10)], after[..(hidden * 10)]);
+        Assert.NotEqual(before[(hidden * (frames - 8 - 6))..(hidden * (frames - 8 - 2))], after[(hidden * (frames - 8 - 6))..(hidden * (frames - 8 - 2))]);
     }
 
     [Fact]

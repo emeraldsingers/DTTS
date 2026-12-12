@@ -45,6 +45,9 @@ public static class PhraseRenderer
         return phrase;
     }
 
+    /// <summary>The voice color lookup the renderer needs, or null when no word or phoneme of the phrase has a color of its own (the renderer then skips color mixing).</summary>
+    public static Func<string, SpeakerSelection>? ColorMapFor(TimedPhrase timed, Func<string, SpeakerSelection> colorSpeaker) => timed.HasColors ? colorSpeaker : null;
+
     /// <summary>Frames of the head, of layout phonemes 1..n-1 and of the tail, as <see cref="ToFrames"/> lays them out.</summary>
     public static int[] SegmentFrames(TimedPhrase timed, double frameMs) =>
         DsTimeline.DurationsMsToFrames([DsPhrase.HeadFrames * frameMs, .. timed.DurationsMs.Skip(1), DsPhrase.TailFrames * frameMs], frameMs);

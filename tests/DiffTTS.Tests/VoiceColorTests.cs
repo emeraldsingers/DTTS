@@ -196,4 +196,31 @@ public class VoiceColorTests
         Assert.True(rows[33][1] < 0.01f);
         Assert.True(rows[43][1] > 0.99f);
     }
+
+    [Fact]
+    public void ResettingPhonemeColorsFallsBackToTheWordAndTheLineAndColorIsSetTellsThemApart()
+    {
+        var (timed, _) = Phrase();
+        var word = PhraseEdits.SetWordColor(timed, 1, "power");
+        var own = PhraseEdits.SetPhonemeColors(word, [3], "soft");
+        Assert.Equal("soft", own.ColorOf(3));
+        Assert.True(own.ColorIsSet(3));
+        Assert.False(own.ColorIsSet(1));
+
+        var back = PhraseEdits.ResetPhonemeColors(own, [3]);
+        Assert.Equal("power", back.ColorOf(3));
+        Assert.Null(back.PhonemeColors);
+        Assert.Null(PhraseEdits.ResetPhonemeColors(timed, [1, 2]).PhonemeColors);
+    }
+
+    [Fact]
+    public void TheRendererOnlyGetsAColorLookupWhenSomethingHasAColor()
+    {
+        var (timed, _) = Phrase();
+        Func<string, SpeakerSelection> lookup = n => new SpeakerSelection(n);
+        Assert.Null(PhraseRenderer.ColorMapFor(timed, lookup));
+        // A phoneme color alone must switch color mixing on (it was ignored once: only word colors counted).
+        Assert.Same(lookup, PhraseRenderer.ColorMapFor(PhraseEdits.SetPhonemeColors(timed, [2], "soft"), lookup));
+        Assert.Same(lookup, PhraseRenderer.ColorMapFor(PhraseEdits.SetWordColor(timed, 0, "soft"), lookup));
+    }
 }

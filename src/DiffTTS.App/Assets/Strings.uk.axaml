@@ -155,7 +155,7 @@
   <x:String x:Key="Dialog.Wav">WAV</x:String>
   <x:String x:Key="Dialog.Ustx">Проєкт OpenUtau (.ustx)</x:String>
   <x:String x:Key="Dialog.PickSinger">Тека співака DiffSinger (з character.yaml і dsconfig.yaml)</x:String>
-  <x:String x:Key="Editor.Hint">Ctrl + колесо — масштаб, колесо — прокрутка, подвійний клік по фонемі чи слову — правка, ручки внизу — висота, у смузі кольору тягніть точку фонеми вгору-вниз, щоб вибрати колір голосу, Shift — позначити кілька точок</x:String>
+  <x:String x:Key="Editor.Hint">Ctrl + колесо — масштаб, колесо — прокрутка, подвійний клік по фонемі чи слову — правка, ручки внизу — висота. Смуга кольору: клік або протяжка по фонемах ставить колір голосу за висотою курсора, Shift — один колір на всі фонеми протяжки, права кнопка — скинути</x:String>
   <x:String x:Key="Editor.ZoomIn">Наблизити</x:String>
   <x:String x:Key="Editor.ZoomOut">Віддалити</x:String>
   <x:String x:Key="Editor.ZoomFit">Вписати весь рядок</x:String>

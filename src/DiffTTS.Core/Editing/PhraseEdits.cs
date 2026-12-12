@@ -193,6 +193,21 @@ public static class PhraseEdits
         return timed with { PhonemeColors = colors.All(c => c is null) ? null : colors };
     }
 
+    /// <summary>Takes the phonemes' own voice colors away: they follow their word's color, or the line's (the right button in the color canvas).</summary>
+    public static TimedPhrase ResetPhonemeColors(TimedPhrase timed, IEnumerable<int> indexes)
+    {
+        if (timed.PhonemeColors is not { } own)
+        {
+            return timed;
+        }
+        var colors = own.ToArray();
+        foreach (var index in indexes.Where(i => i >= 0 && i < colors.Length))
+        {
+            colors[index] = null;
+        }
+        return timed with { PhonemeColors = colors.All(c => c is null) ? null : colors };
+    }
+
     /// <summary>Carries per-phoneme colors over a change of one word's phonemes: phonemes before it keep their place, later ones move by <paramref name="shift"/>, the word's own start over.</summary>
     private static string?[]? RemapPhonemeColors(string?[]? old, List<int> newIndexes, int firstOld, int shift, int count)
     {

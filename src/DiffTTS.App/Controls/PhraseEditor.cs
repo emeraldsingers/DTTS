@@ -18,8 +18,8 @@ public sealed class PhraseEditor : Control
     private const double RulerHeight = 22;
     private const double WordsHeight = 26;
     private const double PhonemesHeight = 32;
-    private const double ColorRowHeight = 15;
-    private const double ColorPointRadius = 5;
+    private const double ColorRowHeight = 18;
+    private const double ColorCircleRadius = 4.5;
     private const double ColorTop = RulerHeight + WordsHeight + PhonemesHeight;
     private const double GrabPixels = 5;
     private const double HandleRadius = 5.5;
@@ -43,8 +43,6 @@ public sealed class PhraseEditor : Control
         None,
         Boundary,
         Pitch,
-        ColorMove,
-        ColorSweep,
     }
 
     private LineTake? take;
@@ -65,9 +63,7 @@ public sealed class PhraseEditor : Control
     private TimedPhrase? dragOrigin;
     private (int Phrase, int Index)? selected;
     private (int Phrase, int Index)? hover;
-    private readonly HashSet<(int Phrase, int Index)> colorSelection = [];
-    private List<TimedPhrase> colorOrigin = [];
-    private (int Phrase, int Index) sweepAnchor;
+    private ColorEdit? colorEdit;
     private Dictionary<string, IBrush> brushes = [];
     private bool notifying;
 
@@ -148,10 +144,6 @@ public sealed class PhraseEditor : Control
     /// <summary>Shows a take. <paramref name="groupShift"/> moves the group tones to the line's current pitch shift.</summary>
     public void SetTake(LineTake? value, PitchSettings pitchSettings, float shift)
     {
-        if (!notifying)
-        {
-            colorSelection.Clear();
-        }
         if (notifying)
         {
             // The owner is answering an edit made here; this control already shows it.
@@ -275,7 +267,7 @@ public sealed class PhraseEditor : Control
     private double DsHeadTailMs() => take is null ? 0 : DiffTTS.Core.DiffSinger.DsPhrase.TailFrames * take.FrameMs;
 
     /// <summary>The color canvas has a row for the line's own color and one for every voice color.</summary>
-    private double ColorHeight => (1 + Math.Max(1, VoiceColors.Count)) * ColorRowHeight + 4;
+    private double ColorHeight => ColorOptionCount * ColorRowHeight + 4;
 
     private double PitchTop => ColorTop + ColorHeight + 6;
 
@@ -389,68 +381,91 @@ public sealed class PhraseEditor : Control
         }
     }
 
-    /// <summary>Row of a voice color in the canvas: 0 is the line's own color, then one row per voice color.</summary>
-    private int ColorRowOf(string? key)
+    /// <summary>
+    /// Voice color canvas, the way OpenUtau draws an options expression (ExpressionCanvas, UExpressionType.Options): every phoneme has a column of circles
+    /// at its start, one per option (the line's own color first, at the bottom, then every voice color). The phoneme's option is a ring, with a dot when it was set
+    /// on purpose; the other options are faint rings. The option names sit in boxes at the left.
+    /// </summary>
+    private void DrawColors(DrawingContext context, PhraseView view, double left, double right)
+    {
+        var options = ColorOptionCount;
+        var top = ColorTop + 2;
+        if (view.Index == 0)
+        {
+            for (var i = 0; i < options; i++)
+            {
+                var label = Text(ColorOptionLabel(i), 12, Brush("Brush.Text"));
+                var y = Math.Round(OptionY(i) - label.Height / 2);
+                context.DrawRectangle(Brush("Brush.Bg1"), new Pen(Brush("Brush.Line"), 1), new Rect(ViewX + 8, y - 0.5, label.Width + 8, label.Height + 2), 4, 4);
+                context.DrawText(label, new Point(ViewX + 12, y));
+            }
+        }
+        var faint = new Pen(Brush("Brush.Line"), 1);
+        var ring = new Pen(Brush("Brush.TextDim"), 1);
+        var layout = view.Timed.Layout;
+        for (var j = 1; j < layout.Phonemes.Count; j++)
+        {
+            var x0 = X(view.Begin[j]);
+            if (layout.Phonemes[j].IsPause || x0 < left || x0 > right)
+            {
+                continue;
+            }
+            context.DrawLine(faint, new Point(Math.Round(x0) + 0.5, top), new Point(Math.Round(x0) + 0.5, top + options * ColorRowHeight));
+            var key = view.Timed.ColorOf(j);
+            var chosen = OptionOf(key);
+            var isSet = view.Timed.ColorIsSet(j);
+            for (var i = 0; i < options; i++)
+            {
+                var center = new Point(x0 + 4.5, OptionY(i));
+                if (i != chosen)
+                {
+                    context.DrawEllipse(null, ring, center, ColorCircleRadius, ColorCircleRadius);
+                    continue;
+                }
+                if (isSet)
+                {
+                    context.DrawEllipse(key is null ? Brush("Brush.Accent") : ColorBrush(key), null, center, 2.5, 2.5);
+                }
+                context.DrawEllipse(null, new Pen(Brush("Brush.Accent"), 3), center, ColorCircleRadius, ColorCircleRadius);
+            }
+        }
+        if (colorEdit is { Tip: { } tip } && view.Index == 0)
+        {
+            var text = Text(tip, 12, Brush("Brush.Text"));
+            var at = new Point(Math.Min(colorEdit.Last.X + 14, Bounds.Width - text.Width - 12), Math.Max(top, colorEdit.Last.Y - text.Height - 8));
+            context.DrawRectangle(Brush("Brush.Bg2"), new Pen(Brush("Brush.Accent"), 1), new Rect(at.X - 4, at.Y - 1, text.Width + 8, text.Height + 2), 4, 4);
+            context.DrawText(text, at);
+        }
+    }
+
+    /// <summary>The line's own color and the voice colors; option 0 is the line's.</summary>
+    private int ColorOptionCount => 1 + VoiceColors.Count;
+
+    private string ColorOptionLabel(int option) => option == 0 ? Strings.Get("Editor.LineColor") : VoiceColors[option - 1].Label;
+
+    private string? ColorKeyOf(int option) => option <= 0 || option > VoiceColors.Count ? null : VoiceColors[option - 1].Key;
+
+    private int OptionOf(string? key)
     {
         var index = key is null ? -1 : VoiceColors.ToList().FindIndex(c => c.Key == key);
         return index + 1;
     }
 
-    private static double ColorRowY(int row) => ColorTop + 2 + (row + 0.5) * ColorRowHeight;
+    /// <summary>Options are stacked from the bottom: option 0 is the lowest row.</summary>
+    private double OptionY(int option) => ColorTop + 2 + (ColorOptionCount - 1 - option + 0.5) * ColorRowHeight;
 
-    private string? ColorOfRow(int row) => row <= 0 || row > VoiceColors.Count ? null : VoiceColors[row - 1].Key;
+    /// <summary>The option under a y, like OpenUtau: the lane is cut into equal rows.</summary>
+    private int OptionAt(double y) => Math.Clamp((int)Math.Floor((1 - (y - ColorTop - 2) / (ColorOptionCount * ColorRowHeight)) * ColorOptionCount), 0, ColorOptionCount - 1);
 
-    private double ColorPointX(PhraseView view, int phoneme) => X(view.Begin[phoneme] + view.Timed.DurationsMs[phoneme] / 2);
-
-    /// <summary>
-    /// Voice color canvas (CLR, as in OpenUtau's expression lane): every phoneme has a point, and the row of the point is its voice color.
-    /// Drag a point (or Shift-selected points) up and down to change the color; a click in a row sets the phoneme under it.
-    /// </summary>
-    private void DrawColors(DrawingContext context, PhraseView view, double left, double right)
+    /// <summary>State of one stroke in the color canvas (OpenUtau's ExpSetValueState and ExpResetValueState).</summary>
+    private sealed class ColorEdit(bool reset, bool shift, Point start)
     {
-        var layout = view.Timed.Layout;
-        var rows = 1 + Math.Max(1, VoiceColors.Count);
-        if (view.Index == 0)
-        {
-            for (var r = 0; r < rows; r++)
-            {
-                var band = new Rect(0, ColorTop + 2 + r * ColorRowHeight, Bounds.Width, ColorRowHeight);
-                if (r % 2 == 0)
-                {
-                    context.FillRectangle(Brush("Brush.Bg1"), band);
-                }
-                var label = r == 0 ? Strings.Get("Editor.LineColor") : VoiceColors[r - 1].Label;
-                context.DrawText(Text(label, 10, Brush("Brush.TextDim")), new Point(ViewX + 4, band.Y + 1));
-            }
-        }
-        var line = new Pen(Brush("Brush.TextDim"), 1);
-        Point? previous = null;
-        for (var i = 1; i < layout.Phonemes.Count; i++)
-        {
-            if (layout.Phonemes[i].IsPause)
-            {
-                previous = null;
-                continue;
-            }
-            var center = new Point(ColorPointX(view, i), ColorRowY(ColorRowOf(view.Timed.ColorOf(i))));
-            if (previous is { } last && center.X >= left && last.X <= right)
-            {
-                context.DrawLine(line, last, center);
-            }
-            previous = center;
-        }
-        for (var i = 1; i < layout.Phonemes.Count; i++)
-        {
-            var x = ColorPointX(view, i);
-            if (layout.Phonemes[i].IsPause || x < left || x > right)
-            {
-                continue;
-            }
-            var key = view.Timed.ColorOf(i);
-            var center = new Point(x, ColorRowY(ColorRowOf(key)));
-            var picked = colorSelection.Contains((view.Index, i));
-            context.DrawEllipse(key is null ? Brush("Brush.Bg0") : ColorBrush(key), new Pen(picked ? Brush("Brush.Accent") : key is null ? Brush("Brush.TextDim") : Brush("Brush.Text"), picked ? 2.5 : 1.2), center, ColorPointRadius, ColorPointRadius);
-        }
+        public bool Reset { get; } = reset;
+        public bool Shift { get; set; } = shift;
+        public bool ShiftWas { get; set; }
+        public int StartOption { get; set; }
+        public Point Last { get; set; } = start;
+        public string? Tip { get; set; }
     }
 
     private (double Left, double Right)? WordBounds(PhraseView view, int word)
@@ -708,12 +723,24 @@ public sealed class PhraseEditor : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (take is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        var buttons = e.GetCurrentPoint(this).Properties;
+        if (take is null || !(buttons.IsLeftButtonPressed || buttons.IsRightButtonPressed))
         {
             return;
         }
         Focus();
         var p = e.GetPosition(this);
+        if (p.Y >= ColorTop && p.Y < ColorTop + ColorHeight)
+        {
+            colorEdit = new ColorEdit(buttons.IsRightButtonPressed, e.KeyModifiers == KeyModifiers.Shift, p);
+            e.Pointer.Capture(this);
+            UpdateColors(p, colorEdit.Shift);
+            return;
+        }
+        if (!buttons.IsLeftButtonPressed)
+        {
+            return;
+        }
         if (p.Y < RulerHeight)
         {
             CursorMs = Math.Max(0, p.X / ppms);
@@ -744,11 +771,6 @@ public sealed class PhraseEditor : Control
             InvalidateVisual();
             return;
         }
-        if (p.Y < ColorTop + ColorHeight)
-        {
-            PressColors(p, e);
-            return;
-        }
         if (HandleAt(p) is { } handle)
         {
             if (e.ClickCount == 2)
@@ -760,54 +782,46 @@ public sealed class PhraseEditor : Control
         }
     }
 
-    private void PressColors(Point p, PointerPressedEventArgs e)
+    /// <summary>
+    /// A stroke over the color canvas. Every phoneme between the last and the current pointer position takes the option at the pointer's height there;
+    /// with Shift held the option under the pointer when Shift went down is kept, so a horizontal drag paints one color over many phonemes.
+    /// The right button puts the phonemes back to the default.
+    /// </summary>
+    private void UpdateColors(Point p, bool shift)
     {
-        if (PhonemeAt(p) is not { } hit || views[hit.Phrase].Timed.Layout.Phonemes[hit.Index].IsPause)
+        if (colorEdit is not { } edit)
         {
-            colorSelection.Clear();
-            InvalidateVisual();
             return;
         }
-        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        if (shift)
+        edit.Shift = shift;
+        if (edit.Shift != edit.ShiftWas)
         {
-            // Shift selects without changing anything: click toggles a point, dragging sweeps over a range.
-            if (!colorSelection.Add(hit))
-            {
-                colorSelection.Remove(hit);
-            }
-            sweepAnchor = hit;
-            drag = DragKind.ColorSweep;
-            e.Pointer.Capture(this);
-            InvalidateVisual();
-            return;
+            edit.StartOption = OptionAt(p.Y);
         }
-        if (!colorSelection.Contains(hit))
-        {
-            colorSelection.Clear();
-            colorSelection.Add(hit);
-        }
-        colorOrigin = [.. phrases];
-        drag = DragKind.ColorMove;
-        e.Pointer.Capture(this);
-        MoveColors(p);
-    }
-
-    /// <summary>Puts every selected point on the row under the pointer.</summary>
-    private void MoveColors(Point p)
-    {
-        var row = Math.Clamp((int)Math.Floor((p.Y - ColorTop - 2) / ColorRowHeight), 0, VoiceColors.Count);
-        var color = ColorOfRow(row);
+        var (a, b) = edit.Last.X <= p.X ? (edit.Last, p) : (p, edit.Last);
         var changed = false;
-        foreach (var group in colorSelection.GroupBy(c => c.Phrase))
+        foreach (var view in views)
         {
-            var edited = PhraseEdits.SetPhonemeColors(colorOrigin[group.Key], group.Select(c => c.Index), color);
-            if (!(edited.PhonemeColors ?? []).SequenceEqual(phrases[group.Key].PhonemeColors ?? []))
+            var edited = view.Timed;
+            for (var j = 1; j < view.Timed.Layout.Phonemes.Count; j++)
             {
-                phrases[group.Key] = edited;
+                if (view.Timed.Layout.Phonemes[j].IsPause || X(view.Begin[j] + view.Timed.DurationsMs[j]) < a.X || X(view.Begin[j]) > b.X)
+                {
+                    continue;
+                }
+                var y = Math.Abs(b.X - a.X) < 1e-6 ? b.Y : a.Y + (b.Y - a.Y) * (X(view.Begin[j]) - a.X) / (b.X - a.X);
+                var option = edit.Shift ? edit.StartOption : OptionAt(y);
+                edited = edit.Reset ? PhraseEdits.ResetPhonemeColors(edited, [j]) : PhraseEdits.SetPhonemeColors(edited, [j], ColorKeyOf(option));
+            }
+            if (!(edited.PhonemeColors ?? []).SequenceEqual(view.Timed.PhonemeColors ?? []))
+            {
+                phrases[view.Index] = edited;
                 changed = true;
             }
         }
+        edit.Tip = edit.Reset ? ColorOptionLabel(0) : ColorOptionLabel(edit.Shift ? edit.StartOption : OptionAt(p.Y));
+        edit.ShiftWas = edit.Shift;
+        edit.Last = p;
         if (changed)
         {
             Rebuild(rescale: false);
@@ -816,35 +830,6 @@ public sealed class PhraseEditor : Control
         else
         {
             InvalidateVisual();
-        }
-    }
-
-    private void SweepColors(Point p)
-    {
-        if (PhonemeAt(p) is not { } over || over.Phrase != sweepAnchor.Phrase)
-        {
-            return;
-        }
-        var (from, to) = (Math.Min(sweepAnchor.Index, over.Index), Math.Max(sweepAnchor.Index, over.Index));
-        var layout = views[over.Phrase].Timed.Layout;
-        for (var i = from; i <= to; i++)
-        {
-            if (!layout.Phonemes[i].IsPause)
-            {
-                colorSelection.Add((over.Phrase, i));
-            }
-        }
-        InvalidateVisual();
-    }
-
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        base.OnKeyDown(e);
-        if (e.Key == Key.Escape && colorSelection.Count > 0)
-        {
-            colorSelection.Clear();
-            InvalidateVisual();
-            e.Handled = true;
         }
     }
 
@@ -874,14 +859,9 @@ public sealed class PhraseEditor : Control
             Apply(dragPhrase, edited);
             return;
         }
-        if (drag == DragKind.ColorMove)
+        if (colorEdit is not null)
         {
-            MoveColors(p);
-            return;
-        }
-        if (drag == DragKind.ColorSweep)
-        {
-            SweepColors(p);
+            UpdateColors(p, e.KeyModifiers == KeyModifiers.Shift);
             return;
         }
         if (drag == DragKind.Pitch && dragOrigin is not null)
@@ -902,22 +882,25 @@ public sealed class PhraseEditor : Control
         }
         Cursor = new Cursor(p.Y >= RulerHeight + WordsHeight && p.Y < RulerHeight + WordsHeight + PhonemesHeight && BoundaryAt(p) is not null ? StandardCursorType.SizeWestEast
             : p.Y >= PitchTop - 6 && HandleAt(p) is not null ? StandardCursorType.SizeNorthSouth
-            : p.Y >= ColorTop && p.Y < ColorTop + ColorHeight && PhonemeAt(p) is not null ? StandardCursorType.SizeNorthSouth : StandardCursorType.Arrow);
+            : p.Y >= ColorTop && p.Y < ColorTop + ColorHeight && PhonemeAt(p) is not null ? StandardCursorType.Hand : StandardCursorType.Arrow);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (colorEdit is not null)
+        {
+            colorEdit = null;
+            e.Pointer.Capture(null);
+            InvalidateVisual();
+            return;
+        }
         if (drag != DragKind.None)
         {
-            var wasColor = drag is DragKind.ColorMove or DragKind.ColorSweep;
             drag = DragKind.None;
             dragOrigin = null;
             e.Pointer.Capture(null);
-            if (!wasColor)
-            {
-                Rebuild(rescale: true, expandOnly: true);
-            }
+            Rebuild(rescale: true, expandOnly: true);
         }
     }
 

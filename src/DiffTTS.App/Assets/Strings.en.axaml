@@ -155,7 +155,7 @@
   <x:String x:Key="Dialog.Wav">WAV</x:String>
   <x:String x:Key="Dialog.Ustx">OpenUtau project (.ustx)</x:String>
   <x:String x:Key="Dialog.PickSinger">DiffSinger singer folder (with character.yaml and dsconfig.yaml)</x:String>
-  <x:String x:Key="Editor.Hint">Ctrl + wheel zooms, wheel scrolls, double click a phoneme or word to edit, handles below set pitch, in the color lane drag a phoneme's point up or down to pick its voice color, Shift selects several points</x:String>
+  <x:String x:Key="Editor.Hint">Ctrl + wheel zooms, wheel scrolls, double click a phoneme or word to edit, handles below set pitch. Color lane: click or drag over phonemes to set the voice color at the pointer's height, Shift keeps one color for every phoneme of the drag, right button resets</x:String>
   <x:String x:Key="Editor.ZoomIn">Zoom in</x:String>
   <x:String x:Key="Editor.ZoomOut">Zoom out</x:String>
   <x:String x:Key="Editor.ZoomFit">Fit the whole line</x:String>
