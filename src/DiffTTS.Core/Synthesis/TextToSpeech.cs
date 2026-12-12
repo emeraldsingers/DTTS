@@ -241,8 +241,9 @@ public sealed class TextToSpeech : IDisposable
     }
 
     /// <summary>Renders timed sentences and joins them with the preset's sentence pause.</summary>
-    public PhraseAudio Render(IReadOnlyList<TimedPhrase> phrases)
+    public PhraseAudio Render(IReadOnlyList<TimedPhrase> phrases, Func<TimedPhrase, RenderedPhrase>? render = null)
     {
+        render ??= RenderPhrase;
         var gap = new float[(int)(SampleRate * Preset.Prosody.SentencePauseMs / 1000)];
         var headMs = DsPhrase.HeadFrames * Voice.Synthesizer.FrameMs;
         var audio = new List<float>();
@@ -255,7 +256,7 @@ public sealed class TextToSpeech : IDisposable
                 audio.AddRange(gap);
             }
             starts.Add(audio.Count * 1000.0 / SampleRate + headMs);
-            var rendered = RenderPhrase(timed);
+            var rendered = render(timed);
             audio.AddRange(rendered.Samples);
             real.Add(rendered.RealCurves);
         }

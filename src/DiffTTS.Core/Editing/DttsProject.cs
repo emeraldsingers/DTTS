@@ -24,6 +24,11 @@ public sealed record ProjectPhrase(IReadOnlyList<ProjectWord> Words, char EndMar
         timed.PhonemeColors,
         timed.Curves is null ? null : new Dictionary<string, CurvePoint[]>(timed.Curves));
 
+    /// <summary>A hash of everything in the phrase that decides its audio, used to reuse a render when only other phrases changed.</summary>
+    public string Key() => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(this, KeyOptions)));
+
+    private static readonly JsonSerializerOptions KeyOptions = new(VoicePreset.JsonOptions) { NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
+
     public TimedPhrase ToTimed(G2pSet g2p)
     {
         var layout = PhraseLayout.FromWords([.. Words.Select(w => new LaidWord(w.Text, w.Kind, w.Phonemes, [], w.Lang, w.Reading))], g2p, EndMark);

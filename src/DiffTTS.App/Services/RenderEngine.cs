@@ -194,6 +194,9 @@ public sealed class RenderEngine : IDisposable
         voices.Clear();
     }
 
+    private readonly Dictionary<string, RenderedPhrase> phraseCache = [];
+    private readonly Queue<string> phraseOrder = new();
+
     private LineTake TimeOnce(VoicePreset preset, LineSettings line, string text)
     {
         var tts = Prepare(preset, line, text);
@@ -215,7 +218,27 @@ public sealed class RenderEngine : IDisposable
     {
         var tts = Prepare(preset, line, text);
         Log.Information("Rendering \"{Text}\" with {Voice} (steps {Steps})", text, preset.Name, tts.Preset.Render.Steps);
-        var audio = tts.Render([.. take.Phrases.Select(p => p.Shifted(line.PitchShift - take.PitchShift))]);
+        // Only phrases that changed are rendered again: DiffSinger's diffusion and variance prediction are random, so rendering the others anew would change them too.
+        var context = System.Text.Json.JsonSerializer.Serialize(new { preset.Name, Render = tts.Preset.Render, Line = line with { Volume = 1, PauseAfterMs = 0 } }, Core.Voices.VoicePreset.JsonOptions);
+        var audio = tts.Render([.. take.Phrases.Select(p => p.Shifted(line.PitchShift - take.PitchShift))], timed =>
+        {
+            var key = context + ProjectPhrase.From(timed).Key();
+            if (phraseCache.TryGetValue(key, out var rendered))
+            {
+                Log.Information("Reused the render of an unchanged phrase");
+            }
+            else
+            {
+                rendered = tts.RenderPhrase(timed);
+                phraseCache[key] = rendered;
+                phraseOrder.Enqueue(key);
+                while (phraseOrder.Count > 48)
+                {
+                    phraseCache.Remove(phraseOrder.Dequeue());
+                }
+            }
+            return rendered;
+        });
         return new LineAudio(audio.Samples, tts.SampleRate, audio.StartsMs, audio.RealCurves);
     }));
 
