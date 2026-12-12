@@ -18,7 +18,7 @@ public sealed record VoiceIssue(IssueSeverity Severity, string Message)
 /// <summary>Checks that the models of a preset can work together, without creating ONNX sessions.</summary>
 public static class VoiceValidator
 {
-    public static IReadOnlyList<VoiceIssue> Validate(VoicePreset preset, string? dependencyDir = null)
+    public static IReadOnlyList<VoiceIssue> Validate(VoicePreset preset, string? dependencyDir = null, string? fallbackVocoder = null)
     {
         var issues = new List<VoiceIssue>();
         void Error(string m) => issues.Add(new VoiceIssue(IssueSeverity.Error, m));
@@ -48,7 +48,7 @@ public static class VoiceValidator
 
         CheckFiles(models, Error);
         CheckFrameGrid(models, acoustic, Error);
-        CheckVocoder(preset, acoustic, dependencyDir, Error);
+        CheckVocoder(preset, acoustic, dependencyDir, fallbackVocoder, Error);
         CheckVarianceChannels(models, acoustic, Error);
         if (!models.Any(m => m.Role == ModelRole.Dur))
         {
@@ -98,9 +98,9 @@ public static class VoiceValidator
         }
     }
 
-    private static void CheckVocoder(VoicePreset preset, DsModelFiles acoustic, string? dependencyDir, Action<string> error)
+    private static void CheckVocoder(VoicePreset preset, DsModelFiles acoustic, string? dependencyDir, string? fallbackVocoder, Action<string> error)
     {
-        var path = preset.Models.Vocoder ?? DsVocoder.Locate(acoustic, dependencyDir);
+        var path = preset.Models.Vocoder ?? DsVocoder.Locate(acoustic, dependencyDir, fallbackVocoder);
         if (path is null || !File.Exists(path))
         {
             error($"No vocoder: set one in the preset (acoustic dsconfig names \"{acoustic.Config.Vocoder}\").");

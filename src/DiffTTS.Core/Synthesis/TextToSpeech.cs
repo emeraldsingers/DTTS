@@ -132,7 +132,7 @@ public sealed class TextToSpeech : IDisposable
     {
         this.preset = preset;
         this.services = services;
-        Voice = DsVoice.Load(preset.Models.ToSpec(), services?.Paths.OpenUtauDependencies);
+        Voice = DsVoice.Load(preset.Models.ToSpec(), services?.Paths.OpenUtauDependencies, services?.Paths.FallbackVocoder);
         CheckProsody(preset);
     }
 

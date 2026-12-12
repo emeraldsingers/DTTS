@@ -40,6 +40,9 @@ public sealed record ToolPaths
     /// <summary>OpenUtau Dependencies folder for named vocoders.</summary>
     public string? OpenUtauDependencies { get; init; }
 
+    /// <summary>vocoder.yaml of the vocoder used for banks that bring none (the pc_nsf_hifigan component).</summary>
+    public string? FallbackVocoder { get; init; }
+
     public static string Home => Environment.GetEnvironmentVariable("DIFFTTS_HOME") ?? AppContext.BaseDirectory;
 
     public static ToolPaths Load() => Load(Home);
@@ -74,6 +77,7 @@ public sealed record ToolPaths
             TtsModels = [.. TtsModels.Select(p => Full(p)!)],
             AlignerTables = Full(AlignerTables) ?? Path.Combine(AppContext.BaseDirectory, "data", "aligners"),
             OpenUtauDependencies = Full(OpenUtauDependencies),
+            FallbackVocoder = Full(FallbackVocoder),
         };
     }
 }

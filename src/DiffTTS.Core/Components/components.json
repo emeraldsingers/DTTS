@@ -39,6 +39,43 @@
       ]
     },
     {
+      "id": "pc-nsf-hifigan",
+      "title": "Vocoder: PC-NSF-HiFiGAN 44.1 kHz (community)",
+      "kind": "model",
+      "group": "vocoder",
+      "description": "OpenVPI community vocoder (44.1 kHz, hop 512, 128 mel bins). Used for singers that bring no vocoder of their own and name no installed one.",
+      "license": {
+        "name": "CC BY-NC-SA 4.0",
+        "url": "https://github.com/openvpi/vocoders/releases/tag/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02",
+        "notice": "Non-commercial use only; audio made with it carries the same condition. Read NOTICE.txt in the folder before redistributing the model."
+      },
+      "target": "vocoders/pc_nsf_hifigan",
+      "steps": [
+        {
+          "type": "archive",
+          "format": "zip",
+          "stripRoot": false,
+          "files": [
+            {
+              "url": "https://github.com/openvpi/vocoders/releases/download/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02/pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.oudep",
+              "size": 52760610,
+              "sha256": "ba7d43142d41f6900c8264b5662ca7125a50feb8760bb8b9615c61a8f5e6902e"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "vocoder.yaml",
+        "pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.onnx"
+      ],
+      "settings": [
+        {
+          "field": "fallbackVocoder",
+          "path": "vocoder.yaml"
+        }
+      ]
+    },
+    {
       "id": "piper-ru-denis",
       "recommended": true,
       "title": "Piper voice: Russian, denis (medium)",

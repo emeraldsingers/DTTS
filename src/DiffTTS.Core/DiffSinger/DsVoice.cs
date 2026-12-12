@@ -46,10 +46,10 @@ public sealed class DsVoice : IDisposable
     public DsDuration? Duration { get; }
     public DsPitch? Pitch { get; }
 
-    public static DsVoice Load(DsVoiceSpec spec, string? dependencyDir = null)
+    public static DsVoice Load(DsVoiceSpec spec, string? dependencyDir = null, string? fallbackVocoder = null)
     {
         var acousticFiles = DsModelFiles.Load(spec.Acoustic);
-        var vocoderPath = spec.Vocoder ?? DsVocoder.Locate(acousticFiles, dependencyDir)
+        var vocoderPath = spec.Vocoder ?? DsVocoder.Locate(acousticFiles, dependencyDir, fallbackVocoder)
             ?? throw new FileNotFoundException($"No vocoder for {spec.Acoustic}: no dsvocoder folder and vocoder \"{acousticFiles.Config.Vocoder}\" was not found in the dependency folder.");
         var variance = spec.Variance is null ? null : new DsVariance(DsModelFiles.Load(spec.Variance));
         var synthesizer = new DsSynthesizer(new DsAcoustic(acousticFiles), new DsVocoder(vocoderPath), variance);

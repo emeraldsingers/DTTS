@@ -26,19 +26,14 @@ public sealed class DsVocoder : IDisposable
     public DsVocoderConfig Config { get; }
 
     /// <summary>Finds the vocoder of an acoustic model: a bundled dsvocoder/vocoder.yaml next to its dsconfig, else the named package under <paramref name="dependencyDir"/>.</summary>
-    public static string? Locate(DsModelFiles acoustic, string? dependencyDir)
-    {
-        var bundled = PathResolver.Resolve(acoustic.Directory, "dsvocoder/vocoder.yaml");
-        if (bundled is not null)
-        {
-            return bundled;
-        }
-        if (!string.IsNullOrEmpty(acoustic.Config.Vocoder) && dependencyDir is not null)
-        {
-            return PathResolver.Resolve(dependencyDir, Path.Combine(acoustic.Config.Vocoder, "vocoder.yaml"));
-        }
-        return null;
-    }
+    public static string? Locate(DsModelFiles acoustic, string? dependencyDir, string? fallbackYaml = null) => Pick(
+        PathResolver.Resolve(acoustic.Directory, "dsvocoder/vocoder.yaml"),
+        !string.IsNullOrEmpty(acoustic.Config.Vocoder) && dependencyDir is not null ? PathResolver.Resolve(dependencyDir, Path.Combine(acoustic.Config.Vocoder, "vocoder.yaml")) : null,
+        fallbackYaml);
+
+    /// <summary>The bundled vocoder, else the named one from the dependency folder, else the fallback (the community vocoder installed as a component) when its file exists.</summary>
+    public static string? Pick(string? bundled, string? named, string? fallbackYaml) =>
+        bundled ?? named ?? (fallbackYaml is not null && File.Exists(fallbackYaml) ? fallbackYaml : null);
 
     /// <summary>Throws when the vocoder cannot consume the acoustic model's mel spectrogram (mel_base differences are converted).</summary>
     public void CheckCompatible(DsConfig acoustic)

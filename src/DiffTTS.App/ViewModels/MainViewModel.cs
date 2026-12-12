@@ -489,7 +489,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var preset = OpenUtauSinger.CreatePreset(singerDir, name, speaker, "ru");
             var languages = DiffTTS.Core.DiffSinger.DsModelFiles.Load(preset.Models.Acoustic).Languages.Keys.ToList();
             preset = preset with { Language = languages.Count == 0 || languages.Contains("ru") ? "ru" : languages[0] };
-            var errors = VoiceValidator.Validate(preset, engine.Paths.OpenUtauDependencies).Where(i => i.Severity == IssueSeverity.Error).ToList();
+            var errors = VoiceValidator.Validate(preset, engine.Paths.OpenUtauDependencies, engine.Paths.FallbackVocoder).Where(i => i.Severity == IssueSeverity.Error).ToList();
             if (errors.Count > 0)
             {
                 Status = Strings.Format("Status.Error", string.Join("; ", errors));
