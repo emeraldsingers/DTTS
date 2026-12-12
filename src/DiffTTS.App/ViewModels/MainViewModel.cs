@@ -472,8 +472,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    public bool HasVoiceAt(string singerDir) => Voices.Any(v => string.Equals(Path.GetFullPath(SingerInfo.DirectoryOf(v.Preset)).TrimEnd('/', '\\'), Path.GetFullPath(singerDir).TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Makes a voice preset for an OpenUtau DiffSinger singer folder and adds it to the voice list.</summary>
-    public void AddVoice(string singerDir)
+    public void AddVoice(string singerDir, bool select = true)
     {
         try
         {
@@ -496,7 +498,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             store.Save(preset);
             var item = new VoiceItem(preset);
             Voices.Add(item);
-            if (SelectedLine is { } line)
+            if (select && SelectedLine is { } line)
             {
                 line.Voice = item;
             }

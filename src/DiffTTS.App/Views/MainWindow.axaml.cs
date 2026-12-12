@@ -12,6 +12,7 @@ using DiffTTS.App.Services;
 using DiffTTS.App.ViewModels;
 using DiffTTS.Core.Editing;
 using DiffTTS.Core.Text;
+using DiffTTS.Core.Voices;
 
 namespace DiffTTS.App.Views;
 
@@ -374,7 +375,24 @@ public sealed partial class MainWindow : Window
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Strings.Get("Dialog.PickSinger") });
         if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
         {
-            Model.AddVoice(path);
+            var found = await Task.Run(() => SingerScanner.Find(path));
+            var fresh = found.Where(d => !Model.HasVoiceAt(d)).ToList();
+            if (found.Count == 0)
+            {
+                Model.Status = Strings.Get("Status.NoSingersFound");
+            }
+            else if (fresh.Count == 0)
+            {
+                Model.Status = Strings.Get("Status.SingersAlreadyAdded");
+            }
+            else
+            {
+                var chosen = fresh.Count == 1 ? fresh : await new PickSingersWindow(path, fresh).ShowDialog<List<string>?>(this);
+                foreach (var dir in chosen ?? [])
+                {
+                    Model.AddVoice(dir, select: dir == chosen![^1]);
+                }
+            }
         }
         ScriptPanel.Focus();
     }

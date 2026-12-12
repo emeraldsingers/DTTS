@@ -199,4 +199,10 @@
   <x:String x:Key="Curve.brec">Придыхание</x:String>
   <x:String x:Key="Curve.voic">Озвончённость</x:String>
   <x:String x:Key="Curve.tenc">Напряжение</x:String>
+  <x:String x:Key="Dialog.PickSingersTitle">Найденные сингеры</x:String>
+  <x:String x:Key="Dialog.PickSingersHeader">Найдено сингеров: {0}. Отметь, какие добавить.</x:String>
+  <x:String x:Key="Dialog.SelectAll">Все</x:String>
+  <x:String x:Key="Dialog.SelectNone">Ни одного</x:String>
+  <x:String x:Key="Status.NoSingersFound">В папке нет сингеров DiffSinger (нужны character.yaml и dsconfig.yaml)</x:String>
+  <x:String x:Key="Status.SingersAlreadyAdded">Все найденные сингеры уже добавлены</x:String>
 </ResourceDictionary>

@@ -182,4 +182,10 @@
   <x:String x:Key="Curve.brec">Придих</x:String>
   <x:String x:Key="Curve.voic">Дзвінкість</x:String>
   <x:String x:Key="Curve.tenc">Напруга</x:String>
+  <x:String x:Key="Dialog.PickSingersTitle">Знайдені співаки</x:String>
+  <x:String x:Key="Dialog.PickSingersHeader">Знайдено співаків: {0}. Познач, яких додати.</x:String>
+  <x:String x:Key="Dialog.SelectAll">Усі</x:String>
+  <x:String x:Key="Dialog.SelectNone">Жодного</x:String>
+  <x:String x:Key="Status.NoSingersFound">У теці немає співаків DiffSinger (потрібні character.yaml і dsconfig.yaml)</x:String>
+  <x:String x:Key="Status.SingersAlreadyAdded">Усіх знайдених співаків уже додано</x:String>
 </ResourceDictionary>

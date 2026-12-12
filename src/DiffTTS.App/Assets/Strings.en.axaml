@@ -182,4 +182,10 @@
   <x:String x:Key="Curve.brec">Breathiness</x:String>
   <x:String x:Key="Curve.voic">Voicing</x:String>
   <x:String x:Key="Curve.tenc">Tension</x:String>
+  <x:String x:Key="Dialog.PickSingersTitle">Singers found</x:String>
+  <x:String x:Key="Dialog.PickSingersHeader">{0} singers found. Tick the ones to add.</x:String>
+  <x:String x:Key="Dialog.SelectAll">All</x:String>
+  <x:String x:Key="Dialog.SelectNone">None</x:String>
+  <x:String x:Key="Status.NoSingersFound">No DiffSinger singers in that folder (character.yaml and dsconfig.yaml are needed)</x:String>
+  <x:String x:Key="Status.SingersAlreadyAdded">All the singers found are already added</x:String>
 </ResourceDictionary>
