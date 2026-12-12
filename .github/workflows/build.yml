@@ -15,6 +15,9 @@ jobs:
           - { name: win-x64-cuda, rid: win-x64, os: windows-latest, provider: CUDA }
           - { name: linux-x64, rid: linux-x64, os: ubuntu-latest, provider: CUDA }
     runs-on: ${{ matrix.os }}
+    env:
+      # v1.2.3 -> 1.2.3; builds that are not from a tag get a dev version.
+      VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.0.0-dev' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -26,15 +29,70 @@ jobs:
       - name: Fetch G2P packs
         run: python -I tools/fetch_g2p.py
       - name: Publish app and CLI
+        shell: bash
         run: |
-          dotnet publish src/DiffTTS.App -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}
-          dotnet publish src/DiffTTS.Cli -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}
+          version="${VERSION#v}"
+          dotnet publish src/DiffTTS.App -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -p:Version="$version" -o out/${{ matrix.name }}
+          dotnet publish src/DiffTTS.Cli -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -p:Version="$version" -o out/${{ matrix.name }}
       - name: Publish TTS hosts
         # Separate folders: sherpa-onnx and the Qwen3-TTS package bring their own onnxruntime.
+        shell: bash
         run: |
           dotnet publish src/DiffTTS.TtsHost -c Release -r ${{ matrix.rid }} --self-contained true -o out/${{ matrix.name }}/tts-host
           dotnet publish src/DiffTTS.QwenHost -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}/qwen-host
+      - name: Pack (Windows)
+        if: runner.os == 'Windows'
+        # 7z, because Compress-Archive cannot write archives over 2 GB.
+        shell: pwsh
+        run: 7z a -tzip -mx=5 "DiffTTS-${{ env.VERSION }}-${{ matrix.name }}.zip" "./out/${{ matrix.name }}/*"
+      - name: Pack (Linux)
+        if: runner.os == 'Linux'
+        # tar keeps the execute bits of the app and the hosts.
+        run: tar -czf "DiffTTS-${{ env.VERSION }}-${{ matrix.name }}.tar.gz" -C out "${{ matrix.name }}"
       - uses: actions/upload-artifact@v4
         with:
           name: DiffTTS-${{ matrix.name }}
-          path: out/${{ matrix.name }}
+          path: |
+            DiffTTS-*.zip
+            DiffTTS-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    # Only a pushed tag makes a release; a manual run just leaves the builds as workflow artifacts.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum DiffTTS-* > SHA256SUMS.txt
+      - name: Release notes
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Which build to download
+
+          | File | For |
+          |---|---|
+          | `DiffTTS-<version>-win-x64.zip` | Windows, any GPU (DirectML) or CPU. Pick this one if unsure |
+          | `DiffTTS-<version>-win-x64-cuda.zip` | Windows with an NVIDIA GPU (CUDA 12.8 + cuDNN 9) |
+          | `DiffTTS-<version>-linux-x64.tar.gz` | Linux, NVIDIA GPU (CUDA 12.8 + cuDNN 9) or CPU |
+
+          Unpack anywhere and run `DiffTTS` (`DiffTTS.exe` on Windows). Open **Settings > Components** and press **Install recommended** to download the aligner, the pitch model and the TTS voices. Every build falls back to the CPU when the GPU cannot be used.
+
+          Checksums are in `SHA256SUMS.txt`.
+          NOTES
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          flags=()
+          # v1.2.0-beta1 and the like are marked as pre-releases.
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "DiffTTS $TAG" --notes-file notes.md --generate-notes "${flags[@]}"
