@@ -180,4 +180,14 @@
   <x:String x:Key="Editor.ColorLaneTip">Показать или скрыть полосу цвета голоса внизу. Её верхний край тянется, чтобы изменить высоту</x:String>
   <x:String x:Key="Editor.LineColor">Цвет строки</x:String>
   <x:String x:Key="Editor.Empty">Выбери строку и сделай рендер, чтобы править фонемы</x:String>
+  <x:String x:Key="Menu.File">Файл</x:String>
+  <x:String x:Key="Menu.New">Новый сценарий</x:String>
+  <x:String x:Key="Menu.Open">Открыть…</x:String>
+  <x:String x:Key="Menu.Save">Сохранить</x:String>
+  <x:String x:Key="Menu.SaveAs">Сохранить как…</x:String>
+  <x:String x:Key="Menu.Export">Экспорт</x:String>
+  <x:String x:Key="Menu.ExportMix">WAV одним файлом</x:String>
+  <x:String x:Key="Menu.ExportSeparate">WAV по строкам</x:String>
+  <x:String x:Key="Menu.ExportUstx">Проект OpenUtau (.ustx)</x:String>
+  <x:String x:Key="Dialog.PickExportFolder">Папка для WAV</x:String>
 </ResourceDictionary>

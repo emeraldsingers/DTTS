@@ -6,7 +6,7 @@
         x:Class="DiffTTS.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="avares://DiffTTS/Assets/icon.png"
-        Title="{DynamicResource App.Title}"
+        Title="{Binding WindowTitle}"
         Width="1360" Height="820" MinWidth="980" MinHeight="560">
 
   <Window.Resources>
@@ -51,24 +51,25 @@
               <TextBlock Text="{DynamicResource Tool.RenderAll}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Classes="tool" Click="OnExport" ToolTip.Tip="{DynamicResource Tool.Export}">
+          <Button Classes="tool" ToolTip.Tip="{DynamicResource Menu.File}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource Icon.Export}" />
-              <TextBlock Text="WAV" VerticalAlignment="Center" />
+              <PathIcon Data="{StaticResource Icon.Open}" />
+              <TextBlock Text="{DynamicResource Menu.File}" VerticalAlignment="Center" />
             </StackPanel>
-          </Button>
-          <Button Classes="tool" Click="OnExportUstx" ToolTip.Tip="{DynamicResource Tool.ExportUstx}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource Icon.Export}" />
-              <TextBlock Text="USTX" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <Rectangle Classes="divider" />
-          <Button Classes="tool" Click="OnOpen" ToolTip.Tip="{DynamicResource Tool.Open}">
-            <PathIcon Data="{StaticResource Icon.Open}" />
-          </Button>
-          <Button Classes="tool" Click="OnSave" ToolTip.Tip="{DynamicResource Tool.Save}">
-            <PathIcon Data="{StaticResource Icon.Save}" />
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuItem Header="{DynamicResource Menu.New}" Command="{Binding NewScriptCommand}" InputGesture="Ctrl+N" />
+                <MenuItem Header="{DynamicResource Menu.Open}" Click="OnOpen" InputGesture="Ctrl+O" />
+                <MenuItem Header="{DynamicResource Menu.Save}" Click="OnSave" InputGesture="Ctrl+S" />
+                <MenuItem Header="{DynamicResource Menu.SaveAs}" Click="OnSaveAs" InputGesture="Ctrl+Shift+S" />
+                <Separator />
+                <MenuItem Header="{DynamicResource Menu.Export}">
+                  <MenuItem Header="{DynamicResource Menu.ExportMix}" Click="OnExport" />
+                  <MenuItem Header="{DynamicResource Menu.ExportSeparate}" Click="OnExportSeparate" />
+                  <MenuItem Header="{DynamicResource Menu.ExportUstx}" Click="OnExportUstx" />
+                </MenuItem>
+              </MenuFlyout>
+            </Button.Flyout>
           </Button>
         </StackPanel>
       </DockPanel>

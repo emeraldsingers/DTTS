@@ -28,6 +28,27 @@ public sealed partial class MainWindow : Window
     /// <summary>Enter outside any input adds a line (also in an empty script); Space toggles play and pause.</summary>
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (!e.Handled && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.S or Key.O or Key.N)
+        {
+            e.Handled = true;
+            if (e.Key == Key.O)
+            {
+                OnOpen(null, new RoutedEventArgs());
+            }
+            else if (e.Key == Key.N)
+            {
+                Model.NewScriptCommand.Execute(null);
+            }
+            else if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            {
+                OnSaveAs(null, new RoutedEventArgs());
+            }
+            else
+            {
+                OnSave(null, new RoutedEventArgs());
+            }
+            return;
+        }
         if (e.Handled || e.KeyModifiers != KeyModifiers.None || FocusManager?.GetFocusedElement() is TextBox or Button or ComboBox or ComboBoxItem or ToggleButton or Slider)
         {
             return;
@@ -361,20 +382,38 @@ public sealed partial class MainWindow : Window
 
     private async void OnSave(object? sender, RoutedEventArgs e)
     {
-        var path = Model.ScriptPath;
-        if (path is null)
-        {
-            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-            {
-                DefaultExtension = DttsScript.Extension,
-                SuggestedFileName = "script" + DttsScript.Extension,
-                FileTypeChoices = [new FilePickerFileType(Strings.Get("Dialog.Script")) { Patterns = ["*" + DttsScript.Extension] }],
-            });
-            path = file?.TryGetLocalPath();
-        }
-        if (path is not null)
+        if (Model.ScriptPath is { } path)
         {
             Model.Save(path);
+        }
+        else
+        {
+            await SaveAs();
+        }
+    }
+
+    private async void OnSaveAs(object? sender, RoutedEventArgs e) => await SaveAs();
+
+    private async Task SaveAs()
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            DefaultExtension = DttsScript.Extension,
+            SuggestedFileName = Path.GetFileName(Model.ScriptPath ?? "script" + DttsScript.Extension),
+            FileTypeChoices = [new FilePickerFileType(Strings.Get("Dialog.Script")) { Patterns = ["*" + DttsScript.Extension] }],
+        });
+        if (file?.TryGetLocalPath() is { } path)
+        {
+            Model.Save(path.EndsWith(DttsScript.Extension, StringComparison.OrdinalIgnoreCase) ? path : path + DttsScript.Extension);
+        }
+    }
+
+    private async void OnExportSeparate(object? sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Strings.Get("Dialog.PickExportFolder") });
+        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
+        {
+            await Model.ExportSeparate(path);
         }
     }
 

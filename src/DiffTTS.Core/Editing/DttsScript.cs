@@ -23,7 +23,9 @@ public sealed record DttsScript
     /// <summary>Unvoiced pitch samples in saved phrases are NaN.</summary>
     private static readonly JsonSerializerOptions Options = new(VoicePreset.JsonOptions) { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
 
-    public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, Options));
+    public string ToJson() => JsonSerializer.Serialize(this, Options);
+
+    public void Save(string path) => File.WriteAllText(path, ToJson());
 
     /// <summary>Reads version 1 (lines without phrases) and 2.</summary>
     public static DttsScript Load(string path)

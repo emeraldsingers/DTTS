@@ -163,4 +163,14 @@
   <x:String x:Key="Editor.ColorLaneTip">Show or hide the voice color lane at the bottom. Drag its top edge to resize it</x:String>
   <x:String x:Key="Editor.LineColor">Line color</x:String>
   <x:String x:Key="Editor.Empty">Select a line and render it to edit phonemes</x:String>
+  <x:String x:Key="Menu.File">File</x:String>
+  <x:String x:Key="Menu.New">New script</x:String>
+  <x:String x:Key="Menu.Open">Open…</x:String>
+  <x:String x:Key="Menu.Save">Save</x:String>
+  <x:String x:Key="Menu.SaveAs">Save as…</x:String>
+  <x:String x:Key="Menu.Export">Export</x:String>
+  <x:String x:Key="Menu.ExportMix">WAV mixdown</x:String>
+  <x:String x:Key="Menu.ExportSeparate">WAV separately</x:String>
+  <x:String x:Key="Menu.ExportUstx">OpenUtau project (.ustx)</x:String>
+  <x:String x:Key="Dialog.PickExportFolder">Folder for the WAV files</x:String>
 </ResourceDictionary>

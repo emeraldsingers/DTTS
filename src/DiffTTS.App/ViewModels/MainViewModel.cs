@@ -22,6 +22,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly RenderEngine engine;
     private readonly VoicevoxController voicevox;
     private readonly ComponentManager components = ComponentManager.Default();
+    private readonly DispatcherTimer autosaveTimer;
+    private string savedJson = string.Empty;
     private double playTotal;
     private double playSkip;
     private List<(LineViewModel Line, double Start, double End)> playMap = [];
@@ -40,11 +42,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             TryOpen(last);
         }
+        else if (File.Exists(AutosavePath))
+        {
+            TryOpen(AutosavePath, remember: false);
+        }
         if (Lines.Count == 0 && Voices.Count > 0)
         {
             AddLine();
         }
         Status = Voices.Count == 0 ? Strings.Get("Status.NoVoices") : Strings.Get("Status.Ready");
+        savedJson = BuildScript().ToJson();
+        autosaveTimer = new DispatcherTimer(TimeSpan.FromSeconds(20), DispatcherPriority.Background, (_, _) => Autosave());
+        autosaveTimer.Start();
     }
 
     public ObservableCollection<VoiceItem> Voices { get; } = [];
@@ -306,6 +315,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Renders every line and writes each one to its own WAV file in <paramref name="folder"/>.</summary>
+    public async Task ExportSeparate(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var index = 1;
+        foreach (var line in Lines.Where(l => !string.IsNullOrWhiteSpace(l.Text)))
+        {
+            if (!await Render(line))
+            {
+                return;
+            }
+            var audio = line.Audio!;
+            var samples = DttsScript.Mix([(audio.Samples, audio.SampleRate, line.Settings with { PauseAfterMs = 0 })], audio.SampleRate);
+            var name = string.Concat($"{index:000}_{line.Voice.Name}_{line.Text}".Take(60).Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+            Wav.WriteMono16(Path.Combine(folder, name + ".wav"), samples, audio.SampleRate);
+            index++;
+        }
+        Status = Strings.Format("Status.Exported", folder);
+    }
+
     /// <summary>Renders the timing of every line and writes the script as an OpenUtau project.</summary>
     private async Task ExportUstx(string path)
     {
@@ -332,19 +361,66 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    private DttsScript BuildScript() => new()
+    {
+        Lines = [.. Lines.Select(l => l.SavedTake is { } take ? new ScriptLine(l.Voice.Name, l.Text, l.Settings, take.Phrases, take.PitchShift) : new ScriptLine(l.Voice.Name, l.Text, l.Settings))],
+    };
+
+    public string WindowTitle => ScriptPath is { } path ? $"{Path.GetFileNameWithoutExtension(path)} - DiffTTS" : "DiffTTS";
+
+    partial void OnScriptPathChanged(string? value) => OnPropertyChanged(nameof(WindowTitle));
+
     public void Save(string path)
     {
-        var script = new DttsScript
-        {
-            Lines = [.. Lines.Select(l => l.SavedTake is { } take ? new ScriptLine(l.Voice.Name, l.Text, l.Settings, take.Phrases, take.PitchShift) : new ScriptLine(l.Voice.Name, l.Text, l.Settings))],
-        };
+        var script = BuildScript();
         script.Save(path);
+        savedJson = script.ToJson();
         ScriptPath = path;
         UpdateSettings(Settings with { LastScript = path });
         Status = Strings.Format("Status.Saved", path);
     }
 
-    public void TryOpen(string path)
+    /// <summary>Starts an empty script.</summary>
+    [RelayCommand]
+    private void NewScript()
+    {
+        Lines.Clear();
+        ScriptPath = null;
+        UpdateSettings(Settings with { LastScript = null });
+        AddLine();
+        savedJson = BuildScript().ToJson();
+    }
+
+    private static string AutosavePath => Path.Combine(ToolPaths.Home, "autosave" + DttsScript.Extension);
+
+    /// <summary>Writes the script when it changed since the last save: into its own file, or into the autosave file while it has no name.</summary>
+    private void Autosave()
+    {
+        try
+        {
+            var script = BuildScript();
+            var json = script.ToJson();
+            if (json == savedJson || Lines.Count == 0)
+            {
+                return;
+            }
+            if (ScriptPath is { } path)
+            {
+                File.WriteAllText(path, json);
+            }
+            else
+            {
+                File.WriteAllText(AutosavePath, json);
+            }
+            savedJson = json;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(e, "Autosave failed");
+        }
+    }
+
+    public void TryOpen(string path, bool remember = true)
     {
         try
         {
@@ -376,8 +452,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 Lines.Add(line);
             }
             SelectedLine = Lines.FirstOrDefault();
-            ScriptPath = path;
-            UpdateSettings(Settings with { LastScript = path });
+            ScriptPath = remember ? path : null;
+            if (remember)
+            {
+                UpdateSettings(Settings with { LastScript = path });
+            }
+            savedJson = BuildScript().ToJson();
             Status = Strings.Format("Status.Opened", path);
         }
         catch (Exception e) when (e is IOException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException)
@@ -645,6 +725,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        Autosave();
+        autosaveTimer.Stop();
         playbackTimer.Stop();
         player.Dispose();
         engine.Dispose();
