@@ -278,6 +278,38 @@ public static class PhraseEdits
         return WithCurve(timed, curve.Abbr, kept);
     }
 
+    /// <summary>
+    /// Zeroes a curve between two times: where the curve was drawn it goes back to its default value, with a clean edge on both sides (the right button in the curve lane works like an eraser).
+    /// Nothing is drawn where the curve had no points. A curve left with nothing but default values is dropped.
+    /// </summary>
+    public static TimedPhrase EraseCurve(TimedPhrase timed, CurveInfo curve, double fromMs, double toMs)
+    {
+        var points = PhraseCurves.Points(timed, curve.Abbr);
+        if (points.Count == 0)
+        {
+            return timed;
+        }
+        var (a, b) = fromMs <= toMs ? (fromMs, toMs) : (toMs, fromMs);
+        a = Math.Max(a, points[0].Ms);
+        b = Math.Min(b, points[^1].Ms);
+        if (a > b)
+        {
+            return timed;
+        }
+        var erased = DrawCurve(timed, curve, a, curve.Default, b, curve.Default);
+        // Points at the default value at the ends of the curve say nothing, drop them; a curve of defaults only is no curve.
+        var kept = erased.Curves![curve.Abbr].ToList();
+        while (kept.Count > 0 && kept[0].Value == curve.Default)
+        {
+            kept.RemoveAt(0);
+        }
+        while (kept.Count > 0 && kept[^1].Value == curve.Default)
+        {
+            kept.RemoveAt(kept.Count - 1);
+        }
+        return WithCurve(erased, curve.Abbr, kept);
+    }
+
     /// <summary>Takes a curve's points between two times away, so the curve is at its default there (the right button in the curve lane).</summary>
     public static TimedPhrase ClearCurve(TimedPhrase timed, string abbr, double fromMs, double toMs)
     {

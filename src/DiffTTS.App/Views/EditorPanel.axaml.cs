@@ -49,8 +49,11 @@ public sealed partial class EditorPanel : UserControl
             if (Model is { } model)
             {
                 model.CursorSeconds = seconds;
-                // Moving the start cursor starts playback from it.
-                model.PlayCommand.Execute(null);
+                // The marker only moves; while something plays, playback jumps to it.
+                if (model.IsPlaying)
+                {
+                    model.PlayCommand.Execute(null);
+                }
             }
         };
         Editor.PhonemeActivated += OnPhonemeActivated;

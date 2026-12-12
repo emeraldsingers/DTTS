@@ -131,4 +131,29 @@ public class CurveTests
         Assert.Equal(100, phrase.Curves["velc"][0]);
         Assert.Equal(61, phrase.PitchMidi[12], 3);
     }
+
+    [Fact]
+    public void EraseZeroesWhereTheCurveWasDrawnInEitherDirection()
+    {
+        var (timed, _) = Phrase();
+        var curve = PhraseCurves.Tension;
+        var drawn = PhraseEdits.DrawCurve(timed, curve, 0, 60, 400, 60);
+        // The eraser passes over 150..250 ms; the argument order (right to left) makes no difference.
+        foreach (var (from, to) in new[] { (150.0, 250.0), (250.0, 150.0) })
+        {
+            var erased = PhraseEdits.EraseCurve(drawn, curve, from, to);
+            var points = PhraseCurves.Points(erased, curve.Abbr);
+            Assert.All(points.Where(p => p.Ms is >= 150 and <= 250), p => Assert.Equal(0, p.Value));
+            Assert.Equal(60, points.First(p => p.Ms < 140).Value);
+            Assert.Equal(60, points.Last(p => p.Ms > 260).Value);
+        }
+    }
+
+    [Fact]
+    public void ErasingAWholeCurveLeavesNoCurve()
+    {
+        var (timed, _) = Phrase();
+        var drawn = PhraseEdits.DrawCurve(timed, PhraseCurves.Gender, 100, 40, 200, 40);
+        Assert.Null(PhraseEdits.EraseCurve(drawn, PhraseCurves.Gender, 0, 400).Curves);
+    }
 }

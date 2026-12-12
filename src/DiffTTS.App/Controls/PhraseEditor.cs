@@ -640,7 +640,7 @@ public sealed class PhraseEditor : Control
             double YAt(double x) => Math.Abs(b.X - a.X) < 1e-6 ? b.Y : a.Y + (b.Y - a.Y) * (x - a.X) / (b.X - a.X);
             var timed = phrases[view.Index];
             var edited = edit.Reset
-                ? PhraseEdits.ClearCurve(timed, curve.Abbr, lo / ppms - view.StartMs - EraserMs, hi / ppms - view.StartMs + EraserMs)
+                ? PhraseEdits.EraseCurve(timed, curve, lo / ppms - view.StartMs - EraserMs, hi / ppms - view.StartMs + EraserMs)
                 : PhraseEdits.DrawCurve(timed, curve, lo / ppms - view.StartMs, CurveValueAt(curve, YAt(lo)), hi / ppms - view.StartMs, CurveValueAt(curve, YAt(hi)));
             if (!ReferenceEquals(edited, timed))
             {
