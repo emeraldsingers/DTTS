@@ -589,6 +589,34 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Takes a voice out of the list: its preset file is deleted (the singer's folder is not touched). Lines that used it move to the first remaining voice; with none left they are removed.</summary>
+    public void RemoveVoice(VoiceItem item)
+    {
+        try
+        {
+            store.Delete(item.Name);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Status = Strings.Format("Status.Error", e.Message);
+            return;
+        }
+        Voices.Remove(item);
+        var other = Voices.FirstOrDefault();
+        foreach (var line in Lines.Where(l => l.Voice == item).ToList())
+        {
+            if (other is null)
+            {
+                Lines.Remove(line);
+            }
+            else
+            {
+                line.Voice = other;
+            }
+        }
+        Status = Strings.Format("Status.VoiceRemoved", item.Name);
+    }
+
     public bool HasVoiceAt(string singerDir) => Voices.Any(v => string.Equals(Path.GetFullPath(SingerInfo.DirectoryOf(v.Preset)).TrimEnd('/', '\\'), Path.GetFullPath(singerDir).TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Makes a voice preset for an OpenUtau DiffSinger singer folder and adds it to the voice list.</summary>

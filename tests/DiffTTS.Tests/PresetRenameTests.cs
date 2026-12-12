@@ -36,4 +36,14 @@ public class PresetRenameTests
         store.Save(renamed);
         Assert.Equal(["Old", "Older"], store.Load("New").FormerNames);
     }
+
+    [Fact]
+    public void DeleteRemovesOnlyThePresetFile()
+    {
+        var store = new PresetStore(Directory.CreateTempSubdirectory("difftts-rename").FullName);
+        store.Save(Preset("A"));
+        Assert.True(store.Delete("A"));
+        Assert.False(store.Delete("A"));
+        Assert.Empty(store.Names());
+    }
 }

@@ -99,6 +99,7 @@
                     <Grid.ContextMenu>
                       <ContextMenu>
                         <MenuItem Header="{DynamicResource Voice.Edit}" Click="OnEditVoice" />
+                        <MenuItem Header="{DynamicResource Voice.Remove}" Click="OnRemoveVoice" />
                       </ContextMenu>
                     </Grid.ContextMenu>
                     <Border Background="{Binding Chip}" CornerRadius="2" Margin="0,6" />

@@ -370,6 +370,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnRemoveVoice(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: VoiceItem voice })
+        {
+            Model.RemoveVoice(voice);
+        }
+    }
+
     private async void OnEditVoice(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: VoiceItem voice })

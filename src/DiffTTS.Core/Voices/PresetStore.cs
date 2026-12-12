@@ -30,6 +30,18 @@ public sealed class PresetStore(string directory)
         return path;
     }
 
+    /// <summary>Deletes the preset file of a voice (the voicebank it points to is never touched). False when there was none.</summary>
+    public bool Delete(string name)
+    {
+        var path = PathFor(name);
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+        File.Delete(path);
+        return true;
+    }
+
     /// <summary>Saves the preset under its new name and removes the old file. Throws when another preset already has the new name.</summary>
     public string Rename(VoicePreset preset, string newName)
     {
