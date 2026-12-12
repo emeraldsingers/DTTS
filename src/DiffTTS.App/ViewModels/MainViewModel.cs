@@ -124,6 +124,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SelectedLine = line;
     }
 
+    /// <summary>Puts <paramref name="texts"/> in new lines right after <paramref name="after"/>, each with its voice, color, speech source and settings. Returns the last new line.</summary>
+    public LineViewModel? InsertLinesAfter(LineViewModel after, IEnumerable<string> texts)
+    {
+        var index = Lines.IndexOf(after);
+        LineViewModel? last = null;
+        foreach (var text in texts)
+        {
+            var line = new LineViewModel(after.Voice, Prosody) { Text = text };
+            line.CopySettingsFrom(after);
+            line.Color = after.Color;
+            Hook(line);
+            Lines.Insert(++index, line);
+            last = line;
+        }
+        if (last is not null)
+        {
+            SelectedLine = last;
+        }
+        return last;
+    }
+
     [RelayCommand]
     private void RemoveLine(LineViewModel? line)
     {

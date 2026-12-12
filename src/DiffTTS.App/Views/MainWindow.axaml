@@ -142,7 +142,7 @@
                         </StackPanel>
                       </Border>
                       <TextBox Grid.Column="3" Classes="inline" Text="{Binding Text}" PlaceholderText="{DynamicResource Line.Placeholder}" TextWrapping="Wrap" AcceptsReturn="False"
-                               VerticalAlignment="Center" Margin="0,4" KeyDown="OnLineKeyDown" GotFocus="OnLineFocused" />
+                               VerticalAlignment="Center" Margin="0,4" KeyDown="OnLineKeyDown" GotFocus="OnLineFocused" PastingFromClipboard="OnLinePaste" />
                       <ItemsControl Grid.Column="4" ItemsSource="{Binding LanguageBadges}" VerticalAlignment="Top" Margin="6,12,2,0">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate>

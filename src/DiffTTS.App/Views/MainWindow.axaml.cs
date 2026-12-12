@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using DiffTTS.App.Services;
 using DiffTTS.App.ViewModels;
 using DiffTTS.Core.Editing;
+using DiffTTS.Core.Text;
 
 namespace DiffTTS.App.Views;
 
@@ -199,6 +200,50 @@ public sealed partial class MainWindow : Window
             Model.RemoveLineCommand.Execute(line);
             FocusLine(Model.Lines[Math.Clamp(e.Key == Key.Back ? index - 1 : index, 0, Model.Lines.Count - 1)]);
         }
+    }
+
+    /// <summary>
+    /// A line's text box holds one row, so a paste with several rows (or one that is too long) would be cut to its first row. Instead every non-empty row becomes
+    /// a line of its own after this one, with this line's voice, color and settings; empty rows are dropped, long rows are split at sentence ends.
+    /// </summary>
+    private async void OnLinePaste(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: LineViewModel line } box)
+        {
+            return;
+        }
+        e.Handled = true;
+        string? text = null;
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard && await clipboard.TryGetDataAsync() is { } data)
+        {
+            using (data)
+            {
+                text = await data.TryGetTextAsync();
+            }
+        }
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+        var current = box.Text ?? "";
+        var start = Math.Clamp(Math.Min(box.SelectionStart, box.SelectionEnd), 0, current.Length);
+        var end = Math.Clamp(Math.Max(box.SelectionStart, box.SelectionEnd), start, current.Length);
+        var before = current[..start];
+        var after = current[end..];
+        var lines = ScriptText.NeedsSplitting(text) ? ScriptText.ToLines(text) : [text];
+        if (lines.Count == 0)
+        {
+            return;
+        }
+        if (lines.Count == 1)
+        {
+            box.Text = before + lines[0] + after;
+            box.CaretIndex = before.Length + lines[0].Length;
+            return;
+        }
+        line.Text = before + lines[0];
+        var next = Model.InsertLinesAfter(line, [.. lines.Skip(1).SkipLast(1), lines[^1] + after]);
+        FocusLine(next);
     }
 
     private void FocusLine(LineViewModel? line)
