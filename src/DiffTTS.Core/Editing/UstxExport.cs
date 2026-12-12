@@ -10,16 +10,21 @@ namespace DiffTTS.Core.Editing;
 /// <param name="SingerDir">Folder with the voice's acoustic dsconfig.yaml.</param>
 /// <param name="Color">Subbank color name of the line's voice color, or null.</param>
 /// <param name="Phonemizer">Language profile name, e.g. DiffSingerRussianPhonemizer.</param>
-public sealed record UstxLine(string SingerDir, IReadOnlyList<Subbank> Subbanks, string? Color, string Phonemizer, string Text, IReadOnlyList<TimedPhrase> Phrases, double PauseAfterMs);
+/// <param name="Pitch">Pitch settings the line is rendered with (center already includes the line's pitch shift); the pitch curve is written as PITD.</param>
+/// <param name="FrameMs">Frame length of the acoustic model.</param>
+/// <param name="PhraseGapMs">Silence between the sentences of the line.</param>
+public sealed record UstxLine(string SingerDir, IReadOnlyList<Subbank> Subbanks, string? Color, string Phonemizer, string Text, IReadOnlyList<TimedPhrase> Phrases, double PauseAfterMs, PitchSettings Pitch, double FrameMs, double PhraseGapMs = 0);
 
 /// <summary>
 /// Writes a script as an OpenUtau project (ustx 0.10, YAML). The tempo is 125 bpm, so one tick (480 per beat) is one millisecond.
-/// Each DiffSinger group (vowel onset to the next) becomes a note whose lyric is the group's phonemes as a phonetic hint.
+/// Every phoneme becomes its own note whose lyric is the phoneme as a phonetic hint ("[ru/a]"); pauses are rests.
+/// The pitch of the phrase is written as a PITD curve (cents) against the note tones, and the notes have no portamento, so the base pitch is a plain step.
 /// </summary>
 public static class UstxExport
 {
     public const double Bpm = 125;
     public const string UstxVersion = "0.10";
+    private const int PitdStepTicks = 5;
     private const string PhonemizerNamespace = "OpenUtau.Core.DiffSinger.";
 
     private static readonly ISerializer Serializer = new SerializerBuilder()
@@ -53,14 +58,22 @@ public static class UstxExport
                 tracks.Add(Track(line, singer, trackNo));
             }
             var notes = new List<object>();
+            var pitd = new List<(int X, int Y)>();
             var lineMs = 0.0;
             foreach (var phrase in line.Phrases)
             {
-                var (phraseNotes, phraseMs) = Notes(phrase, lineMs, line);
+                var (phraseNotes, phrasePitd, phraseMs) = Notes(phrase, lineMs, line);
                 notes.AddRange(phraseNotes);
-                lineMs += phraseMs;
+                pitd.AddRange(phrasePitd);
+                lineMs += phraseMs + line.PhraseGapMs;
             }
+            lineMs = Math.Max(0, lineMs - line.PhraseGapMs);
             var duration = Ticks(lineMs);
+            var curves = new List<object>();
+            if (pitd.Count > 0)
+            {
+                curves.Add(new Dictionary<string, object> { ["xs"] = pitd.Select(p => p.X).ToList(), ["ys"] = pitd.Select(p => p.Y).ToList(), ["abbr"] = "pitd" });
+            }
             parts.Add(new Dictionary<string, object>
             {
                 ["name"] = line.Text.Length > 40 ? line.Text[..40] : line.Text,
@@ -69,7 +82,7 @@ public static class UstxExport
                 ["position"] = Ticks(cursorMs),
                 ["duration"] = duration,
                 ["notes"] = notes,
-                ["curves"] = new List<object>(),
+                ["curves"] = curves,
             });
             cursorMs += lineMs + line.PauseAfterMs;
         }
@@ -110,8 +123,8 @@ public static class UstxExport
 
     private static string[] ColorNames(IReadOnlyList<Subbank> subbanks) => [.. subbanks.Select(s => s.Color).Distinct().Order(StringComparer.CurrentCulture)];
 
-    /// <summary>Notes of one phrase from the phrase start; also the phrase length in ms.</summary>
-    private static (List<object> Notes, double Ms) Notes(TimedPhrase phrase, double offsetMs, UstxLine line)
+    /// <summary>Notes and PITD points of one phrase placed <paramref name="offsetMs"/> into the line (points are in ticks of the part); also the phrase length in ms.</summary>
+    private static (List<object> Notes, List<(int X, int Y)> Pitd, double Ms) Notes(TimedPhrase phrase, double offsetMs, UstxLine line)
     {
         var layout = phrase.Layout;
         var starts = new double[layout.Phonemes.Count + 1];
@@ -119,51 +132,72 @@ public static class UstxExport
         {
             starts[i + 1] = starts[i] + phrase.DurationsMs[i];
         }
+        var curve = PhraseRenderer.PreviewPitch(phrase, line.Pitch, line.FrameMs);
+        float MidiAt(double ms)
+        {
+            var x = Math.Clamp(ms / line.FrameMs - 0.5, 0, curve.Length - 1);
+            var a = (int)Math.Floor(x);
+            var b = Math.Min(a + 1, curve.Length - 1);
+            return (float)(curve[a] + (curve[b] - curve[a]) * (x - a));
+        }
         var colors = ColorNames(line.Subbanks);
         var colorIndex = line.Color is null ? -1 : Array.IndexOf(colors, line.Color);
         var notes = new List<object>();
-        var leading = new List<int>();
-        for (var g = 0; g < layout.Groups.Count; g++)
+        var spans = new List<(double Begin, double End, int Tone)>();
+        for (var i = 1; i < layout.Phonemes.Count; i++)
         {
-            var indexes = layout.Groups[g].PhonemeIndexes;
-            var first = layout.Phonemes[indexes[0]];
-            if (first.IsPause)
+            if (layout.Phonemes[i].IsPause || phrase.DurationsMs[i] <= 0 || curve.Length == 0)
             {
-                // Consonants after a pause belong to the next vowel; the pause itself is a rest.
-                leading = [.. indexes.Skip(1)];
                 continue;
             }
-            var span = leading.Concat(indexes).ToList();
-            leading = [];
-            var begin = starts[span[0]];
-            var end = starts[span[^1] + 1];
-            var midi = phrase.GroupMidi[g];
-            var tone = (int)Math.Round(midi);
-            var note = new Dictionary<string, object>
+            var (begin, end) = (starts[i], starts[i + 1]);
+            var samples = Enumerable.Range(0, 5).Select(k => MidiAt(begin + (end - begin) * (k + 0.5) / 5)).Order().ToArray();
+            var tone = (int)Math.Round(samples[2]);
+            spans.Add((begin, end, tone));
+            notes.Add(new Dictionary<string, object>
             {
                 ["position"] = Ticks(offsetMs + begin),
                 ["duration"] = Math.Max(1, Ticks(end - begin)),
                 ["tone"] = tone,
-                ["lyric"] = "[" + string.Join(' ', span.Select(i => layout.Phonemes[i].Symbol)) + "]",
+                ["lyric"] = "[" + layout.Phonemes[i].Symbol + "]",
                 ["pitch"] = new Dictionary<string, object>
                 {
                     ["data"] = new List<object>
                     {
-                        new Dictionary<string, object> { ["x"] = -25, ["y"] = 0, ["shape"] = "io" },
-                        new Dictionary<string, object> { ["x"] = 25, ["y"] = 0, ["shape"] = "io" },
+                        new Dictionary<string, object> { ["x"] = 0, ["y"] = 0, ["shape"] = "l" },
+                        new Dictionary<string, object> { ["x"] = 1, ["y"] = 0, ["shape"] = "l" },
                     },
                     ["snap_first"] = true,
                 },
                 ["vibrato"] = new Dictionary<string, object> { ["length"] = 0, ["period"] = 175, ["depth"] = 25, ["in"] = 10, ["out"] = 10, ["shift"] = 0, ["drift"] = 0, ["vol_link"] = 0 },
-                ["tuning"] = (int)Math.Round((midi - tone) * 100),
+                ["tuning"] = 0,
                 ["phoneme_expressions"] = colors.Length > 1 && colorIndex >= 0
-                    ? Enumerable.Range(0, span.Count).Select(i => (object)new Dictionary<string, object> { ["index"] = i, ["abbr"] = "clr", ["value"] = colorIndex }).ToList()
+                    ? new List<object> { new Dictionary<string, object> { ["index"] = 0, ["abbr"] = "clr", ["value"] = colorIndex } }
                     : new List<object>(),
                 ["phoneme_overrides"] = new List<object>(),
-            };
-            notes.Add(note);
+            });
         }
-        return (notes, starts[^1]);
+        var pitd = new List<(int X, int Y)>();
+        if (spans.Count > 0)
+        {
+            var from = Ticks(offsetMs + spans[0].Begin);
+            var to = Ticks(offsetMs + spans[^1].End);
+            var span = 0;
+            for (var tick = from; tick <= to; tick += PitdStepTicks)
+            {
+                var ms = tick * 60000.0 / (480 * Bpm) - offsetMs;
+                while (span < spans.Count - 1 && ms >= spans[span].End)
+                {
+                    span++;
+                }
+                if (ms < spans[span].Begin || ms > spans[span].End)
+                {
+                    continue;
+                }
+                pitd.Add((tick, (int)Math.Round((MidiAt(ms) - spans[span].Tone) * 100)));
+            }
+        }
+        return (notes, pitd, starts[^1]);
     }
 
     /// <summary>480 ticks per beat.</summary>

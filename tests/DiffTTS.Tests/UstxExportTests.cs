@@ -32,21 +32,34 @@ public class UstxExportTests
     private static readonly Subbank[] Banks = [new("Soft", "soft"), new("Power", "power")];
 
     private static UstxLine Line(float[] midi, string? color = null, double pause = 400) =>
-        new(@"C:\OpenUtau\Singers\bank\singers\emerald", Banks, color, "DiffSingerRussianPhonemizer", "ta on", [Phrase(midi)], pause);
+        new(@"C:\OpenUtau\Singers\bank\singers\emerald", Banks, color, "DiffSingerRussianPhonemizer", "ta on", [Phrase(midi)], pause, new PitchSettings(), 10);
 
     [Fact]
-    public void NotesFollowGroupsAndPullLeadingConsonantsIn()
+    public void EveryPhonemeIsItsOwnNote()
     {
         var root = Parse(UstxExport.Build([Line([60, 62.25f, 64])], "demo"));
         var part = (Dictionary<object, object>)((List<object>)root["voice_parts"])[0];
         var notes = ((List<object>)part["notes"]).Cast<Dictionary<object, object>>().ToList();
-        Assert.Equal(2, notes.Count);
-        Assert.Equal(["0", "150"], notes.Select(n => (string)n["position"]));
-        Assert.Equal(["150", "350"], notes.Select(n => (string)n["duration"]));
-        Assert.Equal(["[t a]", "[o n]"], notes.Select(n => (string)n["lyric"]));
-        Assert.Equal(["62", "64"], notes.Select(n => (string)n["tone"]));
-        Assert.Equal("25", (string)notes[0]["tuning"]);
+        Assert.Equal(["[t]", "[a]", "[o]", "[n]"], notes.Select(n => (string)n["lyric"]));
+        Assert.Equal(["0", "50", "150", "300"], notes.Select(n => (string)n["position"]));
+        Assert.Equal(["50", "100", "150", "200"], notes.Select(n => (string)n["duration"]));
         Assert.Equal("500", (string)part["duration"]);
+    }
+
+    [Fact]
+    public void PitchIsWrittenAsPitdAgainstTheNoteTones()
+    {
+        var root = Parse(UstxExport.Build([Line([60, 62.25f, 64])], "demo"));
+        var part = (Dictionary<object, object>)((List<object>)root["voice_parts"])[0];
+        var curve = (Dictionary<object, object>)((List<object>)part["curves"])[0];
+        Assert.Equal("pitd", (string)curve["abbr"]);
+        var xs = ((List<object>)curve["xs"]).Select(x => int.Parse((string)x, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var ys = ((List<object>)curve["ys"]).Select(y => int.Parse((string)y, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal(xs.Count, ys.Count);
+        Assert.Equal(0, xs[0]);
+        Assert.Equal(500, xs[^1]);
+        Assert.All(xs.Zip(xs.Skip(1)), pair => Assert.Equal(5, pair.Second - pair.First));
+        Assert.All(ys, y => Assert.InRange(y, -250, 250));
     }
 
     [Fact]
@@ -72,8 +85,8 @@ public class UstxExportTests
         var part = (Dictionary<object, object>)((List<object>)root["voice_parts"])[0];
         var note = (Dictionary<object, object>)((List<object>)part["notes"])[0];
         var expressions = ((List<object>)note["phoneme_expressions"]).Cast<Dictionary<object, object>>().ToList();
-        Assert.Equal(2, expressions.Count);
-        Assert.All(expressions, e => Assert.Equal(("clr", "1"), ((string)e["abbr"], (string)e["value"])));
+        Assert.Single(expressions);
+        Assert.Equal(("clr", "1"), ((string)expressions[0]["abbr"], (string)expressions[0]["value"]));
         var track = (Dictionary<object, object>)((List<object>)root["tracks"])[0];
         Assert.Equal(["Power", "Soft"], ((List<object>)track["voice_color_names"]).Cast<string>());
         Assert.Equal("OpenUtau.Core.DiffSinger.DiffSingerRussianPhonemizer", (string)track["phonemizer"]);

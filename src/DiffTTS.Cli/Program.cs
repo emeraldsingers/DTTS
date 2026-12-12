@@ -248,7 +248,9 @@ static int ExportUstx(Dictionary<string, string> options, PresetStore store, Too
         var shift = line.Settings.PitchShift - line.TakePitchShift;
         var profile = DiffTTS.Core.G2p.LanguageProfiles.All.FirstOrDefault(p => p.LangCode == preset.Language) ?? DiffTTS.Core.G2p.LanguageProfiles.Generic;
         lines.Add(new DiffTTS.Core.Editing.UstxLine(singerDir, subbanks, color, profile.Name, line.Text,
-            [.. line.Phrases!.Select(p => p.ToTimed(tts.G2p).Shifted(shift))], line.Settings.PauseAfterMs));
+            [.. line.Phrases!.Select(p => p.ToTimed(tts.G2p).Shifted(shift))], line.Settings.PauseAfterMs,
+            preset.Prosody.ToPitchSettings() with { CenterMidi = preset.Prosody.BaseMidi + line.Settings.PitchShift, Range = line.Settings.Range },
+            DsModelFiles.Load(preset.Models.Acoustic).Config.FrameMs, preset.Prosody.SentencePauseMs));
     }
     if (lines.Count == 0)
     {

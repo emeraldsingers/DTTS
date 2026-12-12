@@ -283,7 +283,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var profile = DiffTTS.Core.G2p.LanguageProfiles.All.FirstOrDefault(p => p.LangCode == language) ?? DiffTTS.Core.G2p.LanguageProfiles.Generic;
             var color = subbanks.Any(b => b.Color == line.Color?.Label) ? line.Color?.Label : null;
             lines.Add(new UstxLine(SingerInfo.DirectoryOf(line.Voice.Preset), subbanks, color, profile.Name, line.Text,
-                [.. take.Phrases.Select(p => p.Shifted((float)line.PitchShift - take.PitchShift))], line.PauseAfterMs));
+                [.. take.Phrases.Select(p => p.Shifted((float)line.PitchShift - take.PitchShift))], line.PauseAfterMs,
+                line.Voice.Preset.Prosody.ToPitchSettings() with { CenterMidi = line.Voice.Preset.Prosody.BaseMidi + (float)line.PitchShift, Range = (float)line.Range }, take.FrameMs, take.GapMs));
         }
         if (lines.Count > 0)
         {
