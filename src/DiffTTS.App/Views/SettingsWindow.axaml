@@ -103,7 +103,7 @@
                   <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" />
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="dim" Text="{Binding License}" TextTrimming="CharacterEllipsis" FontSize="11" />
+                    <TextBlock Classes="dim" Text="{Binding Details}" TextTrimming="CharacterEllipsis" FontSize="11" />
                   </StackPanel>
                   <TextBlock Grid.Column="2" Classes="dim" Text="{Binding Size}" VerticalAlignment="Center" Margin="12,0" MinWidth="64" TextAlignment="Right" />
                   <ctl:LocalizedText Grid.Column="3" Key="{Binding StateKey}" VerticalAlignment="Center" MinWidth="130" />

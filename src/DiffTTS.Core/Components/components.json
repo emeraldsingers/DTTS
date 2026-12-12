@@ -82,6 +82,9 @@
       "kind": "model",
       "group": "piper",
       "description": "Piper voice packaged for sherpa-onnx; runs in the TTS host.",
+      "languages": [
+        "ru"
+      ],
       "license": {
         "name": "CC0",
         "url": "https://github.com/NabuCasa/voice-datasets",
@@ -120,6 +123,9 @@
       "kind": "model",
       "group": "piper",
       "description": "Piper voice packaged for sherpa-onnx; runs in the TTS host.",
+      "languages": [
+        "ru"
+      ],
       "license": {
         "name": "Unknown (RHVoice dataset)",
         "url": "https://github.com/RHVoice/RHVoice",
@@ -159,6 +165,9 @@
       "kind": "model",
       "group": "piper",
       "description": "Piper voice packaged for sherpa-onnx; runs in the TTS host.",
+      "languages": [
+        "en"
+      ],
       "license": {
         "name": "Blizzard 2013 Lessac license",
         "url": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html",
@@ -197,6 +206,9 @@
       "kind": "model",
       "group": "piper",
       "description": "Piper voice packaged for sherpa-onnx; runs in the TTS host.",
+      "languages": [
+        "zh"
+      ],
       "license": {
         "name": "Unknown (HuaYan_TTS dataset)",
         "url": "https://github.com/PlayVoice/HuaYan_TTS",
@@ -236,6 +248,10 @@
       "kind": "model",
       "group": "kokoro",
       "description": "Kokoro TTS packaged for sherpa-onnx (English, Chinese and more); runs in the TTS host.",
+      "languages": [
+        "en",
+        "zh"
+      ],
       "license": {
         "name": "Apache-2.0",
         "url": "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -276,6 +292,18 @@
       "kind": "model",
       "group": "qwen3-tts",
       "description": "ONNX export of Qwen3-TTS 12Hz; runs in the Qwen host (no Python). Pick one size. The files come from the Hugging Face repo elbruno/Qwen3-TTS-12Hz-0.6B-CustomVoice-ONNX.",
+      "languages": [
+        "zh",
+        "en",
+        "ja",
+        "ko",
+        "de",
+        "fr",
+        "ru",
+        "pt",
+        "es",
+        "it"
+      ],
       "license": {
         "name": "Apache-2.0",
         "url": "https://huggingface.co/elbruno/Qwen3-TTS-12Hz-0.6B-CustomVoice-ONNX",
@@ -319,6 +347,18 @@
       "kind": "model",
       "group": "qwen3-tts",
       "description": "ONNX export of Qwen3-TTS 12Hz; runs in the Qwen host (no Python). Pick one size. The files come from the Hugging Face repo elbruno/Qwen3-TTS-12Hz-1.7B-CustomVoice-ONNX.",
+      "languages": [
+        "zh",
+        "en",
+        "ja",
+        "ko",
+        "de",
+        "fr",
+        "ru",
+        "pt",
+        "es",
+        "it"
+      ],
       "license": {
         "name": "Apache-2.0",
         "url": "https://huggingface.co/elbruno/Qwen3-TTS-12Hz-1.7B-CustomVoice-ONNX",
@@ -363,6 +403,18 @@
       "kind": "model",
       "group": "qwen3-tts",
       "description": "ONNX export of Qwen3-TTS 12Hz; runs in the Qwen host (no Python). Pick one size. The files come from the Hugging Face repo elbruno/Qwen3-TTS-12Hz-0.6B-Base-ONNX.",
+      "languages": [
+        "zh",
+        "en",
+        "ja",
+        "ko",
+        "de",
+        "fr",
+        "ru",
+        "pt",
+        "es",
+        "it"
+      ],
       "license": {
         "name": "Apache-2.0",
         "url": "https://huggingface.co/elbruno/Qwen3-TTS-12Hz-0.6B-Base-ONNX",
@@ -407,6 +459,9 @@
       "kind": "engine",
       "group": "voicevox",
       "description": "Japanese speech engine used as a prosody source. Started only when a VOICEVOX voice is used and stopped afterwards.",
+      "languages": [
+        "ja"
+      ],
       "license": {
         "name": "LGPL-3.0 (engine); voices have their own terms",
         "url": "https://github.com/VOICEVOX/voicevox_engine/blob/master/LICENSE",
@@ -450,6 +505,9 @@
       "kind": "engine",
       "group": "voicevox",
       "description": "Japanese speech engine used as a prosody source. Started only when a VOICEVOX voice is used and stopped afterwards.",
+      "languages": [
+        "ja"
+      ],
       "license": {
         "name": "LGPL-3.0 (engine); voices have their own terms",
         "url": "https://github.com/VOICEVOX/voicevox_engine/blob/master/LICENSE",
@@ -499,6 +557,9 @@
       "kind": "engine",
       "group": "voicevox",
       "description": "Japanese speech engine used as a prosody source. Started only when a VOICEVOX voice is used and stopped afterwards.",
+      "languages": [
+        "ja"
+      ],
       "license": {
         "name": "LGPL-3.0 (engine); voices have their own terms",
         "url": "https://github.com/VOICEVOX/voicevox_engine/blob/master/LICENSE",
@@ -542,6 +603,9 @@
       "kind": "engine",
       "group": "voicevox",
       "description": "Japanese speech engine used as a prosody source. Started only when a VOICEVOX voice is used and stopped afterwards.",
+      "languages": [
+        "ja"
+      ],
       "license": {
         "name": "LGPL-3.0 (engine); voices have their own terms",
         "url": "https://github.com/VOICEVOX/voicevox_engine/blob/master/LICENSE",
@@ -585,6 +649,9 @@
       "kind": "engine",
       "group": "voicevox",
       "description": "Japanese speech engine used as a prosody source. Started only when a VOICEVOX voice is used and stopped afterwards.",
+      "languages": [
+        "ja"
+      ],
       "license": {
         "name": "LGPL-3.0 (engine); voices have their own terms",
         "url": "https://github.com/VOICEVOX/voicevox_engine/blob/master/LICENSE",
@@ -709,6 +776,9 @@
       "kind": "model",
       "group": "mfa",
       "description": "Acoustic model of the Montreal Forced Aligner for language ru.",
+      "languages": [
+        "ru"
+      ],
       "license": {
         "name": "CC BY 4.0",
         "url": "https://mfa-models.readthedocs.io/en/latest/acoustic/index.html",
@@ -749,6 +819,9 @@
       "kind": "model",
       "group": "mfa",
       "description": "Acoustic model of the Montreal Forced Aligner for language en.",
+      "languages": [
+        "en"
+      ],
       "license": {
         "name": "CC BY 4.0",
         "url": "https://mfa-models.readthedocs.io/en/latest/acoustic/index.html",
@@ -789,6 +862,9 @@
       "kind": "model",
       "group": "mfa",
       "description": "Acoustic model of the Montreal Forced Aligner for language ja.",
+      "languages": [
+        "ja"
+      ],
       "license": {
         "name": "CC BY 4.0",
         "url": "https://mfa-models.readthedocs.io/en/latest/acoustic/index.html",
@@ -828,6 +904,9 @@
       "kind": "model",
       "group": "mfa",
       "description": "Acoustic model of the Montreal Forced Aligner for language zh.",
+      "languages": [
+        "zh"
+      ],
       "license": {
         "name": "CC BY 4.0",
         "url": "https://mfa-models.readthedocs.io/en/latest/acoustic/index.html",
@@ -933,6 +1012,9 @@
       "kind": "model",
       "group": "silero",
       "description": "Silero v5 multilingual base model, used only as a prosody source for Russian (29 ru_* voices, it puts stress marks itself). Needs the Silero runtime. Downloaded from a Hugging Face mirror (adeshkin) of the official file at a pinned commit, checked against its sha256.",
+      "languages": [
+        "ru"
+      ],
       "license": {
         "name": "MIT (Silero cis base models)",
         "url": "https://github.com/snakers4/silero-models/blob/master/LICENSE_CIS",

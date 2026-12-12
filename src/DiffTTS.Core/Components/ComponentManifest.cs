@@ -103,6 +103,9 @@ public sealed record ComponentDef
 
     public string? Description { get; init; }
 
+    /// <summary>Language codes the model speaks or aligns (shown in the component list); empty for tools.</summary>
+    public List<string> Languages { get; init; } = [];
+
     public required ComponentLicense License { get; init; }
 
     /// <summary>Folder under the deps root. Defaults to the id.</summary>

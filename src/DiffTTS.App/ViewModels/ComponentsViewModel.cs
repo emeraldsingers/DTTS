@@ -15,6 +15,9 @@ public sealed partial class ComponentRow(ComponentStatus status, string stateKey
     public string Title => Def.Title;
     public string Group => Def.Group ?? "";
     public string License => Def.License.Name;
+
+    /// <summary>License, and the languages the model has when it is a speech or alignment model.</summary>
+    public string Details => Def.Languages.Count == 0 ? License : $"{License}  |  {string.Join(", ", Def.Languages)}";
     public string Size => FormatBytes(Def.ApproxBytes > 0 ? Def.ApproxBytes : Def.DownloadBytes(), Def.ApproxBytes > 0);
     public string StateKey { get; } = stateKey;
     public bool IsInstalled => status.IsInstalled;
