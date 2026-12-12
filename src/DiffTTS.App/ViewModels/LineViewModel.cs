@@ -112,8 +112,18 @@ public sealed partial class LineViewModel : ObservableObject
 
     public IReadOnlyList<ColorItem> Colors => Voice.Colors;
 
-    /// <summary>"Auto" and the languages of the voice.</summary>
-    public IReadOnlyList<LanguageChoice> LanguageChoices => [new((string?)null), .. Voice.Languages.Select(l => new LanguageChoice(l))];
+    /// <summary>The languages the app offers; a voice only lists the ones its model has.</summary>
+    private static readonly string[] OfferedLanguages = ["ja", "en", "ru", "zh"];
+
+    /// <summary>"Auto" and the offered languages the voice has (all of the voice's own when it has none of them).</summary>
+    public IReadOnlyList<LanguageChoice> LanguageChoices
+    {
+        get
+        {
+            var offered = OfferedLanguages.Where(l => Voice.Languages.Contains(l)).ToList();
+            return [new((string?)null), .. (offered.Count > 0 ? offered : Voice.Languages).Select(l => new LanguageChoice(l))];
+        }
+    }
 
     public LineSettings Settings => new()
     {
