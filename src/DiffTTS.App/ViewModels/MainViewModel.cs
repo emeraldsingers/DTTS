@@ -776,10 +776,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Times one sentence of a rendered line again with the voices now picked for its runs, and puts it in the take. The other sentences keep their timing and every edit made to them;
-    /// the line is rendered again afterwards, but only the sentence that changed is synthesized anew.
+    /// Times one sentence of a rendered line again with the voices now picked for its runs. Only the changed run takes its timing and pitch from it; the rest of the sentence and
+    /// the other sentences keep their timing and every edit made to them. If the new take does not line up with the old sentence, the new one replaces it whole.
     /// </summary>
-    public async Task RetakeSentenceAsync(LineViewModel line, int sentence)
+    public async Task RetakeSentenceAsync(LineViewModel line, int sentence, int run)
     {
         if (line.Take is not { } take || sentence < 0 || sentence >= take.Phrases.Count)
         {
@@ -792,7 +792,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var fresh = await engine.RetakeSentenceAsync(PresetFor(line), line.Settings, line.Text, sentence);
             var phrases = take.Phrases.ToList();
             // The take's other sentences were made for take.PitchShift; this one was made for the line's current shift.
-            phrases[sentence] = fresh.Shifted(take.PitchShift - (float)line.PitchShift);
+            fresh = fresh.Shifted(take.PitchShift - (float)line.PitchShift);
+            // Only the run that was changed takes its timing and pitch from the new take; the rest of the sentence keeps what it had, edits included.
+            phrases[sentence] = PhraseEdits.MergeRetake(phrases[sentence], fresh, run) ?? fresh;
             line.Edit(phrases);
         }
         catch (Exception e) when (e is not OperationCanceledException)

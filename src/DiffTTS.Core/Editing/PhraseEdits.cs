@@ -338,6 +338,47 @@ public static class PhraseEdits
     }
 
     /// <summary>
+    /// Takes the timing and TTS pitch of one run of words from a freshly timed sentence and leaves everything else of <paramref name="old"/> as it is
+    /// (the user's phoneme edits, boundaries, pitch handles, colors, curves). <paramref name="run"/> counts runs of consecutive words of one language from 0.
+    /// Null when the two sentences do not line up (other words, pauses moved by the new take, or the run's phonemes changed), so the caller uses the fresh sentence whole.
+    /// </summary>
+    public static TimedPhrase? MergeRetake(TimedPhrase old, TimedPhrase fresh, int run)
+    {
+        var (a, b) = (old.Layout, fresh.Layout);
+        if (a.Words.Count != b.Words.Count || a.Words.Zip(b.Words).Any(p => p.First.Text != p.Second.Text || p.First.Kind != p.Second.Kind || p.First.Lang != p.Second.Lang))
+        {
+            return null;
+        }
+        var runs = ProsodyTransfer.LanguageRuns(a);
+        if (run < 0 || run >= runs.Count)
+        {
+            return null;
+        }
+        // Spoken-word ordinals of the run back to word indexes of the layout.
+        var spoken = Enumerable.Range(0, a.Words.Count).Where(i => a.Words[i].Kind != Text.TokenKind.Pause).ToList();
+        var durations = old.DurationsMs.ToArray();
+        var pitch = old.Pitch?.PerPhoneme.ToArray();
+        foreach (var word in runs[run].Ordinals.Select(o => spoken[o]))
+        {
+            var oldIndexes = Enumerable.Range(0, a.Phonemes.Count).Where(i => a.Phonemes[i].WordIndex == word).ToList();
+            var freshIndexes = Enumerable.Range(0, b.Phonemes.Count).Where(i => b.Phonemes[i].WordIndex == word).ToList();
+            if (oldIndexes.Count != freshIndexes.Count)
+            {
+                return null;
+            }
+            for (var k = 0; k < oldIndexes.Count; k++)
+            {
+                durations[oldIndexes[k]] = fresh.DurationsMs[freshIndexes[k]];
+                if (pitch is not null && fresh.Pitch is { } freshPitch)
+                {
+                    pitch[oldIndexes[k]] = freshPitch.PerPhoneme[freshIndexes[k]];
+                }
+            }
+        }
+        return old with { DurationsMs = durations, Pitch = pitch is null ? null : new AnchoredPitch(pitch) };
+    }
+
+    /// <summary>
     /// Carries curve points over a change of one word's phonemes (the old and new durations are those of the word's phonemes, same total):
     /// points before the word stay, later ones shift, points inside the word keep their time in the word.
     /// </summary>

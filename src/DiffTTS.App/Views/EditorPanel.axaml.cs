@@ -89,7 +89,7 @@ public sealed partial class EditorPanel : UserControl
         }
     }
 
-    /// <summary>A click on the voice strip: lists the voices that can read that run, picking one times that sentence again with it; other sentences and their edits stay.</summary>
+    /// <summary>A click on the voice strip: lists the voices that can read that run, picking one times that run again with it; the rest of the line and its edits stay.</summary>
     private void OnVoiceActivated(int phrase, int run, string lang, Avalonia.Rect rect)
     {
         if (line is not { } current || Model is not { } model)
@@ -103,7 +103,7 @@ public sealed partial class EditorPanel : UserControl
             item.Click += async (_, _) =>
             {
                 current.SetRunVoice(phrase, run, choice.Voice!);
-                await model.RetakeSentenceAsync(current, phrase);
+                await model.RetakeSentenceAsync(current, phrase, run);
             };
             menu.Items.Add(item);
         }

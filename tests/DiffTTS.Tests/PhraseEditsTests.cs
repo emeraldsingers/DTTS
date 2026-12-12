@@ -88,6 +88,44 @@ public class PhraseEditsTests
     }
 
     [Fact]
+    public void MergeRetakeTakesOnlyTheChosenRunFromTheFreshSentence()
+    {
+        var (old, _) = Phrase();
+        var edited = PhraseEdits.SetPitchOffset(PhraseEdits.MoveBoundary(old, 1, 10), 1, 2f);
+        var fresh = old with { DurationsMs = [0, 11, 22, 300, 400], Pitch = new AnchoredPitch([.. Enumerable.Range(0, 5).Select(i => new[] { 70f + i, 70f + i })]) };
+        // Both words are English-less "generic" words of one run, so the run is the whole sentence: everything comes from the fresh take.
+        var all = PhraseEdits.MergeRetake(edited, fresh, 0)!;
+        Assert.Equal([0, 11, 22, 300, 400], all.DurationsMs);
+        Assert.Equal(2f, all.PitchOffsets![1]);
+        Assert.Equal(72f, all.Pitch!.PerPhoneme[2][0]);
+    }
+
+    [Fact]
+    public void MergeRetakeKeepsTheOtherRunsOfTheOldSentence()
+    {
+        var (old, _) = Phrase();
+        var words = old.Layout.Words.ToArray();
+        words[0] = words[0] with { Lang = "en" };
+        words[1] = words[1] with { Lang = "ru" };
+        old = old with { Layout = PhraseLayout.FromWords(words, G2pForTest(), old.Layout.EndMark) };
+        var fresh = old with { DurationsMs = [0, 11, 22, 300, 400] };
+        var merged = PhraseEdits.MergeRetake(old, fresh, 1)!;
+        // Run 1 is the second word (phonemes 3 and 4); the first word keeps its old durations.
+        Assert.Equal([0, 50, 100, 300, 400], merged.DurationsMs);
+    }
+
+    [Fact]
+    public void MergeRetakeGivesUpWhenTheSentencesDoNotLineUp()
+    {
+        var (old, g2p) = Phrase();
+        var other = PhraseEdits.SetWordPhonemes(old, 1, ["o"], g2p);
+        Assert.Null(PhraseEdits.MergeRetake(old, other, 0));
+        Assert.Null(PhraseEdits.MergeRetake(old, old, 5));
+    }
+
+    private static G2pSet G2pForTest() { var g = G2p(); return new G2pSet("generic", _ => g); }
+
+    [Fact]
     public void MoveBoundaryKeepsTotalAndRespectsMinimum()
     {
         var (timed, _) = Phrase();
