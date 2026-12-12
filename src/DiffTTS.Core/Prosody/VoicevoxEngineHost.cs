@@ -149,6 +149,9 @@ public sealed class VoicevoxEngineHost : IDisposable
         }
     }
 
+    /// <summary>True when an engine answers at <paramref name="url"/>, whoever started it.</summary>
+    public Task<bool> IsAnsweringAsync(string url, CancellationToken ct = default) => ProbeAsync(new Uri(url), ct);
+
     private async Task<bool> ProbeAsync(Uri baseUri, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -174,7 +177,8 @@ public sealed class VoicevoxEngineHost : IDisposable
 
     private static bool IsLocal(Uri uri) => uri.IsLoopback;
 
-    private void Stop()
+    /// <summary>Ends the engine this host started; an engine somebody else started is left alone.</summary>
+    public void Stop()
     {
         if (process is null)
         {

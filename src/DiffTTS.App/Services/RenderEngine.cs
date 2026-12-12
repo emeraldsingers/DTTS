@@ -56,7 +56,7 @@ public sealed class RenderEngine : IDisposable
         Catalog = TtsCatalog.Scan(Paths.TtsModels);
     }
 
-    public ToolPaths Paths { get; }
+    public ToolPaths Paths { get; private set; }
 
     /// <summary>TTS voices that can lead a line's prosody.</summary>
     public IReadOnlyList<TtsCatalogEntry> Catalog { get; private set; }
@@ -76,6 +76,23 @@ public sealed class RenderEngine : IDisposable
         {
             Log.Information("VOICEVOX is not running at {Url}", url);
             return [];
+        }
+    }
+
+    /// <summary>Reads settings.json again after components were installed; loaded voices stay, the TTS hosts restart with the new paths.</summary>
+    public void ReloadTools()
+    {
+        gate.Wait();
+        try
+        {
+            Paths = ToolPaths.Load();
+            services.Dispose();
+            services = new ProsodyServices(Paths);
+            Catalog = TtsCatalog.Scan(Paths.TtsModels);
+        }
+        finally
+        {
+            gate.Release();
         }
     }
 

@@ -157,6 +157,31 @@ public class VoicevoxEngineHostTests
     }
 
     [Fact]
+    public async Task StopEndsTheEngineItStartedAndTheProbeSeesIt()
+    {
+        using var rig = new Rig();
+        Assert.False(await rig.Host.IsAnsweringAsync(Url));
+        await rig.Host.EnsureRunningAsync(Url);
+        Assert.True(await rig.Host.IsAnsweringAsync(Url));
+
+        rig.Host.Stop();
+
+        Assert.True(rig.Process!.Terminated);
+        Assert.False(rig.Host.StartedByUs);
+        Assert.False(await rig.Host.IsAnsweringAsync(Url));
+    }
+
+    [Fact]
+    public async Task StopLeavesAnEngineStartedByTheUserAlone()
+    {
+        using var rig = new Rig();
+        rig.Engine.Listening = true;
+        await rig.Host.EnsureRunningAsync(Url);
+        rig.Host.Stop();
+        Assert.True(rig.Engine.Listening);
+    }
+
+    [Fact]
     public async Task DisposeLeavesAnEngineStartedByTheUserAlone()
     {
         var rig = new Rig();

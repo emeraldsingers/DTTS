@@ -27,4 +27,39 @@ public class RepositoryRulesTests
             .ToList();
         Assert.Empty(offenders);
     }
+
+    private static string[] StringKeys(string root) =>
+        [.. System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root, "src", "DiffTTS.App", "Assets", "Strings.ru.axaml")), "x:Key=\"([^\"]+)\"").Select(m => m.Groups[1].Value)];
+
+    private static string RepoRoot()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "DiffTTS.slnx")))
+        {
+            root = root.Parent;
+        }
+        return root!.FullName;
+    }
+
+    /// <summary>A duplicate key crashes the app at startup, and nothing else notices before the app is run.</summary>
+    [Fact]
+    public void UiStringKeysAreUnique()
+    {
+        var keys = StringKeys(RepoRoot());
+        Assert.Empty(keys.GroupBy(k => k).Where(g => g.Count() > 1).Select(g => g.Key));
+    }
+
+    [Fact]
+    public void EveryLiteralUiStringKeyIsDefined()
+    {
+        var root = RepoRoot();
+        var defined = Directory.EnumerateFiles(Path.Combine(root, "src", "DiffTTS.App", "Assets"), "*.axaml")
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "x:Key=\"([^\"]+)\"").Select(m => m.Groups[1].Value))
+            .ToHashSet();
+        var used = Directory.EnumerateFiles(Path.Combine(root, "src", "DiffTTS.App"), "*.*", SearchOption.AllDirectories)
+            .Where(f => (f.EndsWith(".cs", StringComparison.Ordinal) || f.EndsWith(".axaml", StringComparison.Ordinal)) && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !Path.GetFileName(f).StartsWith("Strings.", StringComparison.Ordinal))
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "(?:Strings\\.(?:Get|Format)\\(\"|DynamicResource )([A-Za-z]+\\.[A-Za-z0-9.]*[A-Za-z0-9])[\"}]").Select(m => m.Groups[1].Value))
+            .Distinct();
+        Assert.Empty(used.Where(k => !defined.Contains(k)).Order());
+    }
 }

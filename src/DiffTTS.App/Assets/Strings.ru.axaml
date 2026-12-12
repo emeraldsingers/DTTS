@@ -76,6 +76,50 @@
   <x:String x:Key="Theme.Dark">Тёмная</x:String>
   <x:String x:Key="Theme.Light">Светлая</x:String>
 
+  <x:String x:Key="SettingsSection.General">Основные</x:String>
+  <x:String x:Key="SettingsSection.Render">Рендер</x:String>
+  <x:String x:Key="SettingsSection.Engines">Движки</x:String>
+  <x:String x:Key="SettingsSection.Components">Компоненты</x:String>
+  <x:String x:Key="Unit.GB">ГБ</x:String>
+  <x:String x:Key="Unit.MB">МБ</x:String>
+
+  <x:String x:Key="Voicevox.Title">VOICEVOX</x:String>
+  <x:String x:Key="Voicevox.Hint">Японский движок для интонации. Запускается здесь вручную; приложение останавливает только тот движок, который запустило само.</x:String>
+  <x:String x:Key="Voicevox.Address">Адрес</x:String>
+  <x:String x:Key="Voicevox.NotInstalled">Не установлен. Поставьте его на странице «Компоненты».</x:String>
+  <x:String x:Key="Voicevox.Stopped">Остановлен</x:String>
+  <x:String x:Key="Voicevox.Starting">Запускается… первый запуск может занять минуту.</x:String>
+  <x:String x:Key="Voicevox.RunningOurs">Работает (запущен приложением)</x:String>
+  <x:String x:Key="Voicevox.RunningOther">Работает (запущен не приложением)</x:String>
+  <x:String x:Key="Voicevox.Start">Запустить</x:String>
+  <x:String x:Key="Voicevox.Stop">Остановить</x:String>
+  <x:String x:Key="Voicevox.Refresh">Проверить</x:String>
+
+  <x:String x:Key="Comp.Title">Компоненты</x:String>
+  <x:String x:Key="Comp.Hint">Всё, что нужно для озвучки: выравнивание (MFA), высота (RMVPE), голоса ТТС и движки. Перед скачиванием показываются размер и лицензии.</x:String>
+  <x:String x:Key="Comp.InstallRecommended">Установить рекомендуемое</x:String>
+  <x:String x:Key="Comp.InstallSelected">Установить отмеченное</x:String>
+  <x:String x:Key="Comp.Refresh">Обновить список</x:String>
+  <x:String x:Key="Comp.Install">Скачать и установить</x:String>
+  <x:String x:Key="Comp.Cancel">Отмена</x:String>
+  <x:String x:Key="Comp.Installed">установлен</x:String>
+  <x:String x:Key="Comp.Damaged">повреждён</x:String>
+  <x:String x:Key="Comp.Unavailable">не для этой системы</x:String>
+  <x:String x:Key="Comp.NotInstalled">не установлен</x:String>
+  <x:String x:Key="Comp.NothingSelected">Ничего не отмечено.</x:String>
+  <x:String x:Key="Comp.Planning">Считаю размер…</x:String>
+  <x:String x:Key="Comp.AllInstalled">Всё отмеченное уже установлено.</x:String>
+  <x:String x:Key="Comp.Confirm">Скачать {0} и установить компонентов: {1}. Папка: {2}</x:String>
+  <x:String x:Key="Comp.Done">Установлено компонентов: {0}. Новые голоса ТТС появятся после перезапуска приложения.</x:String>
+  <x:String x:Key="Comp.Cancelled">Установка отменена; скачанное продолжится при следующей попытке.</x:String>
+  <x:String x:Key="Comp.Failed">Не удалось установить: {0}</x:String>
+  <x:String x:Key="Comp.Stage.Resolving">список файлов</x:String>
+  <x:String x:Key="Comp.Stage.Downloading">скачивание</x:String>
+  <x:String x:Key="Comp.Stage.Verifying">проверка</x:String>
+  <x:String x:Key="Comp.Stage.Extracting">распаковка</x:String>
+  <x:String x:Key="Comp.Stage.Installing">установка</x:String>
+  <x:String x:Key="Comp.Stage.Done">готово</x:String>
+
   <x:String x:Key="Prosody.DsOnly">Только DiffSinger (без ТТС)</x:String>
 
   <x:String x:Key="Lang.auto">Авто</x:String>

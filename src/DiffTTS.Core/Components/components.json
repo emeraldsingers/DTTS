@@ -3,6 +3,7 @@
   "components": [
     {
       "id": "rmvpe",
+      "recommended": true,
       "title": "RMVPE pitch extractor (ONNX)",
       "kind": "model",
       "group": "pitch",
@@ -39,6 +40,7 @@
     },
     {
       "id": "piper-ru-denis",
+      "recommended": true,
       "title": "Piper voice: Russian, denis (medium)",
       "kind": "model",
       "group": "piper",
@@ -115,6 +117,7 @@
     },
     {
       "id": "piper-en-lessac",
+      "recommended": true,
       "title": "Piper voice: English (US), lessac (medium)",
       "kind": "model",
       "group": "piper",
@@ -191,6 +194,7 @@
     },
     {
       "id": "kokoro-int8-multi-lang",
+      "recommended": true,
       "title": "Kokoro 82M, int8, multi-language (v1.0)",
       "kind": "model",
       "group": "kokoro",
@@ -230,6 +234,7 @@
     },
     {
       "id": "qwen3-0.6b-customvoice",
+      "recommended": true,
       "title": "Qwen3-TTS 0.6B CustomVoice (9 preset voices, 10 languages)",
       "kind": "model",
       "group": "qwen3-tts",
@@ -360,6 +365,7 @@
     },
     {
       "id": "voicevox-linux-cpu",
+      "recommended": true,
       "title": "VOICEVOX Engine 0.26.2, Linux CPU",
       "kind": "engine",
       "group": "voicevox",
@@ -451,6 +457,7 @@
     },
     {
       "id": "voicevox-windows-cpu",
+      "recommended": true,
       "title": "VOICEVOX Engine 0.26.2, Windows CPU",
       "kind": "engine",
       "group": "voicevox",
@@ -585,6 +592,7 @@
     },
     {
       "id": "mfa-engine",
+      "recommended": true,
       "title": "Montreal Forced Aligner 3.4.5 (micromamba + conda environment)",
       "kind": "tool",
       "group": "mfa",
@@ -659,6 +667,7 @@
     },
     {
       "id": "mfa-model-ru",
+      "recommended": true,
       "title": "MFA Russian acoustic model (russian_mfa 3.1.0)",
       "kind": "model",
       "group": "mfa",
@@ -698,6 +707,7 @@
     },
     {
       "id": "mfa-model-en",
+      "recommended": true,
       "title": "MFA English acoustic model (english_us_arpa 3.0.0)",
       "kind": "model",
       "group": "mfa",
@@ -737,6 +747,7 @@
     },
     {
       "id": "mfa-model-ja",
+      "recommended": true,
       "title": "MFA Japanese acoustic model (japanese_mfa 3.0.0)",
       "kind": "model",
       "group": "mfa",

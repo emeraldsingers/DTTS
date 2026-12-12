@@ -21,6 +21,19 @@ public class ComponentManifestTests
     }
 
     [Fact]
+    public void RecommendedSetCoversEverySystemWithOneEngineAndPullsInItsRequirements()
+    {
+        var manifest = ComponentManifest.Load();
+        var recommended = manifest.Components.Where(c => c.Recommended).ToList();
+        Assert.Contains(recommended, c => c.Id == "rmvpe");
+        Assert.All(recommended.SelectMany(c => c.Requires), id => Assert.Contains(recommended, c => c.Id == id));
+        foreach (var platform in new[] { "linux-x64", "win-x64" })
+        {
+            Assert.Single(recommended, c => c.Group == "voicevox" && c.Platforms.Contains(platform));
+        }
+    }
+
+    [Fact]
     public void BuiltInManifestHasTheRequiredComponents()
     {
         var manifest = ComponentManifest.Load();

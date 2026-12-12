@@ -4,33 +4,107 @@
         x:Class="DiffTTS.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Title="{DynamicResource Settings.Title}"
-        Width="420" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
-  <StackPanel Margin="18" Spacing="2">
-    <TextBlock Classes="title" Text="{DynamicResource Settings.Render}" />
-    <TextBlock Classes="caption" Text="{DynamicResource Settings.Runner}" />
-    <ComboBox ItemsSource="{Binding Runners}" SelectedItem="{Binding Runner}" />
-    <TextBlock Classes="caption" Text="{DynamicResource Settings.Gpu}" IsVisible="{Binding HasGpus}" />
-    <ComboBox ItemsSource="{Binding GpuDevices}" SelectedItem="{Binding GpuDevice}" IsVisible="{Binding HasGpus}" />
-    <TextBlock Classes="caption" Text="{DynamicResource Settings.Steps}" />
-    <NumericUpDown Minimum="1" Maximum="200" Increment="1" Value="{Binding Steps}" FormatString="0" />
-    <DockPanel Margin="0,10,0,0">
-      <TextBlock DockPanel.Dock="Right" Text="{Binding Depth, StringFormat={}{0:F2}}" />
-      <TextBlock Text="{DynamicResource Settings.Depth}" />
-    </DockPanel>
-    <Slider Minimum="0.1" Maximum="1" Value="{Binding Depth}" SmallChange="0.05" />
+        Width="820" Height="600" MinWidth="700" MinHeight="480" WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="0">
+    <Border DockPanel.Dock="Bottom" Classes="bar" Padding="14,10">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Classes="accent" Content="{DynamicResource Settings.Ok}" IsDefault="True" Click="OnOk" MinWidth="80" />
+        <Button Classes="flat" Content="{DynamicResource Settings.Cancel}" IsCancel="True" Click="OnCancel" MinWidth="80" />
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Left" Classes="panel" Width="190">
+      <ListBox Classes="script" ItemsSource="{Binding Sections}" SelectedIndex="{Binding Section}" Margin="8" />
+    </Border>
+    <ScrollViewer>
+      <Panel Margin="22,18">
+        <!-- General -->
+        <StackPanel IsVisible="{Binding IsGeneral}" Spacing="2">
+          <TextBlock Classes="title" Text="{DynamicResource Settings.Window}" />
+          <TextBlock Classes="caption" Text="{DynamicResource Settings.Theme}" />
+          <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" MinWidth="240" />
+          <TextBlock Classes="caption" Text="{DynamicResource Settings.RailSide}" />
+          <ComboBox ItemsSource="{Binding Sides}" SelectedItem="{Binding RailSide}" MinWidth="240" />
+          <TextBlock Classes="caption" Text="{DynamicResource Settings.InspectorSide}" />
+          <ComboBox ItemsSource="{Binding Sides}" SelectedItem="{Binding InspectorSide}" MinWidth="240" />
+          <CheckBox Content="{DynamicResource Settings.ShowPortrait}" IsChecked="{Binding ShowPortrait}" Margin="0,8,0,0" />
+        </StackPanel>
 
-    <TextBlock Classes="title" Text="{DynamicResource Settings.Window}" Margin="0,16,0,0" />
-    <TextBlock Classes="caption" Text="{DynamicResource Settings.Theme}" />
-    <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" />
-    <TextBlock Classes="caption" Text="{DynamicResource Settings.RailSide}" />
-    <ComboBox ItemsSource="{Binding Sides}" SelectedItem="{Binding RailSide}" />
-    <TextBlock Classes="caption" Text="{DynamicResource Settings.InspectorSide}" />
-    <ComboBox ItemsSource="{Binding Sides}" SelectedItem="{Binding InspectorSide}" />
-    <CheckBox Content="{DynamicResource Settings.ShowPortrait}" IsChecked="{Binding ShowPortrait}" Margin="0,8,0,0" />
+        <!-- Render -->
+        <StackPanel IsVisible="{Binding IsRender}" Spacing="2">
+          <TextBlock Classes="title" Text="{DynamicResource Settings.Render}" />
+          <TextBlock Classes="caption" Text="{DynamicResource Settings.Runner}" />
+          <ComboBox ItemsSource="{Binding Runners}" SelectedItem="{Binding Runner}" MinWidth="240" />
+          <TextBlock Classes="caption" Text="{DynamicResource Settings.Gpu}" IsVisible="{Binding HasGpus}" />
+          <ComboBox ItemsSource="{Binding GpuDevices}" SelectedItem="{Binding GpuDevice}" IsVisible="{Binding HasGpus}" MinWidth="240" />
+          <TextBlock Classes="caption" Text="{DynamicResource Settings.Steps}" />
+          <NumericUpDown Minimum="1" Maximum="200" Increment="1" Value="{Binding Steps}" FormatString="0" HorizontalAlignment="Left" MinWidth="160" />
+          <DockPanel Margin="0,10,0,0" MaxWidth="420" HorizontalAlignment="Left">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Depth, StringFormat={}{0:F2}}" />
+            <TextBlock Text="{DynamicResource Settings.Depth}" />
+          </DockPanel>
+          <Slider Minimum="0.1" Maximum="1" Value="{Binding Depth}" SmallChange="0.05" MaxWidth="420" HorizontalAlignment="Left" Width="420" />
+        </StackPanel>
 
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,18,0,0">
-      <Button Classes="accent" Content="{DynamicResource Settings.Ok}" IsDefault="True" Click="OnOk" MinWidth="80" />
-      <Button Classes="flat" Content="{DynamicResource Settings.Cancel}" IsCancel="True" Click="OnCancel" MinWidth="80" />
-    </StackPanel>
-  </StackPanel>
+        <!-- Engines -->
+        <Panel IsVisible="{Binding IsEngines}"><StackPanel Spacing="6" DataContext="{Binding Voicevox}" x:DataType="vm:VoicevoxViewModel">
+          <TextBlock Classes="title" Text="{DynamicResource Voicevox.Title}" />
+          <TextBlock Classes="dim" TextWrapping="Wrap" Text="{DynamicResource Voicevox.Hint}" />
+          <TextBlock Classes="caption" Text="{DynamicResource Voicevox.Address}" Margin="0,8,0,0" />
+          <TextBlock Text="{Binding Url}" />
+          <TextBlock Text="{Binding StateText}" TextWrapping="Wrap" Margin="0,8,0,0" />
+          <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="#E5484D" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+            <Button Classes="accent" Content="{DynamicResource Voicevox.Start}" Command="{Binding StartCommand}" MinWidth="110" />
+            <Button Classes="flat" Content="{DynamicResource Voicevox.Stop}" Command="{Binding StopCommand}" MinWidth="110" />
+            <Button Classes="flat" Content="{DynamicResource Voicevox.Refresh}" Command="{Binding RefreshCommand}" />
+          </StackPanel>
+        </StackPanel></Panel>
+
+        <!-- Components -->
+        <Panel IsVisible="{Binding IsComponents}"><DockPanel DataContext="{Binding Components}" x:DataType="vm:ComponentsViewModel">
+          <StackPanel DockPanel.Dock="Top" Spacing="6">
+            <TextBlock Classes="title" Text="{DynamicResource Comp.Title}" />
+            <TextBlock Classes="dim" TextWrapping="Wrap" Text="{DynamicResource Comp.Hint}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,6" IsEnabled="{Binding IsIdle}">
+              <Button Classes="accent" Content="{DynamicResource Comp.InstallRecommended}" Command="{Binding InstallRecommendedCommand}" />
+              <Button Classes="flat" Content="{DynamicResource Comp.InstallSelected}" Command="{Binding InstallSelectedCommand}" />
+              <Button Classes="flat" Content="{DynamicResource Comp.Refresh}" Click="OnRefreshComponents" />
+            </StackPanel>
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+          <Border DockPanel.Dock="Top" Classes="raised" Padding="12" Margin="0,4,0,8" IsVisible="{Binding IsConfirming}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="accent" Content="{DynamicResource Comp.Install}" Command="{Binding ConfirmCommand}" />
+                <Button Classes="flat" Content="{DynamicResource Comp.Cancel}" Command="{Binding CancelConfirmCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border DockPanel.Dock="Top" Classes="raised" Padding="12" Margin="0,4,0,8" IsVisible="{Binding IsBusy}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding ProgressText}" TextWrapping="Wrap" />
+              <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding !ProgressKnown}" />
+              <Button Classes="flat" Content="{DynamicResource Comp.Cancel}" Command="{Binding CancelInstallCommand}" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Border>
+          <ItemsControl ItemsSource="{Binding Rows}" IsEnabled="{Binding IsIdle}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ComponentRow">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,3">
+                  <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="dim" Text="{Binding License}" TextTrimming="CharacterEllipsis" FontSize="11" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="dim" Text="{Binding Size}" VerticalAlignment="Center" Margin="12,0" MinWidth="64" TextAlignment="Right" />
+                  <TextBlock Grid.Column="3" Text="{Binding State}" VerticalAlignment="Center" MinWidth="130" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </DockPanel></Panel>
+      </Panel>
+    </ScrollViewer>
+  </DockPanel>
 </Window>

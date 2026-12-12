@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DiffTTS.App.Services;
 using DiffTTS.Core.Audio;
+using DiffTTS.Core.Components;
 using DiffTTS.Core.Editing;
 using DiffTTS.Core.Onnx;
 using DiffTTS.Core.Prosody;
@@ -19,6 +20,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly AudioPlayer player = new();
     private readonly DispatcherTimer playbackTimer;
     private readonly RenderEngine engine;
+    private readonly VoicevoxController voicevox;
+    private readonly ComponentManager components = ComponentManager.Default();
     private double playTotal;
     private double playSkip;
     private List<(LineViewModel Line, double Start, double End)> playMap = [];
@@ -28,6 +31,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         settings = AppSettings.Load();
         engine = new RenderEngine(settings);
+        voicevox = new VoicevoxController(() => engine.Paths);
         ReloadVoices();
         Lines.CollectionChanged += (_, _) => OnPropertyChanged(nameof(NoLines));
         Prosody = new ProsodyLibrary(engine);
@@ -385,6 +389,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The settings dialog's model. Installing components reloads the tool paths; starting VOICEVOX makes its voices listable.</summary>
+    public SettingsViewModel CreateSettingsModel() => new(Settings, voicevox, components, () => _ = Task.Run(engine.ReloadTools), () => Dispatcher.UIThread.Post(() =>
+    {
+        Prosody.ForgetVoicevox();
+        _ = Prosody.LoadVoicevoxAsync();
+    }));
+
     public void UpdateSettings(AppSettings value)
     {
         Settings = value;
@@ -602,5 +613,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         playbackTimer.Stop();
         player.Dispose();
         engine.Dispose();
+        voicevox.Dispose();
+        components.Dispose();
     }
 }

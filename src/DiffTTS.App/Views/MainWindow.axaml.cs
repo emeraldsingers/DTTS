@@ -341,10 +341,11 @@ public sealed partial class MainWindow : Window
 
     private async void OnSettings(object? sender, RoutedEventArgs e)
     {
-        var dialog = new SettingsWindow { DataContext = new SettingsViewModel(Model.Settings) };
-        if (await dialog.ShowDialog<bool>(this) && dialog.DataContext is SettingsViewModel edited)
+        using var settings = Model.CreateSettingsModel();
+        var dialog = new SettingsWindow { DataContext = settings };
+        if (await dialog.ShowDialog<bool>(this))
         {
-            Model.UpdateSettings(edited.ToSettings());
+            Model.UpdateSettings(settings.ToSettings());
         }
     }
 }

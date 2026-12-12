@@ -98,6 +98,9 @@ public sealed record ComponentDef
     /// <summary>Components of one group are alternatives or siblings the UI shows together (for example the Qwen3-TTS sizes).</summary>
     public string? Group { get; init; }
 
+    /// <summary>Part of the set that "install recommended" offers: what the app needs to speak the main languages.</summary>
+    public bool Recommended { get; init; }
+
     public string? Description { get; init; }
 
     public required ComponentLicense License { get; init; }

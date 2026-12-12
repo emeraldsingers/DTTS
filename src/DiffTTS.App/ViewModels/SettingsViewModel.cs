@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DiffTTS.App.Services;
+using DiffTTS.Core.Components;
 using DiffTTS.Core.Onnx;
 
 namespace DiffTTS.App.ViewModels;
@@ -20,13 +21,20 @@ public sealed record ThemeChoice(string Label, AppTheme Theme)
 }
 
 /// <summary>Editable copy of the app settings for the settings dialog.</summary>
-public sealed partial class SettingsViewModel : ObservableObject
+public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 {
     private readonly AppSettings original;
 
-    public SettingsViewModel(AppSettings settings)
+    public SettingsViewModel(AppSettings settings, VoicevoxController voicevox, ComponentManager components, Action toolsChanged, Action voicevoxStarted)
     {
         original = settings;
+        Voicevox = new VoicevoxViewModel(voicevox, voicevoxStarted);
+        Components = new ComponentsViewModel(components, () =>
+        {
+            toolsChanged();
+            _ = Voicevox.RefreshAsync();
+        });
+        Sections = [Strings.Get("SettingsSection.General"), Strings.Get("SettingsSection.Render"), Strings.Get("SettingsSection.Engines"), Strings.Get("SettingsSection.Components")];
         Runners = [.. OnnxSessions.AvailableRunners.Select(r => new RunnerChoice(r.ToString().ToUpperInvariant(), r))];
         Sides = [Side(PanelSide.Left), Side(PanelSide.Right)];
         Themes = [new ThemeChoice(Strings.Get("Theme.Dark"), AppTheme.Dark), new ThemeChoice(Strings.Get("Theme.Light"), AppTheme.Light)];
@@ -40,6 +48,21 @@ public sealed partial class SettingsViewModel : ObservableObject
         showPortrait = settings.ShowPortrait;
         theme = Themes.First(t => t.Theme == settings.Theme);
     }
+
+    public IReadOnlyList<string> Sections { get; }
+    public VoicevoxViewModel Voicevox { get; }
+    public ComponentsViewModel Components { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGeneral), nameof(IsRender), nameof(IsEngines), nameof(IsComponents))]
+    private int section;
+
+    public bool IsGeneral => Section == 0;
+    public bool IsRender => Section == 1;
+    public bool IsEngines => Section == 2;
+    public bool IsComponents => Section == 3;
+
+    public void Dispose() => Components.Dispose();
 
     public IReadOnlyList<RunnerChoice> Runners { get; }
     public IReadOnlyList<SideChoice> Sides { get; }
