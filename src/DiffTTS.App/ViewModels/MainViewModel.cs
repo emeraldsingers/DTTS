@@ -472,6 +472,41 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Renames a voice and changes its icon and portrait. The voicebank is untouched; scripts saved before refer to the old name.</summary>
+    public void EditVoice(VoiceItem item, string name, string? icon, string? portrait)
+    {
+        try
+        {
+            name = name.Trim();
+            if (name.Length == 0)
+            {
+                return;
+            }
+            var edited = item.Preset with { IconPath = icon, PortraitPath = portrait };
+            if (name != item.Name)
+            {
+                store.Rename(edited, name);
+                edited = edited with { Name = name };
+            }
+            else
+            {
+                store.Save(edited);
+            }
+            var replacement = new VoiceItem(edited);
+            var index = Voices.IndexOf(item);
+            Voices[index] = replacement;
+            foreach (var line in Lines.Where(l => l.Voice == item))
+            {
+                line.Voice = replacement;
+            }
+            Status = Strings.Format("Status.VoiceEdited", name);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Status = Strings.Format("Status.Error", e.Message);
+        }
+    }
+
     public bool HasVoiceAt(string singerDir) => Voices.Any(v => string.Equals(Path.GetFullPath(SingerInfo.DirectoryOf(v.Preset)).TrimEnd('/', '\\'), Path.GetFullPath(singerDir).TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Makes a voice preset for an OpenUtau DiffSinger singer folder and adds it to the voice list.</summary>

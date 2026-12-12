@@ -91,7 +91,12 @@
             <ListBox Grid.Row="1" Classes="rail" ItemsSource="{Binding Voices}" SelectedItem="{Binding SelectedLine.Voice, Mode=OneWay}" SelectionChanged="OnVoicePicked">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:VoiceItem">
-                  <Grid ColumnDefinitions="4,Auto,*" Height="48">
+                  <Grid ColumnDefinitions="4,Auto,*" Height="48" Background="Transparent">
+                    <Grid.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="{DynamicResource Voice.Edit}" Click="OnEditVoice" />
+                      </ContextMenu>
+                    </Grid.ContextMenu>
                     <Border Background="{Binding Chip}" CornerRadius="2" Margin="0,6" />
                     <Border Grid.Column="1" Width="32" Height="32" CornerRadius="6" ClipToBounds="True" Margin="8,0" Background="{Binding Soft}">
                       <Image Source="{Binding Icon}" Stretch="UniformToFill" />

@@ -188,4 +188,12 @@
   <x:String x:Key="Dialog.SelectNone">None</x:String>
   <x:String x:Key="Status.NoSingersFound">No DiffSinger singers in that folder (character.yaml and dsconfig.yaml are needed)</x:String>
   <x:String x:Key="Status.SingersAlreadyAdded">All the singers found are already added</x:String>
+  <x:String x:Key="Voice.Edit">Edit name, icon, portrait…</x:String>
+  <x:String x:Key="Voice.EditTitle">Voice</x:String>
+  <x:String x:Key="Voice.Name">Name</x:String>
+  <x:String x:Key="Voice.Icon">Icon (image)</x:String>
+  <x:String x:Key="Voice.Portrait">Portrait (image)</x:String>
+  <x:String x:Key="Voice.FromCharacter">as in character.yaml</x:String>
+  <x:String x:Key="Dialog.Image">Images</x:String>
+  <x:String x:Key="Status.VoiceEdited">Voice saved: {0}</x:String>
 </ResourceDictionary>

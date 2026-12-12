@@ -26,8 +26,8 @@ public sealed class VoiceItem
         {
             Log.Warning(e, "Could not read character.yaml of {Voice}", preset.Name);
         }
-        Icon = LoadBitmap(Singer?.Image);
-        Portrait = LoadBitmap(Singer?.Portrait);
+        Icon = LoadBitmap(preset.IconPath ?? Singer?.Image);
+        Portrait = LoadBitmap(preset.PortraitPath ?? Singer?.Portrait);
         var own = preset.Speakers.Acoustic;
         Colors = [.. (Singer?.Subbanks ?? []).Where(s => s.Suffix.Length > 0).Select(s => new ColorItem(s.Color, s.Suffix))];
         if (Colors.Count == 0)

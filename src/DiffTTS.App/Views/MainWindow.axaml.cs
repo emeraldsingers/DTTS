@@ -370,6 +370,18 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnEditVoice(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: VoiceItem voice })
+        {
+            var dialog = new EditVoiceWindow(voice);
+            if (await dialog.ShowDialog<bool>(this))
+            {
+                Model.EditVoice(voice, dialog.VoiceName, dialog.IconPath, dialog.PortraitPath);
+            }
+        }
+    }
+
     private async void OnAddVoice(object? sender, RoutedEventArgs e)
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Strings.Get("Dialog.PickSinger") });

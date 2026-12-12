@@ -99,6 +99,11 @@ public sealed record VoicePreset
     public SpeakerSelection Speakers { get; init; } = SpeakerSelection.Same(null);
     public string Language { get; init; } = "ru";
 
+    /// <summary>Icon and portrait chosen in the app; they replace the ones from character.yaml (the voicebank folder is never changed).</summary>
+    public string? IconPath { get; init; }
+
+    public string? PortraitPath { get; init; }
+
     /// <summary>OpenUtau phonemizer class to use (e.g. DiffSingerARPAPlusEnglishPhonemizer); null picks the default for the language.</summary>
     public string? G2pProfile { get; init; }
 

@@ -188,4 +188,12 @@
   <x:String x:Key="Dialog.SelectNone">Жодного</x:String>
   <x:String x:Key="Status.NoSingersFound">У теці немає співаків DiffSinger (потрібні character.yaml і dsconfig.yaml)</x:String>
   <x:String x:Key="Status.SingersAlreadyAdded">Усіх знайдених співаків уже додано</x:String>
+  <x:String x:Key="Voice.Edit">Змінити ім’я, іконку, портрет…</x:String>
+  <x:String x:Key="Voice.EditTitle">Голос</x:String>
+  <x:String x:Key="Voice.Name">Ім’я</x:String>
+  <x:String x:Key="Voice.Icon">Іконка (картинка)</x:String>
+  <x:String x:Key="Voice.Portrait">Портрет (картинка)</x:String>
+  <x:String x:Key="Voice.FromCharacter">як у character.yaml</x:String>
+  <x:String x:Key="Dialog.Image">Картинки</x:String>
+  <x:String x:Key="Status.VoiceEdited">Голос збережено: {0}</x:String>
 </ResourceDictionary>

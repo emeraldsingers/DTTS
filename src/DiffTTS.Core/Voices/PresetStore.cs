@@ -30,6 +30,24 @@ public sealed class PresetStore(string directory)
         return path;
     }
 
+    /// <summary>Saves the preset under its new name and removes the old file. Throws when another preset already has the new name.</summary>
+    public string Rename(VoicePreset preset, string newName)
+    {
+        var oldPath = PathFor(preset.Name);
+        var newPath = PathFor(newName);
+        if (!string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase) && File.Exists(newPath))
+        {
+            throw new IOException($"A voice named \"{newName}\" already exists.");
+        }
+        var renamed = preset with { Name = newName };
+        renamed.Save(newPath);
+        if (!string.Equals(oldPath, newPath, StringComparison.Ordinal) && File.Exists(oldPath))
+        {
+            File.Delete(oldPath);
+        }
+        return newPath;
+    }
+
     private static string FileName(string name)
     {
         var invalid = Path.GetInvalidFileNameChars().Concat(['/', '\\', ':']).ToHashSet();
