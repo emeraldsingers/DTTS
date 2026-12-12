@@ -21,6 +21,7 @@ public sealed partial class LineViewModel : ObservableObject
         prosody = library.DsOnlyChoice;
         engine = library.Engines[0];
         engineVoices = [];
+        library.Changed += () => OnPropertyChanged(nameof(Engines));
     }
 
     public IReadOnlyList<EngineChoice> Engines => library.Engines;

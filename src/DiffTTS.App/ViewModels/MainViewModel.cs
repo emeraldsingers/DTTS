@@ -510,7 +510,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>The settings dialog's model. Installing components reloads the tool paths; starting VOICEVOX makes its voices listable.</summary>
-    public SettingsViewModel CreateSettingsModel() => new(Settings, voicevox, components, () => _ = Task.Run(engine.ReloadTools), () => Dispatcher.UIThread.Post(() =>
+    public SettingsViewModel CreateSettingsModel() => new(Settings, voicevox, components, () => _ = Task.Run(engine.ReloadTools).ContinueWith(_ => Dispatcher.UIThread.Post(Prosody.Refresh)), () => Dispatcher.UIThread.Post(() =>
     {
         Prosody.ForgetVoicevox();
         _ = Prosody.LoadVoicevoxAsync();

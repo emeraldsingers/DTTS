@@ -25,15 +25,39 @@ public sealed class ProsodyLibrary
         this.engine = engine;
         DsOnlyChoice = new ProsodyChoice(Strings.Get("Prosody.DsOnly"), null);
         voices.AddRange(engine.Catalog.Select(e => new ProsodyChoice(e.Label, e.Voice)));
+        BuildEngines();
+    }
+
+    private IReadOnlyList<EngineChoice> engines = [];
+
+    /// <summary>Raised when the lists of engines or voices changed after components were installed.</summary>
+    public event Action? Changed;
+
+    /// <summary>The engines that can be picked: only those installed (a TTS model folder is found) or already in use; VOICEVOX needs its engine file or a saved voice.</summary>
+    public IReadOnlyList<EngineChoice> Engines => engines;
+
+    private void BuildEngines()
+    {
         var ids = voices.Select(v => v.Voice!.Engine).Distinct().ToList();
-        if (!ids.Contains(VoicevoxRunReader.Engine))
+        var voicevoxInstalled = engine.Paths.VoicevoxEngine is { } run && File.Exists(run);
+        if (voicevoxInstalled && !ids.Contains(VoicevoxRunReader.Engine))
         {
             ids.Add(VoicevoxRunReader.Engine);
         }
-        Engines = [new EngineChoice(DsOnly, Strings.Get("Engine." + DsOnly)), .. ids.Select(id => new EngineChoice(id, EngineLabel(id)))];
+        engines = [new EngineChoice(DsOnly, Strings.Get("Engine." + DsOnly)), .. ids.Select(id => new EngineChoice(id, EngineLabel(id)))];
     }
 
-    public IReadOnlyList<EngineChoice> Engines { get; }
+    /// <summary>Lists the TTS models found after an install without a restart.</summary>
+    public void Refresh()
+    {
+        foreach (var entry in engine.Catalog.Where(e => !voices.Any(v => v.Voice == e.Voice)))
+        {
+            voices.Add(new ProsodyChoice(entry.Label, entry.Voice));
+        }
+        BuildEngines();
+        Changed?.Invoke();
+    }
+
     public ProsodyChoice DsOnlyChoice { get; }
     public static bool IsVoicevox(EngineChoice engine) => engine.Id == VoicevoxRunReader.Engine;
 
@@ -54,6 +78,11 @@ public sealed class ProsodyLibrary
         }
         var added = new ProsodyChoice(string.IsNullOrEmpty(voice.Label) ? voice.Engine : voice.Label, voice);
         voices.Add(added);
+        if (engines.All(e => e.Id != voice.Engine))
+        {
+            BuildEngines();
+            Changed?.Invoke();
+        }
         return added;
     }
 
