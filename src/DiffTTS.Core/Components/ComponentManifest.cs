@@ -31,6 +31,8 @@ public enum ArchiveFormat
     Zip,
     [JsonStringEnumMemberName("tar.bz2")]
     TarBz2,
+    [JsonStringEnumMemberName("tar.gz")]
+    TarGz,
     [JsonStringEnumMemberName("7z")]
     SevenZip,
 }

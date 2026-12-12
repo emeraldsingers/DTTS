@@ -569,6 +569,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
             if (await DiffTTS.Core.Updates.UpdateChecker.CheckAsync(http, current, platform, Settings.UpdatePrereleases) is { } update)
             {
+                pendingUpdate = update;
                 UpdateText = Strings.Format("Update.Available", update.Version);
                 UpdateUrl = update.PageUrl;
                 Log.Information("Update {Version} is available: {Url}", update.Version, update.PageUrl);
@@ -580,7 +581,49 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Opens the release page in the browser; installing is done by hand from the archive there.</summary>
+    private DiffTTS.Core.Updates.UpdateInfo? pendingUpdate;
+
+    [ObservableProperty]
+    private bool updating;
+
+    /// <summary>Downloads the update (checked against the sha256 of its appcast), then quits so a script can copy the new files over the app folder and start it again. Without a checksum or a writable folder the release page opens instead.</summary>
+    [RelayCommand]
+    private async Task InstallUpdate()
+    {
+        if (pendingUpdate is not { } update || Updating)
+        {
+            return;
+        }
+        var appDir = AppContext.BaseDirectory;
+        if (!update.CanInstall || !DiffTTS.Core.Updates.UpdateInstaller.CanWrite(appDir) || Environment.ProcessPath is not { } exe)
+        {
+            OpenUpdate();
+            return;
+        }
+        Updating = true;
+        try
+        {
+            var staged = await DiffTTS.Core.Updates.UpdateInstaller.PrepareAsync(update, p => Dispatcher.UIThread.Post(() => UpdateText = Strings.Format("Update.Downloading", (int)(p * 100))), CancellationToken.None);
+            Autosave();
+            DiffTTS.Core.Updates.UpdateInstaller.Launch(staged, appDir.TrimEnd(Path.DirectorySeparatorChar), exe);
+            if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                desktop.Shutdown();
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or NotSupportedException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            Log.Warning(e, "Update failed");
+            Status = Strings.Format("Status.Error", e.Message);
+            UpdateText = Strings.Format("Update.Available", update.Version);
+        }
+        finally
+        {
+            Updating = false;
+        }
+    }
+
+    /// <summary>Opens the release page in the browser.</summary>
     [RelayCommand]
     private void OpenUpdate()
     {

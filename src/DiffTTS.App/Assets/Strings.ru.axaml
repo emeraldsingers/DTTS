@@ -215,8 +215,8 @@
   <x:String x:Key="Status.VoiceEdited">Голос сохранён: {0}</x:String>
   <x:String x:Key="Settings.CheckUpdates">Проверять обновления при запуске</x:String>
   <x:String x:Key="Settings.UpdatePrereleases">Предлагать и бета-версии</x:String>
-  <x:String x:Key="Update.Available">Доступна версия {0}</x:String>
-  <x:String x:Key="Update.Tip">Открыть страницу релиза на GitHub</x:String>
+  <x:String x:Key="Update.Available">Обновить: версия {0}</x:String>
+  <x:String x:Key="Update.Tip">Скачать, проверить и установить обновление; приложение перезапустится</x:String>
   <x:String x:Key="Editor.Expressions">Выражения</x:String>
   <x:String x:Key="Rail.Search">Поиск голоса</x:String>
   <x:String x:Key="Status.VoiceMissing">{0}</x:String>
@@ -224,4 +224,6 @@
   <x:String x:Key="Editor.NoVoicesForLanguage">Нет голосов для этого языка (установите модель в настройках)</x:String>
   <x:String x:Key="Voice.Remove">Убрать из списка</x:String>
   <x:String x:Key="Status.VoiceRemoved">Голос убран из списка: {0}</x:String>
+  <x:String x:Key="Update.Downloading">Скачивание обновления: {0}%</x:String>
+  <x:String x:Key="Update.Notes">Что нового</x:String>
 </ResourceDictionary>

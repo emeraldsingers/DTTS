@@ -198,8 +198,8 @@
   <x:String x:Key="Status.VoiceEdited">Voice saved: {0}</x:String>
   <x:String x:Key="Settings.CheckUpdates">Check for updates at start</x:String>
   <x:String x:Key="Settings.UpdatePrereleases">Offer beta versions too</x:String>
-  <x:String x:Key="Update.Available">Version {0} is available</x:String>
-  <x:String x:Key="Update.Tip">Open the release page on GitHub</x:String>
+  <x:String x:Key="Update.Available">Update to {0}</x:String>
+  <x:String x:Key="Update.Tip">Download, check and install the update; the app restarts</x:String>
   <x:String x:Key="Editor.Expressions">Expressions</x:String>
   <x:String x:Key="Rail.Search">Search voices</x:String>
   <x:String x:Key="Status.VoiceMissing">{0}</x:String>
@@ -207,4 +207,6 @@
   <x:String x:Key="Editor.NoVoicesForLanguage">No voices for this language (install a model in the settings)</x:String>
   <x:String x:Key="Voice.Remove">Remove from the list</x:String>
   <x:String x:Key="Status.VoiceRemoved">Voice removed from the list: {0}</x:String>
+  <x:String x:Key="Update.Downloading">Downloading the update: {0}%</x:String>
+  <x:String x:Key="Update.Notes">What is new</x:String>
 </ResourceDictionary>

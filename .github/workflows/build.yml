@@ -115,13 +115,26 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      - name: Appcasts
+        # One appcast per build (the app reads appcast.<build>.xml of the latest release to find updates and checks the archive against its sha256).
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          for file in dist/DiffTTS-*; do
+            build="${file##*/DiffTTS-$TAG-}"
+            build="${build%.zip}"
+            build="${build%.tar.gz}"
+            python3 -I tools/appcast.py --tag "$TAG" --file "$file" --build "$build" --repo "$GITHUB_REPOSITORY" --out "dist/appcast.$build.xml"
+          done
+          ls dist
       - name: Checksums
         working-directory: dist
-        run: sha256sum DiffTTS-* > SHA256SUMS.txt
+        run: sha256sum DiffTTS-* appcast.*.xml > SHA256SUMS.txt
       - name: Release notes
         run: |
           cat > notes.md <<'NOTES'

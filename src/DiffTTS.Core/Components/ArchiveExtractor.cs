@@ -33,7 +33,11 @@ public static class ArchiveExtractor
                 ExtractZip(source, sink, progress, ct);
                 break;
             case ArchiveFormat.TarBz2:
-                ExtractTar(source, sink, progress, ct);
+                // SharpCompress only decompresses bzip2 here; the BCL tar reader keeps file modes and links.
+                ExtractTar(BZip2Stream.Create(source, SharpCompress.Compressors.CompressionMode.Decompress, decompressConcatenated: true, leaveOpen: true), source, sink, progress, ct);
+                break;
+            case ArchiveFormat.TarGz:
+                ExtractTar(new GZipStream(source, CompressionMode.Decompress, leaveOpen: true), source, sink, progress, ct);
                 break;
             case ArchiveFormat.SevenZip:
                 ExtractSevenZip(source, sink, progress, ct);
@@ -58,11 +62,10 @@ public static class ArchiveExtractor
         }
     }
 
-    private static void ExtractTar(VolumeStream source, Sink sink, Action<long, long>? progress, CancellationToken ct)
+    private static void ExtractTar(Stream decompressed, VolumeStream source, Sink sink, Action<long, long>? progress, CancellationToken ct)
     {
-        // SharpCompress only decompresses bzip2 here; the BCL tar reader keeps file modes and links.
-        using var bzip2 = BZip2Stream.Create(source, SharpCompress.Compressors.CompressionMode.Decompress, decompressConcatenated: true, leaveOpen: true);
-        using var tar = new TarReader(bzip2);
+        using var stream = decompressed;
+        using var tar = new TarReader(stream);
         while (tar.GetNextEntry() is { } entry)
         {
             ct.ThrowIfCancellationRequested();
