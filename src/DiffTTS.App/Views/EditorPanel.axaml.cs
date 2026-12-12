@@ -204,6 +204,7 @@ public sealed partial class EditorPanel : UserControl
             line.PropertyChanged -= OnLineChanged;
         }
         line = next;
+        Editor.PhraseStates = next?.PhraseStates;
         Editor.RealCurves = null;
         needFit = true;
         if (line is not null)
@@ -216,6 +217,11 @@ public sealed partial class EditorPanel : UserControl
 
     private void OnLineChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(LineViewModel.PhraseStates))
+        {
+            Editor.PhraseStates = line?.PhraseStates;
+            return;
+        }
         if (e.PropertyName is nameof(LineViewModel.Take) or nameof(LineViewModel.Audio) or nameof(LineViewModel.PitchShift) or nameof(LineViewModel.Range))
         {
             Refresh();

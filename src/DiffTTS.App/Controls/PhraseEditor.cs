@@ -394,6 +394,7 @@ public sealed class PhraseEditor : Control
         DrawRuler(context, left, right);
         foreach (var view in views)
         {
+            DrawRenderState(context, view, left, right);
             DrawVoiceStrip(context, view, left, right);
             DrawWords(context, view, left, right);
             DrawPhonemes(context, view, left, right);
@@ -427,6 +428,19 @@ public sealed class PhraseEditor : Control
     /// <summary>Which TTS voice reads a language (code of a word; empty for the line's main language), as text; null shows no strip (DiffSinger alone).</summary>
     public Func<int, int, string, string?>? VoiceLabel { get; set; }
 
+    /// <summary>Render state of each phrase: a bar over the phrase at the top of the ruler (green done, accent being rendered, grey waiting).</summary>
+    public IReadOnlyList<PhraseState>? PhraseStates
+    {
+        get => phraseStates;
+        set
+        {
+            phraseStates = value;
+            InvalidateVisual();
+        }
+    }
+
+    private IReadOnlyList<PhraseState>? phraseStates;
+
     /// <summary>A label of the voice strip was clicked: phrase, language code of the run and the label's rectangle.</summary>
     public event Action<int, int, string, Rect>? VoiceActivated;
 
@@ -452,6 +466,24 @@ public sealed class PhraseEditor : Control
             }
         }
         return runs;
+    }
+
+    private void DrawRenderState(DrawingContext context, PhraseView view, double left, double right)
+    {
+        var state = PhraseStates is { } states && view.Index < states.Count ? states[view.Index] : PhraseState.Pending;
+        var x0 = Math.Max(left, X(view.StartMs - DsHeadTailMs()));
+        var x1 = Math.Min(right, X(view.EndMs + DsHeadTailMs()));
+        if (x1 <= x0)
+        {
+            return;
+        }
+        var brush = state switch
+        {
+            PhraseState.Done => new SolidColorBrush(Color.Parse("#4CAF50")),
+            PhraseState.Rendering => Brush("Brush.Accent"),
+            _ => Brush("Brush.TextDim"),
+        };
+        context.DrawRectangle(brush, null, new Rect(x0, 0, x1 - x0, 3));
     }
 
     private void DrawVoiceStrip(DrawingContext context, PhraseView view, double left, double right)

@@ -134,4 +134,18 @@ public class ScriptTests
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    [Fact]
+    public void ScriptKeepsWhatEachLineWasRenderedWith()
+    {
+        var qwen = new TtsVoice { Engine = ProsodyServices.QwenEngine, Model = "/tts/qwen", Voice = "vivian" };
+        var info = new LineRenderInfo("Emerald Power", "/bank/ac/dsconfig.yaml", qwen, 20, 0.6, "0.2.0", new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.Zero));
+        var script = new DttsScript { Lines = [new ScriptLine("Emerald Power", "hi", new LineSettings { Prosody = qwen }, RenderedWith: info), new ScriptLine("Other", "yo", new LineSettings())] };
+        var path = Path.Combine(Directory.CreateTempSubdirectory("difftts-script").FullName, "s" + DttsScript.Extension);
+        script.Save(path);
+        var loaded = DttsScript.Load(path);
+        Assert.Equal(info, loaded.Lines[0].RenderedWith);
+        Assert.Equal(qwen, loaded.Lines[0].Settings.Prosody);
+        Assert.Null(loaded.Lines[1].RenderedWith);
+    }
 }

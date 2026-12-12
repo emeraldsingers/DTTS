@@ -13,6 +13,12 @@ public sealed partial class LineViewModel : ObservableObject
     private readonly ProsodyLibrary library;
     private bool syncingEngine;
 
+    /// <summary>
+    /// True while the inspector is moving from one line to another. The combo boxes of the inspector write their selection back to the line while they are rebound
+    /// (a changed list clears or replaces it), and that must not change the engine, voice, language or color of a line the user did not touch.
+    /// </summary>
+    public bool WritesFrozen { get; set; }
+
     public LineViewModel(VoiceItem voice, ProsodyLibrary library)
     {
         this.library = library;
@@ -193,8 +199,13 @@ public sealed partial class LineViewModel : ObservableObject
 
     public bool IsRendered(int defaultSteps, double depth) => Audio is not null && HasCurrentTake && renderedKey == RenderKey(defaultSteps, depth);
 
+    /// <summary>What the last render was made with; saved in the script.</summary>
+    public LineRenderInfo? LastRender { get; set; }
+
     public void SetAudio(LineAudio audio, string key, (int Steps, double Depth) defaults)
     {
+        LastRender = new LineRenderInfo(Voice.Name, Voice.Preset.Models.Acoustic, Prosody?.Voice, Steps is > 0 ? (int)Steps : defaults.Steps, defaults.Depth,
+            typeof(LineViewModel).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false).FirstOrDefault() is System.Reflection.AssemblyInformationalVersionAttribute v ? v.InformationalVersion : null, DateTimeOffset.UtcNow);
         Audio = audio;
         OnPropertyChanged(nameof(Audio));
         renderedKey = key;
@@ -205,6 +216,7 @@ public sealed partial class LineViewModel : ObservableObject
     public void SetTake(LineTake take)
     {
         Take = take;
+        PhraseStates = null;
         takeKey = TakeKey();
         takeId++;
         editVersion = 0;
@@ -226,6 +238,22 @@ public sealed partial class LineViewModel : ObservableObject
     public (IReadOnlyList<ProjectPhrase> Phrases, float PitchShift)? SavedTake =>
         HasCurrentTake ? ([.. Take!.Phrases.Select(ProjectPhrase.From)], Take.PitchShift) : PendingTake;
 
+    /// <summary>Render state of each sentence of the take, for the strip above the editor; null before a render.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<PhraseState>? phraseStates;
+
+    /// <summary>Marks one sentence while a render goes through them.</summary>
+    public void SetPhraseState(int index, PhraseState state)
+    {
+        var count = Take?.Phrases.Count ?? 0;
+        var states = (PhraseStates ?? []).Concat(Enumerable.Repeat(PhraseState.Pending, count)).Take(count).ToArray();
+        if (index >= 0 && index < states.Length)
+        {
+            states[index] = state;
+            PhraseStates = states;
+        }
+    }
+
     /// <summary>Replaces the sentences of the take after an edit; the audio is stale until the next render.</summary>
     public void Edit(IReadOnlyList<TimedPhrase> phrases)
     {
@@ -233,6 +261,9 @@ public sealed partial class LineViewModel : ObservableObject
         {
             return;
         }
+        // A sentence that changed is waiting for a render again; the others keep their audio.
+        var before = Take.Phrases;
+        PhraseStates = [.. phrases.Select((p, i) => i < before.Count && ReferenceEquals(p, before[i]) && PhraseStates is { } old && i < old.Count ? old[i] : PhraseState.Pending)];
         Take = Take with { Phrases = phrases };
         editVersion++;
         OnPropertyChanged(nameof(Take));
@@ -293,6 +324,11 @@ public sealed partial class LineViewModel : ObservableObject
     // A combo box writes null to its source while its items are being replaced; the line keeps the previous choice.
     partial void OnColorChanged(ColorItem? oldValue, ColorItem? newValue)
     {
+        if (WritesFrozen && oldValue is not null)
+        {
+            Color = oldValue;
+            return;
+        }
         if (newValue is null && oldValue is not null)
         {
             Color = oldValue;
@@ -303,6 +339,11 @@ public sealed partial class LineViewModel : ObservableObject
 
     partial void OnProsodyChanged(ProsodyChoice? oldValue, ProsodyChoice? newValue)
     {
+        if (WritesFrozen && !syncingEngine && oldValue is not null)
+        {
+            Prosody = oldValue;
+            return;
+        }
         if (newValue is null && oldValue is not null && !syncingEngine)
         {
             Prosody = oldValue;
@@ -319,8 +360,14 @@ public sealed partial class LineViewModel : ObservableObject
         MarkChanged();
     }
 
-    partial void OnEngineChanged(EngineChoice value)
+    partial void OnEngineChanged(EngineChoice? oldValue, EngineChoice newValue)
     {
+        if (WritesFrozen && !syncingEngine && oldValue is not null)
+        {
+            Engine = oldValue;
+            return;
+        }
+        var value = newValue;
         if (!syncingEngine)
         {
             SetEngine(value, null);
@@ -376,6 +423,11 @@ public sealed partial class LineViewModel : ObservableObject
 
     partial void OnLanguageChanged(LanguageChoice? oldValue, LanguageChoice? newValue)
     {
+        if (WritesFrozen && oldValue is not null)
+        {
+            Language = oldValue;
+            return;
+        }
         if (newValue is null && oldValue is not null)
         {
             Language = oldValue;

@@ -118,6 +118,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     partial void OnSelectedLineChanged(LineViewModel? oldValue, LineViewModel? newValue)
     {
         CursorSeconds = 0;
+        // The inspector rebinds its combo boxes now; what they write back while doing it is not a choice of the user.
+        var moving = new[] { oldValue, newValue }.OfType<LineViewModel>().ToList();
+        foreach (var line in moving)
+        {
+            line.WritesFrozen = true;
+        }
+        Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var line in moving)
+            {
+                line.WritesFrozen = false;
+            }
+        }, DispatcherPriority.Background);
         if (oldValue is not null)
         {
             oldValue.IsSelected = false;
@@ -383,7 +396,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private DttsScript BuildScript() => new()
     {
-        Lines = [.. Lines.Select(l => l.SavedTake is { } take ? new ScriptLine(l.Voice.Name, l.Text, l.Settings, take.Phrases, take.PitchShift) : new ScriptLine(l.Voice.Name, l.Text, l.Settings))],
+        Lines = [.. Lines.Select(l => l.SavedTake is { } take ? new ScriptLine(l.Voice.Name, l.Text, l.Settings, take.Phrases, take.PitchShift, l.LastRender) : new ScriptLine(l.Voice.Name, l.Text, l.Settings, RenderedWith: l.LastRender))],
     };
 
     public string WindowTitle => ScriptPath is { } path ? $"{Path.GetFileNameWithoutExtension(path)} - DiffTTS" : "DiffTTS";
@@ -454,7 +467,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Lines.Clear();
             foreach (var saved in script.Lines)
             {
-                var voice = Voices.FirstOrDefault(v => v.Name == saved.Voice) ?? Voices.FirstOrDefault(v => v.Preset.FormerNames.Contains(saved.Voice));
+                // By name, then by a name it had before, then by the acoustic model it was rendered with (the preset may have been renamed or recreated).
+                var voice = Voices.FirstOrDefault(v => v.Name == saved.Voice) ?? Voices.FirstOrDefault(v => v.Preset.FormerNames.Contains(saved.Voice))
+                    ?? (saved.RenderedWith?.AcousticModel is { } acoustic ? Voices.FirstOrDefault(v => string.Equals(v.Preset.Models.Acoustic, acoustic, StringComparison.OrdinalIgnoreCase)) : null);
                 if (voice is null && Voices.Count > 0)
                 {
                     voice = Voices[0];
@@ -471,6 +486,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 line.Prosody = Prosody.Choice(s.Prosody);
                 line.RunVoices = s.RunVoices is null ? null : new Dictionary<string, DiffTTS.Core.Prosody.TtsVoice>(s.RunVoices);
                 line.RunVoicesText = saved.Text;
+                line.LastRender = saved.RenderedWith;
                 line.PitchShift = s.PitchShift;
                 line.Range = s.Range;
                 line.Speed = s.Speed;
@@ -881,8 +897,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     : await engine.TakeAsync(preset, settings, text));
             }
             var key = line.RenderKey(steps, depth);
-            var audio = await engine.RenderAsync(preset, settings, text, line.Take!);
+            // Sentences that are already rendered stay "done" while the others wait their turn.
+            var states = line.PhraseStates;
+            if (states is null || states.Count != line.Take!.Phrases.Count)
+            {
+                line.PhraseStates = [.. line.Take!.Phrases.Select(_ => PhraseState.Pending)];
+            }
+            var audio = await engine.RenderAsync(preset, settings, text, line.Take!, (index, state) => Dispatcher.UIThread.Post(() => line.SetPhraseState(index, state)));
             line.SetAudio(audio, key, (steps, depth));
+            line.PhraseStates = [.. line.Take!.Phrases.Select(_ => PhraseState.Done)];
             Status = Strings.Format("Status.RenderedLine", Lines.IndexOf(line) + 1, watch.Elapsed.TotalSeconds);
             return true;
         }

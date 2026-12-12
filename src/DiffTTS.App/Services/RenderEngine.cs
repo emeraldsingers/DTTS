@@ -9,6 +9,14 @@ using Serilog;
 namespace DiffTTS.App.Services;
 
 /// <summary>Rendered audio of one line; <see cref="StartsMs"/> is where each sentence's phoneme timeline starts in it.</summary>
+/// <summary>Where one sentence of a line stands in a render: waiting, being synthesized, or done.</summary>
+public enum PhraseState
+{
+    Pending,
+    Rendering,
+    Done,
+}
+
 public sealed record LineAudio(float[] Samples, int SampleRate, IReadOnlyList<double>? StartsMs = null, IReadOnlyList<IReadOnlyDictionary<string, float[]>>? RealCurves = null)
 {
     public double Seconds => Samples.Length / (double)SampleRate;
@@ -221,14 +229,17 @@ public sealed class RenderEngine : IDisposable
     });
 
     /// <summary>Renders a take with the line's current pitch, range, color and steps; the TTS is not asked again.</summary>
-    public Task<LineAudio> RenderAsync(VoicePreset preset, LineSettings line, string text, LineTake take) => Locked(() => FreeingMemory(() =>
+    public Task<LineAudio> RenderAsync(VoicePreset preset, LineSettings line, string text, LineTake take, Action<int, PhraseState>? progress = null) => Locked(() => FreeingMemory(() =>
     {
         var tts = Prepare(preset, line, text);
         Log.Information("Rendering \"{Text}\" with {Voice} (steps {Steps})", text, preset.Name, tts.Preset.Render.Steps);
         // Only phrases that changed are rendered again: DiffSinger's diffusion and variance prediction are random, so rendering the others anew would change them too.
-        var context = System.Text.Json.JsonSerializer.Serialize(new { preset.Name, Render = tts.Preset.Render, Line = line with { Volume = 1, PauseAfterMs = 0 } }, Core.Voices.VoicePreset.JsonOptions);
+        var context = System.Text.Json.JsonSerializer.Serialize(new { preset.Name, Render = tts.Preset.Render, Line = line with { Volume = 1, PauseAfterMs = 0, Prosody = null, RunVoices = null, Language = null, Speed = 1 } }, Core.Voices.VoicePreset.JsonOptions);
+        var done = 0;
         var audio = tts.Render([.. take.Phrases.Select(p => p.Shifted(line.PitchShift - take.PitchShift))], timed =>
         {
+            var index = done++;
+            progress?.Invoke(index, PhraseState.Rendering);
             var key = context + ProjectPhrase.From(timed).Key();
             if (phraseCache.TryGetValue(key, out var rendered))
             {
@@ -244,6 +255,7 @@ public sealed class RenderEngine : IDisposable
                     phraseCache.Remove(phraseOrder.Dequeue());
                 }
             }
+            progress?.Invoke(index, PhraseState.Done);
             return rendered;
         });
         return new LineAudio(audio.Samples, tts.SampleRate, audio.StartsMs, audio.RealCurves);
