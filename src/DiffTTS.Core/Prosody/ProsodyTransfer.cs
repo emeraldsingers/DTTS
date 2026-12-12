@@ -125,7 +125,9 @@ public sealed class MfaRunReader(TtsHostClient tts, MfaAligner aligner, Rmvpe rm
     public RunTake Read(LanguageRun run, TtsVoice voice, char endMark)
     {
         var lang = alignerFor(run.Lang);
-        var audio = tts.Synthesize(run.Text + (run.IsLast ? (endMark is '?' or '!' ? endMark.ToString() : ".") : ""), voice, run.Lang);
+        // Supertonic reads kanji by itself; give it our hiragana reading so the aligner hears the same words it expects.
+        var spoken = voice.Engine == Synthesis.ProsodyServices.SupertonicEngine && run.Lang == "ja" ? ProsodyTransfer.ReadingText(run) : run.Text;
+        var audio = tts.Synthesize(spoken + (run.IsLast ? (endMark is '?' or '!' ? endMark.ToString() : ".") : ""), voice, run.Lang);
         var perPhoneme = run.Words.Select(lang.Lexicon.PhonesFor).ToList();
         var request = new List<(string Id, IReadOnlyList<string> Phones)>();
         for (var k = 0; k < run.Words.Count; k++)
@@ -183,6 +185,28 @@ public sealed record LanguageRun(string Lang, IReadOnlyList<LaidWord> Words, IRe
 public static class ProsodyTransfer
 {
     public static IReadOnlyList<LaidWord> SpokenWords(PhraseLayout layout) => [.. layout.Words.Where(w => w.Kind != TokenKind.Pause)];
+
+    /// <summary>
+    /// The text of a run with each word that has a reading replaced by it (hiragana for Japanese), for engines that read characters directly and would otherwise choose the reading of a kanji themselves.
+    /// Punctuation and spaces stay where they are.
+    /// </summary>
+    public static string ReadingText(LanguageRun run)
+    {
+        var text = run.Text;
+        var builder = new System.Text.StringBuilder();
+        var position = 0;
+        foreach (var word in run.Words)
+        {
+            var at = word.Text.Length == 0 ? -1 : text.IndexOf(word.Text, position, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                continue;
+            }
+            builder.Append(text, position, at - position).Append(word.Reading is { Length: > 0 } reading ? reading : word.Text);
+            position = at + word.Text.Length;
+        }
+        return builder.Append(text, position, text.Length - position).ToString();
+    }
 
     /// <summary>Text given to the TTS for a whole one-language sentence: words with commas at pauses, phoneme hints skipped.</summary>
     public static string SpokenText(PhraseLayout layout)

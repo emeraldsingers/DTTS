@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs Supertonic 3 (ONNX) in its own process, like the Qwen host: own onnxruntime build, and the models are freed when the host exits. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>difftts-supertonic-host</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(OnnxRuntimeProvider)' == 'DirectML'">
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.23.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OnnxRuntimeProvider)' == 'CUDA' and '$(IsWindowsHost)' == 'true'">
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Gpu.Windows" Version="1.24.4" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OnnxRuntimeProvider)' == 'CUDA' and '$(IsWindowsHost)' != 'true'">
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Gpu.Linux" Version="1.24.4" />
+  </ItemGroup>
+
+</Project>

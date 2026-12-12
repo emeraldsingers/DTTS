@@ -453,6 +453,98 @@
       ]
     },
     {
+      "id": "supertonic-3",
+      "title": "Supertonic 3 (31 languages, 10 voices)",
+      "kind": "model",
+      "group": "supertonic",
+      "description": "Lightweight multilingual TTS (about 99M parameters, ONNX) used as a prosody source; runs in the Supertonic host. Japanese is read from our hiragana reading. The files come from the Hugging Face repo Supertone/supertonic-3.",
+      "languages": [
+        "en",
+        "ko",
+        "ja",
+        "ar",
+        "bg",
+        "cs",
+        "da",
+        "de",
+        "el",
+        "es",
+        "et",
+        "fi",
+        "fr",
+        "hi",
+        "hr",
+        "hu",
+        "id",
+        "it",
+        "lt",
+        "lv",
+        "nl",
+        "pl",
+        "pt",
+        "ro",
+        "ru",
+        "sk",
+        "sl",
+        "sv",
+        "tr",
+        "uk",
+        "vi"
+      ],
+      "license": {
+        "name": "OpenRAIL-M",
+        "url": "https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE",
+        "notice": "The model is released under the OpenRAIL-M license, which has use restrictions; read LICENSE in the model folder before using the audio in a product."
+      },
+      "target": "supertonic/supertonic-3",
+      "approxBytes": 396000000,
+      "steps": [
+        {
+          "type": "huggingface",
+          "repo": "Supertone/supertonic-3",
+          "revision": "main",
+          "exclude": [
+            ".gitattributes",
+            ".gitignore",
+            "audio_samples/alphonse_reference.wav",
+            "audio_samples/alphonse_supertonic3.wav",
+            "audio_samples/keld_reference.wav",
+            "audio_samples/keld_supertonic3.wav",
+            "audio_samples/luna_reference.wav",
+            "audio_samples/luna_supertonic3.wav",
+            "audio_samples/moka_reference.wav",
+            "audio_samples/moka_supertonic3.wav",
+            "audio_samples/nora_reference.wav",
+            "audio_samples/nora_supertonic3.wav",
+            "audio_samples/watson_reference.wav",
+            "audio_samples/watson_supertonic3.wav",
+            "img/Supertonic3_HeroImage.png",
+            "img/metrics/model_size_comparison.png",
+            "img/metrics/runtime_cpu_gpu_latency_memory.png",
+            "img/metrics/s3_vs_measured_wer_range_voxcpm2.png",
+            "img/metrics/supertonic2_vs_3_comparison.png"
+          ]
+        }
+      ],
+      "markers": [
+        "onnx/duration_predictor.onnx",
+        "onnx/text_encoder.onnx",
+        "onnx/vector_estimator.onnx",
+        "onnx/vocoder.onnx",
+        "onnx/tts.json",
+        "onnx/unicode_indexer.json",
+        "voice_styles/M1.json",
+        "voice_styles/F1.json"
+      ],
+      "settings": [
+        {
+          "field": "ttsModels",
+          "path": "..",
+          "mode": "add"
+        }
+      ]
+    },
+    {
       "id": "voicevox-linux-cpu",
       "recommended": true,
       "title": "VOICEVOX Engine 0.26.2, Linux CPU",

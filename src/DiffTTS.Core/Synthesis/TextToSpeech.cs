@@ -12,6 +12,7 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
 {
     private TtsHostClient? tts;
     private TtsHostClient? qwen;
+    private TtsHostClient? supertonic;
     private TtsHostClient? silero;
     private MfaAligner? aligner;
     private Rmvpe? rmvpe;
@@ -43,6 +44,11 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
             return qwen ??= new TtsHostClient(Paths.QwenHost!, "--runner", OnnxSessions.Runner.ToString().ToLowerInvariant(), "--device",
                 OnnxSessions.GpuDeviceId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
+        if (engine == SupertonicEngine)
+        {
+            return supertonic ??= new TtsHostClient(Paths.SupertonicHost!, "--runner", OnnxSessions.Runner.ToString().ToLowerInvariant(), "--device",
+                OnnxSessions.GpuDeviceId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
         if (engine == TtsCatalog.SileroEngine)
         {
             return silero ??= StartSilero();
@@ -51,6 +57,7 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
     }
 
     public const string QwenEngine = "qwen3";
+    public const string SupertonicEngine = "supertonic";
 
     /// <summary>Silero runs as a Python sidecar in its own conda environment (torch); the python of that environment is the host executable.</summary>
     private TtsHostClient StartSilero()
@@ -68,6 +75,8 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
     {
         qwen?.Dispose();
         qwen = null;
+        supertonic?.Dispose();
+        supertonic = null;
     }
 
     /// <summary>URL VOICEVOX voices without their own address talk to.</summary>
@@ -110,6 +119,7 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
     {
         tts?.Dispose();
         qwen?.Dispose();
+        supertonic?.Dispose();
         silero?.Dispose();
         aligner?.Dispose();
         rmvpe?.Dispose();

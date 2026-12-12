@@ -137,4 +137,18 @@ public class ComponentManifestTests
         // The windows-only step does not count on other systems.
         Assert.Equal(OperatingSystem.IsWindows() ? 11 : 10, x.DownloadBytes());
     }
+
+    [Fact]
+    public void SupertonicIsAnOptionalHuggingFaceModelThatRegistersItsFolderAsTtsModels()
+    {
+        var component = ComponentManifest.Load().Get("supertonic-3");
+        Assert.Equal("supertonic", component.Group);
+        Assert.Equal("supertonic/supertonic-3", component.TargetPath);
+        Assert.False(component.Recommended);
+        Assert.Equal("OpenRAIL-M", component.License.Name);
+        Assert.Contains("ja", component.Languages);
+        Assert.Equal("ttsModels", Assert.Single(component.Settings).Field);
+        Assert.Contains("onnx/vector_estimator.onnx", component.Markers);
+        Assert.Equal("Supertone/supertonic-3", Assert.Single(component.Steps).Repo);
+    }
 }

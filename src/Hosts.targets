@@ -1,12 +1,14 @@
 <Project>
   <!-- TTS engines run in host processes with their own onnxruntime; their builds are copied into subfolders of the front end that imports this file. -->
   <Target Name="CopyTtsHosts" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
-    <MSBuild Projects="$(MSBuildThisFileDirectory)DiffTTS.TtsHost/DiffTTS.TtsHost.csproj;$(MSBuildThisFileDirectory)DiffTTS.QwenHost/DiffTTS.QwenHost.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
+    <MSBuild Projects="$(MSBuildThisFileDirectory)DiffTTS.TtsHost/DiffTTS.TtsHost.csproj;$(MSBuildThisFileDirectory)DiffTTS.QwenHost/DiffTTS.QwenHost.csproj;$(MSBuildThisFileDirectory)DiffTTS.SupertonicHost/DiffTTS.SupertonicHost.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
     <ItemGroup>
       <TtsHostFiles Include="$(MSBuildThisFileDirectory)DiffTTS.TtsHost/bin/$(Configuration)/$(TargetFramework)/**/*" />
       <QwenHostFiles Include="$(MSBuildThisFileDirectory)DiffTTS.QwenHost/bin/$(Configuration)/$(TargetFramework)/**/*" />
+      <SupertonicHostFiles Include="$(MSBuildThisFileDirectory)DiffTTS.SupertonicHost/bin/$(Configuration)/$(TargetFramework)/**/*" />
     </ItemGroup>
     <Copy SourceFiles="@(TtsHostFiles)" DestinationFiles="@(TtsHostFiles->'$(OutDir)tts-host/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SupertonicHostFiles)" DestinationFiles="@(SupertonicHostFiles->'$(OutDir)supertonic-host/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(QwenHostFiles)" DestinationFiles="@(QwenHostFiles->'$(OutDir)qwen-host/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 </Project>

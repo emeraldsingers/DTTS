@@ -77,6 +77,7 @@ jobs:
         run: |
           dotnet publish src/DiffTTS.TtsHost -c Release -r ${{ matrix.rid }} --self-contained true -o out/${{ matrix.name }}/tts-host
           dotnet publish src/DiffTTS.QwenHost -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}/qwen-host
+          dotnet publish src/DiffTTS.SupertonicHost -c Release -r ${{ matrix.rid }} --self-contained true -p:OnnxRuntimeProvider=${{ matrix.provider }} -o out/${{ matrix.name }}/supertonic-host
       - name: Check the app is in the folder
         # The app and the CLI are published into one folder. Their file names must not differ only by case: on Windows the CLI once overwrote DiffTTS.exe and the release held no window.
         shell: bash

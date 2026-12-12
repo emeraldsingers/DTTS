@@ -9,11 +9,17 @@ public sealed record TtsCatalogEntry(string Label, TtsVoice Voice, IReadOnlyList
     public bool Speaks(string lang) => Languages.Count == 0 || Languages.Contains(lang);
 }
 
-/// <summary>TTS voices found in model folders: Piper (vits-piper-*), Kokoro (kokoro-*), Silero v5 CIS base (silero-*/v5_cis_base_nostress.pt) and Qwen3-TTS exports (embeddings/speaker_ids.json).</summary>
+/// <summary>TTS voices found in model folders: Piper (vits-piper-*), Kokoro (kokoro-*), Silero v5 CIS base (silero-*/v5_cis_base_nostress.pt), Supertonic 3 (onnx/ and voice_styles/) and Qwen3-TTS exports (embeddings/speaker_ids.json).</summary>
 public static class TtsCatalog
 {
     /// <summary>Qwen3-TTS reads these languages (ISO codes) with every voice.</summary>
     public static readonly IReadOnlyList<string> QwenLanguages = ["zh", "en", "ja", "ko", "de", "fr", "ru", "pt", "es", "it"];
+
+    /// <summary>Supertonic 3 languages (the model also lists "na" for no language).</summary>
+    public static readonly IReadOnlyList<string> SupertonicLanguages =
+    [
+        "en", "ko", "ja", "ar", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr", "hi", "hr", "hu", "id", "it", "lt", "lv", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi",
+    ];
 
     /// <summary>Russian speakers of the Silero v5 CIS base model (read from its package).</summary>
     public static readonly IReadOnlyList<string> SileroRussianVoices =
@@ -51,6 +57,13 @@ public static class TtsCatalog
             foreach (var voice in ids.Keys.Order(StringComparer.Ordinal))
             {
                 yield return new TtsCatalogEntry($"Qwen3 {name} / {voice}", new TtsVoice { Engine = ProsodyServices.QwenEngine, Model = dir, Voice = voice }, QwenLanguages);
+            }
+        }
+        else if (File.Exists(Path.Combine(dir, "onnx", "duration_predictor.onnx")) && File.Exists(Path.Combine(dir, "onnx", "vector_estimator.onnx")) && Directory.Exists(Path.Combine(dir, "voice_styles")))
+        {
+            foreach (var style in Directory.GetFiles(Path.Combine(dir, "voice_styles"), "*.json").Select(f => Path.GetFileNameWithoutExtension(f)!).Order(StringComparer.Ordinal))
+            {
+                yield return new TtsCatalogEntry($"Supertonic 3 / {style}", new TtsVoice { Engine = ProsodyServices.SupertonicEngine, Model = dir, Voice = style }, SupertonicLanguages);
             }
         }
         else if (name.StartsWith("silero-", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(dir, SileroModelFile)))

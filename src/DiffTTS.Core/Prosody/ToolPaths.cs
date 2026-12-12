@@ -11,6 +11,9 @@ public sealed record ToolPaths
     /// <summary>Qwen3-TTS host executable. Default: qwen-host/difftts-qwen-host next to the executable.</summary>
     public string? QwenHost { get; init; }
 
+    /// <summary>Supertonic host executable. Default: supertonic-host/difftts-supertonic-host next to the executable.</summary>
+    public string? SupertonicHost { get; init; }
+
     /// <summary>Folder of the micromamba/conda environment with montreal-forced-aligner.</summary>
     public string? MfaEnv { get; init; }
 
@@ -68,6 +71,7 @@ public sealed record ToolPaths
         {
             TtsHost = Full(TtsHost) ?? Path.Combine(AppContext.BaseDirectory, "tts-host", OperatingSystem.IsWindows() ? "difftts-tts-host.exe" : "difftts-tts-host"),
             QwenHost = Full(QwenHost) ?? Path.Combine(AppContext.BaseDirectory, "qwen-host", OperatingSystem.IsWindows() ? "difftts-qwen-host.exe" : "difftts-qwen-host"),
+            SupertonicHost = Full(SupertonicHost) ?? Path.Combine(AppContext.BaseDirectory, "supertonic-host", OperatingSystem.IsWindows() ? "difftts-supertonic-host.exe" : "difftts-supertonic-host"),
             MfaEnv = Full(MfaEnv),
             MfaRoot = Full(MfaRoot),
             MfaAcoustic = MfaAcoustic.ToDictionary(kv => kv.Key, kv => Full(kv.Value)!),

@@ -4,6 +4,7 @@
     <Project Path="src/DiffTTS.Cli/DiffTTS.Cli.csproj" />
     <Project Path="src/DiffTTS.Core/DiffTTS.Core.csproj" />
     <Project Path="src/DiffTTS.QwenHost/DiffTTS.QwenHost.csproj" />
+    <Project Path="src/DiffTTS.SupertonicHost/DiffTTS.SupertonicHost.csproj" />
     <Project Path="src/DiffTTS.TtsHost/DiffTTS.TtsHost.csproj" />
   </Folder>
   <Folder Name="/tests/">
