@@ -117,9 +117,12 @@
         </Border>
 
         <!-- Script -->
-        <Border x:Name="ScriptPanel" Background="{DynamicResource Brush.Bg0}">
+        <Border x:Name="ScriptPanel" Background="{DynamicResource Brush.Bg0}" Focusable="True" PointerPressed="OnScriptPanelPressed">
           <Grid>
             <TextBlock Text="{DynamicResource Script.Empty}" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NoLines}" />
+            <Button Classes="accent" Command="{Binding AddLineCommand}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,14" Width="40" Height="40" Padding="0" ZIndex="10" ToolTip.Tip="{DynamicResource Tool.AddLine}">
+              <PathIcon Data="{StaticResource Icon.Add}" />
+            </Button>
             <ListBox x:Name="LinesList" Classes="script" ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}" AutoScrollToSelectedItem="True">
               <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>

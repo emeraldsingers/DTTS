@@ -81,6 +81,7 @@ public sealed partial class MainWindow : Window
     protected override async void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        ScriptPanel.Focus();
         if (Environment.GetEnvironmentVariable("DIFFTTS_SNAPSHOT") is not { Length: > 0 } path)
         {
             return;
@@ -365,6 +366,16 @@ public sealed partial class MainWindow : Window
         if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
         {
             Model.AddVoice(path);
+        }
+        ScriptPanel.Focus();
+    }
+
+    /// <summary>A click on empty script space takes focus away from buttons so Enter and Space reach the window handler.</summary>
+    private void OnScriptPanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is not TextBox)
+        {
+            ScriptPanel.Focus();
         }
     }
 
