@@ -58,6 +58,7 @@ public sealed partial class EditorPanel : UserControl
         };
         Editor.PhonemeActivated += OnPhonemeActivated;
         Editor.WordActivated += OnWordActivated;
+        Editor.VoiceActivated += OnVoiceActivated;
         PhonemeText.KeyDown += OnPhonemeKey;
         PhonemeText.TextChanged += (_, _) => Filter();
         Suggestions.SelectionChanged += (_, _) =>
@@ -86,6 +87,32 @@ public sealed partial class EditorPanel : UserControl
         {
             model.UpdateSettings(model.Settings with { ShowColorLane = Editor.ShowColors, ColorLaneHeight = Editor.ColorLaneHeight });
         }
+    }
+
+    /// <summary>A click on the voice strip: lists the voices that can read that language, picking one makes the line take a new TTS take with it.</summary>
+    private void OnVoiceActivated(int phrase, string lang, Avalonia.Rect rect)
+    {
+        if (line is not { } current || Model is not { } model)
+        {
+            return;
+        }
+        var language = lang.Length > 0 ? lang : current.Language?.Code ?? current.Voice.Preset.Language;
+        var menu = new ContextMenu();
+        foreach (var choice in current.VoiceChoicesFor(lang))
+        {
+            var item = new MenuItem { Header = $"{choice.Label}" };
+            item.Click += async (_, _) =>
+            {
+                current.SetLanguageVoice(language, choice.Voice!);
+                await model.RenderLineCommand.ExecuteAsync(current);
+            };
+            menu.Items.Add(item);
+        }
+        if (menu.Items.Count == 0)
+        {
+            menu.Items.Add(new MenuItem { Header = Strings.Get("Editor.NoVoicesForLanguage"), IsEnabled = false });
+        }
+        menu.Open(Editor);
     }
 
     private sealed record LaneChoice(string Label, DiffTTS.Core.Synthesis.CurveInfo? Curve)
@@ -209,6 +236,9 @@ public sealed partial class EditorPanel : UserControl
         var prosody = line.Voice.Preset.Prosody;
         var settings = prosody.ToPitchSettings() with { CenterMidi = prosody.BaseMidi + (float)line.PitchShift, Range = (float)line.Range };
         Editor.Accent = line.Voice.Chip;
+        // Labels are worked out once per refresh, not on every redraw.
+        var labels = line.Settings.Prosody is null ? null : take.Phrases.SelectMany(p => p.Layout.Words).Select(w => w.Lang).Distinct().ToDictionary(l => l, line.VoiceLabelFor);
+        Editor.VoiceLabel = labels is null ? null : l => labels.GetValueOrDefault(l);
         // Kept through edits (the audio is dropped until the next render) so the curve does not flicker.
         Editor.RealCurves = line.Audio?.RealCurves ?? Editor.RealCurves;
         if (!ReferenceEquals(laneVoice, line.Voice))

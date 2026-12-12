@@ -221,4 +221,5 @@
   <x:String x:Key="Rail.Search">Поиск голоса</x:String>
   <x:String x:Key="Status.VoiceMissing">{0}</x:String>
   <x:String x:Key="Status.VoicesNotFound">Нет голоса «{0}», строки получили голос «{1}»</x:String>
+  <x:String x:Key="Editor.NoVoicesForLanguage">Нет голосов для этого языка (установите модель в настройках)</x:String>
 </ResourceDictionary>

@@ -204,4 +204,5 @@
   <x:String x:Key="Rail.Search">Пошук голосу</x:String>
   <x:String x:Key="Status.VoiceMissing">{0}</x:String>
   <x:String x:Key="Status.VoicesNotFound">Немає голосу «{0}», рядки отримали голос «{1}»</x:String>
+  <x:String x:Key="Editor.NoVoicesForLanguage">Немає голосів для цієї мови (встановіть модель у налаштуваннях)</x:String>
 </ResourceDictionary>

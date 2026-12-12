@@ -204,4 +204,5 @@
   <x:String x:Key="Rail.Search">Search voices</x:String>
   <x:String x:Key="Status.VoiceMissing">{0}</x:String>
   <x:String x:Key="Status.VoicesNotFound">No voice "{0}", the lines use "{1}"</x:String>
+  <x:String x:Key="Editor.NoVoicesForLanguage">No voices for this language (install a model in the settings)</x:String>
 </ResourceDictionary>

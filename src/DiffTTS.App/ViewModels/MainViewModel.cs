@@ -469,6 +469,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 line.Color = voice.Colors.FirstOrDefault(c => c.Speaker is not null && s.Speaker is not null && c.Speaker.EndsWith(s.Speaker, StringComparison.OrdinalIgnoreCase)) ?? voice.DefaultColor;
                 line.Language = line.LanguageChoices.FirstOrDefault(c => c.Code == s.Language) ?? line.LanguageChoices[0];
                 line.Prosody = Prosody.Choice(s.Prosody);
+                line.LanguageVoices = s.LanguageVoices is null ? null : new Dictionary<string, DiffTTS.Core.Prosody.TtsVoice>(s.LanguageVoices);
                 line.PitchShift = s.PitchShift;
                 line.Range = s.Range;
                 line.Speed = s.Speed;

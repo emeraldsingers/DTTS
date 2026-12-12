@@ -86,6 +86,27 @@ public sealed class ProsodyLibrary
         return added;
     }
 
+    /// <summary>The TTS voice that reads words of <paramref name="lang"/> in a line, after the automatic choice and the user's picks; null when the line has no TTS.</summary>
+    public TtsVoice? VoiceFor(DiffTTS.Core.Voices.VoicePreset preset, LineSettings settings, string text, IReadOnlyCollection<string> voiceLanguages, string lang) =>
+        settings.Prosody is null ? null : Resolve(settings.Apply(preset, text, voiceLanguages, engine.Catalog), lang);
+
+    private static TtsVoice? Resolve(DiffTTS.Core.Voices.VoicePreset applied, string lang) => applied.Prosody.RhythmFor(lang.Length > 0 ? lang : applied.Language);
+
+    /// <summary>"Engine: voice" for a TTS voice, the way the pickers name it.</summary>
+    public string DescribeVoice(TtsVoice voice)
+    {
+        var name = FindVoicevox(voice)?.Label ?? voices.FirstOrDefault(v => v.Voice == voice)?.Label ?? (string.IsNullOrEmpty(voice.Label) ? voice.Engine : voice.Label);
+        var engineName = EngineLabel(voice.Engine);
+        return name.StartsWith(engineName, StringComparison.OrdinalIgnoreCase) ? name : $"{engineName}: {name}";
+    }
+
+    /// <summary>Voices that can read <paramref name="lang"/>: the TTS models found that speak it, and the VOICEVOX styles for Japanese.</summary>
+    public IReadOnlyList<ProsodyChoice> VoicesFor(string lang)
+    {
+        var speaking = engine.Catalog.Where(e => e.Speaks(lang)).Select(e => e.Voice).ToHashSet();
+        return [.. voices.Where(v => v.Voice is not null && (speaking.Contains(v.Voice) || v.Voice.Engine == VoicevoxRunReader.Engine && lang == "ja"))];
+    }
+
     /// <summary>Qwen3 vivian when it exists, else the first TTS voice, else DiffSinger alone.</summary>
     public ProsodyChoice Default() =>
         voices.FirstOrDefault(c => c.Voice?.Engine == ProsodyServices.QwenEngine && c.Voice.Voice == "vivian")

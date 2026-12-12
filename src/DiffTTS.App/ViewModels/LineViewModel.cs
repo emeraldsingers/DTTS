@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DiffTTS.App.Services;
 using DiffTTS.Core.Editing;
+using DiffTTS.Core.Prosody;
 using DiffTTS.Core.Synthesis;
 using DiffTTS.Core.Text;
 
@@ -126,11 +127,33 @@ public sealed partial class LineViewModel : ObservableObject
         }
     }
 
+    /// <summary>TTS voices picked by hand per language over the words; null means the automatic choice everywhere.</summary>
+    public Dictionary<string, TtsVoice>? LanguageVoices { get; set; }
+
+    /// <summary>Makes <paramref name="voice"/> read the words of a language of this line; the next render takes a new TTS take.</summary>
+    public void SetLanguageVoice(string lang, TtsVoice voice)
+    {
+        LanguageVoices = new Dictionary<string, TtsVoice>(LanguageVoices ?? []) { [lang] = voice };
+        OnPropertyChanged(nameof(LanguageVoices));
+        Take = null;
+        pendingPhrases = null;
+        OnPropertyChanged(nameof(Take));
+        Status = Strings.Get("Status.Changed");
+    }
+
+    /// <summary>"Engine: voice" that reads words of a language in this line (empty code: the main language); null when the line is timed by DiffSinger alone.</summary>
+    public string? VoiceLabelFor(string lang) =>
+        library.VoiceFor(Voice.Preset, Settings, Text, Voice.Languages, lang) is { } voice ? library.DescribeVoice(voice) : null;
+
+    /// <summary>The voices that can read a language, for the strip's menu.</summary>
+    public IReadOnlyList<ProsodyChoice> VoiceChoicesFor(string lang) => library.VoicesFor(lang.Length > 0 ? lang : Language?.Code ?? Voice.Preset.Language);
+
     public LineSettings Settings => new()
     {
         Language = Language?.Code,
         Speaker = Color?.Speaker is { } s ? s.Replace('\\', '/').Split('/')[^1] : null,
         Prosody = Prosody?.Voice,
+        LanguageVoices = LanguageVoices is { Count: > 0 } ? new Dictionary<string, TtsVoice>(LanguageVoices) : null,
         PitchShift = (float)PitchShift,
         Range = (float)Range,
         Speed = Speed,
@@ -145,7 +168,7 @@ public sealed partial class LineViewModel : ObservableObject
 
     /// <summary>What a TTS take depends on: text, voice, prosody source, language and speed. Anything else re-renders DiffSinger only.</summary>
     public string TakeKey() =>
-        System.Text.Json.JsonSerializer.Serialize(new { Voice.Name, Text, Language = Language?.Code, Prosody = Prosody?.Voice, Speed }, KeyOptions);
+        System.Text.Json.JsonSerializer.Serialize(new { Voice.Name, Text, Language = Language?.Code, Prosody = Prosody?.Voice, Speed, LanguageVoices }, KeyOptions);
 
     /// <summary>What decides the audio of a take: the take and its edits, color, pitch, range and steps. Volume and pause are applied at playback.</summary>
     public string RenderKey(int defaultSteps, double depth) =>
@@ -232,6 +255,7 @@ public sealed partial class LineViewModel : ObservableObject
     {
         Language = other.Language;
         Prosody = other.Prosody;
+        LanguageVoices = other.LanguageVoices is null ? null : new Dictionary<string, TtsVoice>(other.LanguageVoices);
         PitchShift = other.PitchShift;
         Range = other.Range;
         Speed = other.Speed;

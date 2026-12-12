@@ -16,12 +16,17 @@ namespace DiffTTS.App.Controls;
 public sealed class PhraseEditor : Control
 {
     private const double RulerHeight = 22;
+
+    /// <summary>Strip above the words that says which TTS voice read each run of words.</summary>
+    private const double EngineRowHeight = 16;
+
+    private const double WordsTop = RulerHeight + EngineRowHeight;
     private const double WordsHeight = 26;
     private const double PhonemesHeight = 32;
     private const double ColorRowPreferred = 18;
     private const double ColorRowMinimum = 12;
     private const double ColorCircleRadius = 4.5;
-    private const double PhonemesBottom = RulerHeight + WordsHeight + PhonemesHeight;
+    private const double PhonemesBottom = WordsTop + WordsHeight + PhonemesHeight;
     private const double GrabPixels = 5;
     private const double HandleRadius = 5.5;
 
@@ -389,6 +394,7 @@ public sealed class PhraseEditor : Control
         DrawRuler(context, left, right);
         foreach (var view in views)
         {
+            DrawVoiceStrip(context, view, left, right);
             DrawWords(context, view, left, right);
             DrawPhonemes(context, view, left, right);
             DrawColors(context, view, left, right);
@@ -418,10 +424,58 @@ public sealed class PhraseEditor : Control
         }
     }
 
+    /// <summary>Which TTS voice reads a language (code of a word; empty for the line's main language), as text; null shows no strip (DiffSinger alone).</summary>
+    public Func<string, string?>? VoiceLabel { get; set; }
+
+    /// <summary>A label of the voice strip was clicked: phrase, language code of the run and the label's rectangle.</summary>
+    public event Action<int, string, Rect>? VoiceActivated;
+
+    /// <summary>Runs of spoken words of one language with the pixel span of each; pauses do not break a run.</summary>
+    private List<(string Lang, double Left, double Right)> VoiceRuns(PhraseView view)
+    {
+        var runs = new List<(string Lang, double Left, double Right)>();
+        var layout = view.Timed.Layout;
+        for (var w = 0; w < layout.Words.Count; w++)
+        {
+            if (layout.Words[w].Kind == DiffTTS.Core.Text.TokenKind.Pause || WordBounds(view, w) is not { } span)
+            {
+                continue;
+            }
+            var lang = layout.Words[w].Lang;
+            if (runs.Count > 0 && runs[^1].Lang == lang)
+            {
+                runs[^1] = (lang, runs[^1].Left, span.Right);
+            }
+            else
+            {
+                runs.Add((lang, span.Left, span.Right));
+            }
+        }
+        return runs;
+    }
+
+    private void DrawVoiceStrip(DrawingContext context, PhraseView view, double left, double right)
+    {
+        if (VoiceLabel is null)
+        {
+            return;
+        }
+        foreach (var (lang, x0, x1) in VoiceRuns(view))
+        {
+            if (x1 < left || x0 > right || VoiceLabel(lang) is not { } label)
+            {
+                continue;
+            }
+            var rect = new Rect(x0 + 0.5, RulerHeight + 1, Math.Max(2, x1 - x0 - 1), EngineRowHeight - 2);
+            context.DrawRectangle(Brush("Brush.Bg2"), new Pen(Brush("Brush.Line"), 1), rect, 4, 4);
+            DrawClipped(context, label, rect, Brush("Brush.TextDim"), 10);
+        }
+    }
+
     private void DrawWords(DrawingContext context, PhraseView view, double left, double right)
     {
         var layout = view.Timed.Layout;
-        var top = RulerHeight + 2;
+        var top = WordsTop + 2;
         for (var w = 0; w < layout.Words.Count; w++)
         {
             var indexes = Enumerable.Range(1, layout.Phonemes.Count - 1).Where(i => layout.Phonemes[i].WordIndex == w).ToList();
@@ -445,7 +499,7 @@ public sealed class PhraseEditor : Control
     private void DrawPhonemes(DrawingContext context, PhraseView view, double left, double right)
     {
         var layout = view.Timed.Layout;
-        var top = RulerHeight + WordsHeight + 2;
+        var top = WordsTop + WordsHeight + 2;
         for (var j = 1; j < layout.Phonemes.Count; j++)
         {
             var x0 = X(view.Begin[j]);
@@ -939,7 +993,7 @@ public sealed class PhraseEditor : Control
     private Rect PhonemeRect(int phrase, int j)
     {
         var view = views[phrase];
-        return new Rect(X(view.Begin[j]), RulerHeight + WordsHeight + 2, Math.Max(2, X(view.Timed.DurationsMs[j])), PhonemesHeight - 4);
+        return new Rect(X(view.Begin[j]), WordsTop + WordsHeight + 2, Math.Max(2, X(view.Timed.DurationsMs[j])), PhonemesHeight - 4);
     }
 
     private Rect WordRect(int phrase, int word)
@@ -948,7 +1002,7 @@ public sealed class PhraseEditor : Control
         var layout = view.Timed.Layout;
         var indexes = Enumerable.Range(1, layout.Phonemes.Count - 1).Where(i => layout.Phonemes[i].WordIndex == word).ToList();
         var x0 = X(view.Begin[indexes[0]]);
-        return new Rect(x0, RulerHeight + 2, Math.Max(2, X(view.Begin[indexes[^1]] + view.Timed.DurationsMs[indexes[^1]]) - x0), WordsHeight - 4);
+        return new Rect(x0, WordsTop + 2, Math.Max(2, X(view.Begin[indexes[^1]] + view.Timed.DurationsMs[indexes[^1]]) - x0), WordsHeight - 4);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -998,7 +1052,22 @@ public sealed class PhraseEditor : Control
             InvalidateVisual();
             return;
         }
-        if (p.Y < RulerHeight + WordsHeight)
+        if (p.Y < WordsTop)
+        {
+            foreach (var view in views)
+            {
+                foreach (var (lang, x0, x1) in VoiceRuns(view))
+                {
+                    if (VoiceLabel?.Invoke(lang) is not null && p.X >= x0 && p.X <= x1)
+                    {
+                        VoiceActivated?.Invoke(view.Index, lang, new Rect(x0, RulerHeight, x1 - x0, EngineRowHeight));
+                        return;
+                    }
+                }
+            }
+            return;
+        }
+        if (p.Y < WordsTop + WordsHeight)
         {
             if (e.ClickCount == 2 && WordAt(p) is { } word)
             {
@@ -1006,7 +1075,7 @@ public sealed class PhraseEditor : Control
             }
             return;
         }
-        if (p.Y < RulerHeight + WordsHeight + PhonemesHeight)
+        if (p.Y < WordsTop + WordsHeight + PhonemesHeight)
         {
             if (BoundaryAt(p) is { } boundary && e.ClickCount < 2)
             {
@@ -1166,13 +1235,13 @@ public sealed class PhraseEditor : Control
         {
             return;
         }
-        var over = p.Y >= RulerHeight + WordsHeight && p.Y < RulerHeight + WordsHeight + PhonemesHeight ? PhonemeAt(p) : null;
+        var over = p.Y >= WordsTop + WordsHeight && p.Y < WordsTop + WordsHeight + PhonemesHeight ? PhonemeAt(p) : null;
         if (over != hover)
         {
             hover = over;
             InvalidateVisual();
         }
-        Cursor = new Cursor(p.Y >= RulerHeight + WordsHeight && p.Y < RulerHeight + WordsHeight + PhonemesHeight && BoundaryAt(p) is not null ? StandardCursorType.SizeWestEast
+        Cursor = new Cursor(p.Y >= WordsTop + WordsHeight && p.Y < WordsTop + WordsHeight + PhonemesHeight && BoundaryAt(p) is not null ? StandardCursorType.SizeWestEast
             : p.Y >= PitchTop - 6 && HandleAt(p) is not null ? StandardCursorType.SizeNorthSouth
             : OnColorSplitter(p) ? StandardCursorType.SizeNorthSouth
             : ColorHeight > 0 && CloseBox.Contains(p) ? StandardCursorType.Hand
