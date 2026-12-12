@@ -9,11 +9,17 @@ public sealed record TtsCatalogEntry(string Label, TtsVoice Voice, IReadOnlyList
     public bool Speaks(string lang) => Languages.Count == 0 || Languages.Contains(lang);
 }
 
-/// <summary>TTS voices found in model folders: Piper (vits-piper-*), Kokoro (kokoro-*) and Qwen3-TTS exports (embeddings/speaker_ids.json).</summary>
+/// <summary>TTS voices found in model folders: Piper (vits-piper-*), Kokoro (kokoro-*), Silero v5 ru (silero-*/v5_ru.pt) and Qwen3-TTS exports (embeddings/speaker_ids.json).</summary>
 public static class TtsCatalog
 {
     /// <summary>Qwen3-TTS reads these languages (ISO codes) with every voice.</summary>
     public static readonly IReadOnlyList<string> QwenLanguages = ["zh", "en", "ja", "ko", "de", "fr", "ru", "pt", "es", "it"];
+
+    /// <summary>Silero v5 Russian speakers (the "random" voice is left out).</summary>
+    public static readonly IReadOnlyList<string> SileroRussianVoices = ["aidar", "baya", "eugene", "kseniya", "xenia"];
+
+    public const string SileroEngine = "silero";
+    public const string SileroModelFile = "v5_ru.pt";
 
     /// <summary>Voices in every model folder directly under each of <paramref name="roots"/>; missing roots are skipped.</summary>
     public static IReadOnlyList<TtsCatalogEntry> Scan(IEnumerable<string> roots)
@@ -40,6 +46,13 @@ public static class TtsCatalog
             foreach (var voice in ids.Keys.Order(StringComparer.Ordinal))
             {
                 yield return new TtsCatalogEntry($"Qwen3 {name} / {voice}", new TtsVoice { Engine = ProsodyServices.QwenEngine, Model = dir, Voice = voice }, QwenLanguages);
+            }
+        }
+        else if (name.StartsWith("silero-", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(dir, SileroModelFile)))
+        {
+            foreach (var voice in SileroRussianVoices)
+            {
+                yield return new TtsCatalogEntry($"Silero v5 ru / {voice}", new TtsVoice { Engine = SileroEngine, Model = Path.Combine(dir, SileroModelFile), Voice = voice }, ["ru"]);
             }
         }
         else if (name.StartsWith("vits-piper-", StringComparison.OrdinalIgnoreCase) && PiperLanguage(name) is { } lang)

@@ -20,6 +20,9 @@ public sealed record ToolPaths
     /// <summary>MFA acoustic model zip per language code.</summary>
     public Dictionary<string, string> MfaAcoustic { get; init; } = [];
 
+    /// <summary>Folder of the conda environment with torch that runs the Silero sidecar.</summary>
+    public string? SileroEnv { get; init; }
+
     public string? Rmvpe { get; init; }
 
     /// <summary>Folders whose subfolders are TTS models (Piper, Kokoro, Qwen3-TTS), listed as prosody sources in the app.</summary>
@@ -65,6 +68,7 @@ public sealed record ToolPaths
             MfaEnv = Full(MfaEnv),
             MfaRoot = Full(MfaRoot),
             MfaAcoustic = MfaAcoustic.ToDictionary(kv => kv.Key, kv => Full(kv.Value)!),
+            SileroEnv = Full(SileroEnv),
             Rmvpe = Full(Rmvpe),
             VoicevoxEngine = Full(VoicevoxEngine),
             TtsModels = [.. TtsModels.Select(p => Full(p)!)],

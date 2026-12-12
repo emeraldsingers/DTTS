@@ -299,7 +299,7 @@ public sealed partial class ComponentManager : IDisposable
             var destination = Path.GetFullPath(Path.Combine(target, file.Path!));
             var sha = await downloader.DownloadAsync(file.Url, destination, file.Size, file.Sha256, progress.ForFile(file.Path!, file.Size), ct);
             progress.FileDone(file.Size);
-            receipt.Files.Add(new ReceiptFile(file.Path!.Replace('\\', '/'), file.Size, sha));
+            receipt.Files.Add(new ReceiptFile(file.Path!.Replace('\\', '/'), file.Size > 0 ? file.Size : new FileInfo(destination).Length, sha));
         }
         MarkExecutable(target, resolved.Step.Executables);
     }

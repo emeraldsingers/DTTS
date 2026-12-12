@@ -32,6 +32,21 @@ public class FileDownloaderTests
     }
 
     [Fact]
+    public async Task AnUnknownSizeIsNotCheckedAndAPartialFileStartsOver()
+    {
+        using var dir = new TempDir();
+        var data = Fixtures.Bytes(500_000);
+        var server = new FakeServer { Files = { [Url] = data } };
+        File.WriteAllBytes(dir.Combine("blob.bin.part"), [1, 2, 3]);
+
+        var sha = await Downloader(server).DownloadAsync(Url, dir.Combine("blob.bin"), 0, null, null, default);
+
+        Assert.Equal(Fixtures.Sha256(data), sha);
+        Assert.Equal(data, File.ReadAllBytes(dir.Combine("blob.bin")));
+        Assert.Equal([null], server.RangeStarts.Distinct().ToArray());
+    }
+
+    [Fact]
     public async Task WrongSizeFails()
     {
         using var dir = new TempDir();

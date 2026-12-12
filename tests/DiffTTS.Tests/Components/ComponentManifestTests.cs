@@ -91,11 +91,26 @@ public class ComponentManifestTests
     {
         var manifest = ComponentManifest.Load();
         // Hugging Face lists its hashes at install time; everything fetched from fixed URLs must be pinned.
-        foreach (var file in manifest.Components.SelectMany(c => c.Steps).Where(s => s.Type != StepType.HuggingFace).SelectMany(s => s.Files))
+        var files = manifest.Components.SelectMany(c => c.Steps).Where(s => s.Type != StepType.HuggingFace).SelectMany(s => s.Files).ToList();
+        foreach (var file in files.Where(f => !f.Url.StartsWith(UnpinnedHost, StringComparison.Ordinal)))
         {
             Assert.NotNull(file.Sha256);
             Assert.True(file.Size > 0);
         }
+        // models.silero.ai publishes neither size nor hash; the entry says so (size 0) and is the only unpinned one.
+        Assert.All(files.Where(f => f.Url.StartsWith(UnpinnedHost, StringComparison.Ordinal)), f => Assert.Equal(0, f.Size));
+    }
+
+    private const string UnpinnedHost = "https://models.silero.ai/";
+
+    [Fact]
+    public void SileroModelNeedsTheRuntimeAndIsNotRecommended()
+    {
+        var manifest = ComponentManifest.Load();
+        Assert.Equal(["silero-runtime"], manifest.Get("silero-v5-ru").Requires);
+        Assert.False(manifest.Get("silero-v5-ru").Recommended);
+        Assert.Contains("NC", manifest.Get("silero-v5-ru").License.Name, StringComparison.Ordinal);
+        Assert.NotNull(manifest.Get("silero-v5-ru").License.Notice);
     }
 
     [Theory]

@@ -12,6 +12,7 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
 {
     private TtsHostClient? tts;
     private TtsHostClient? qwen;
+    private TtsHostClient? silero;
     private MfaAligner? aligner;
     private Rmvpe? rmvpe;
     private VoicevoxEngineHost? voicevox;
@@ -42,10 +43,25 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
             return qwen ??= new TtsHostClient(Paths.QwenHost!, "--runner", OnnxSessions.Runner.ToString().ToLowerInvariant(), "--device",
                 OnnxSessions.GpuDeviceId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
+        if (engine == TtsCatalog.SileroEngine)
+        {
+            return silero ??= StartSilero();
+        }
         return tts ??= new TtsHostClient(Paths.TtsHost!);
     }
 
     public const string QwenEngine = "qwen3";
+
+    /// <summary>Silero runs as a Python sidecar in its own conda environment (torch); the python of that environment is the host executable.</summary>
+    private TtsHostClient StartSilero()
+    {
+        var python = Paths.SileroEnv is { } env ? Path.Combine(env, OperatingSystem.IsWindows() ? "python.exe" : "bin/python") : null;
+        if (python is null || !File.Exists(python))
+        {
+            throw new FileNotFoundException("Silero is not installed. Install the \"Silero runtime\" component (deps install silero-runtime silero-v5-ru).");
+        }
+        return new TtsHostClient(python, "-I", Path.Combine(AppContext.BaseDirectory, "sidecars", "silero", "silero_server.py"));
+    }
 
     /// <summary>Stops the Qwen3-TTS process, whose model holds video memory; it starts again the next time a take needs it.</summary>
     public void ReleaseGpuHosts()
@@ -94,6 +110,7 @@ public sealed class ProsodyServices(ToolPaths paths) : IDisposable
     {
         tts?.Dispose();
         qwen?.Dispose();
+        silero?.Dispose();
         aligner?.Dispose();
         rmvpe?.Dispose();
         voicevox?.Dispose();

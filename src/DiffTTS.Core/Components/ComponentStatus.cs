@@ -125,6 +125,7 @@ public sealed class ComponentInspector(ComponentManifest manifest, string depsRo
     private string? SettingValue(SettingBinding b) => (b.Field, b.Key) switch
     {
         ("rmvpe", null) => tools.Rmvpe,
+        ("sileroEnv", null) => tools.SileroEnv,
         ("voicevoxEngine", null) => tools.VoicevoxEngine,
         ("mfaEnv", null) => tools.MfaEnv,
         ("mfaRoot", null) => tools.MfaRoot,

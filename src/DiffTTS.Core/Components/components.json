@@ -823,6 +823,111 @@
           "path": "home/pretrained_models/acoustic/mandarin_mfa.zip"
         }
       ]
+    },
+    {
+      "id": "silero-runtime",
+      "title": "Silero runtime (micromamba + conda environment with PyTorch CPU)",
+      "kind": "tool",
+      "group": "silero",
+      "description": "Python environment that runs Silero TTS as a prosody source. PyTorch for CPU from conda-forge (about 1.5 GB on disk after install). Needs internet access to conda-forge.",
+      "license": {
+        "name": "BSD-3-Clause (PyTorch, micromamba), conda-forge packages keep their own licenses",
+        "url": "https://github.com/pytorch/pytorch/blob/main/LICENSE",
+        "notice": null
+      },
+      "target": "silero",
+      "approxBytes": 900000000,
+      "platforms": [
+        "linux-x64",
+        "win-x64"
+      ],
+      "steps": [
+        {
+          "type": "files",
+          "os": "linux",
+          "executables": [
+            "bin/micromamba"
+          ],
+          "files": [
+            {
+              "url": "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-64",
+              "size": 19028608,
+              "sha256": "701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd",
+              "path": "bin/micromamba"
+            }
+          ]
+        },
+        {
+          "type": "files",
+          "os": "windows",
+          "files": [
+            {
+              "url": "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-win-64",
+              "size": 11723264,
+              "sha256": "f8b4284bd4eb1134122eaf93b3ea6c7be567e596de5829e1a6f478e34e41974a",
+              "path": "bin/micromamba.exe"
+            }
+          ]
+        },
+        {
+          "type": "mambaEnv",
+          "path": "env",
+          "root": "root",
+          "channel": "conda-forge",
+          "packages": [
+            "python=3.11.*",
+            "pytorch-cpu"
+          ]
+        }
+      ],
+      "markers": [
+        "env/conda-meta"
+      ],
+      "settings": [
+        {
+          "field": "sileroEnv",
+          "path": "env"
+        }
+      ]
+    },
+    {
+      "id": "silero-v5-ru",
+      "title": "Silero TTS v5 Russian (5 voices)",
+      "kind": "model",
+      "group": "silero",
+      "description": "Russian speech model with stress marks, used only as a prosody source. Needs the Silero runtime. The download size is not published by the source and is not verified.",
+      "license": {
+        "name": "CC BY-NC-SA 4.0 (non-commercial)",
+        "url": "https://github.com/snakers4/silero-models/blob/master/LICENSE",
+        "notice": "Non-commercial use only: do not publish or sell audio made with a project that uses this voice without checking the license terms yourself."
+      },
+      "target": "tts/silero-v5-ru",
+      "approxBytes": 150000000,
+      "requires": [
+        "silero-runtime"
+      ],
+      "steps": [
+        {
+          "type": "files",
+          "files": [
+            {
+              "url": "https://models.silero.ai/models/tts/ru/v5_ru.pt",
+              "size": 0,
+              "path": "v5_ru.pt"
+            }
+          ]
+        }
+      ],
+      "markers": [
+        "v5_ru.pt"
+      ],
+      "settings": [
+        {
+          "field": "ttsModels",
+          "path": "..",
+          "mode": "add"
+        }
+      ]
     }
   ]
 }

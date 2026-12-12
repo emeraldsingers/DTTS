@@ -27,17 +27,18 @@ public sealed class FileDownloader(HttpClient http)
 
     /// <summary>
     /// Makes <paramref name="path"/> a verified copy of the file at <paramref name="url"/>. An existing file with the right size and hash is kept.
-    /// Returns the sha256 of the file (the expected one when given).
+    /// Returns the sha256 of the file (the expected one when given). An <paramref name="expectedSize"/> of 0 means the source does not publish the size:
+    /// nothing is checked against it, a finished file is kept as it is, and an interrupted download starts over instead of resuming.
     /// </summary>
     public async Task<string> DownloadAsync(string url, string path, long expectedSize, string? expectedSha256, Report? report, CancellationToken ct)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        if (File.Exists(path) && new FileInfo(path).Length == expectedSize)
+        if (File.Exists(path) && (expectedSize <= 0 ? expectedSha256 is not null || new FileInfo(path).Length > 0 : new FileInfo(path).Length == expectedSize))
         {
             var existing = await HashFileAsync(path, null, ct);
             if (expectedSha256 is null || Same(existing, expectedSha256))
             {
-                report?.Invoke(expectedSize, false);
+                report?.Invoke(new FileInfo(path).Length, false);
                 return existing;
             }
             File.Delete(path);
@@ -68,14 +69,15 @@ public sealed class FileDownloader(HttpClient http)
     private async Task<string> FetchAsync(string url, string part, long expectedSize, Report? report, CancellationToken ct)
     {
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var unknownSize = expectedSize <= 0;
         var have = File.Exists(part) ? new FileInfo(part).Length : 0;
-        if (have > expectedSize)
+        if (unknownSize || have > expectedSize)
         {
             File.Delete(part);
             have = 0;
         }
 
-        if (have < expectedSize)
+        if (unknownSize || have < expectedSize)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             if (have > 0)
@@ -95,7 +97,7 @@ public sealed class FileDownloader(HttpClient http)
             {
                 have = 0;
             }
-            if (response.Content.Headers.ContentLength is { } length && length + have != expectedSize)
+            if (!unknownSize && response.Content.Headers.ContentLength is { } length && length + have != expectedSize)
             {
                 throw new InvalidDataException($"{url} is {length + have} bytes; expected {expectedSize}.");
             }
@@ -137,7 +139,7 @@ public sealed class FileDownloader(HttpClient http)
             await FeedExistingAsync(part, have, sha, report, ct);
         }
 
-        if (have != expectedSize)
+        if (!unknownSize && have != expectedSize)
         {
             File.Delete(part);
             throw new InvalidDataException($"{url} ended after {have} of {expectedSize} bytes.");

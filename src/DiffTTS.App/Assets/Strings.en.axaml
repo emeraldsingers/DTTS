@@ -49,6 +49,7 @@
   <x:String x:Key="Engine.sherpa-vits">Piper</x:String>
   <x:String x:Key="Engine.sherpa-kokoro">Kokoro</x:String>
   <x:String x:Key="Engine.voicevox">VOICEVOX</x:String>
+  <x:String x:Key="Engine.silero">Silero</x:String>
   <x:String x:Key="Engine.Loading">Looking for the engine...</x:String>
   <x:String x:Key="Engine.NoVoicevox">VOICEVOX is not running</x:String>
   <x:String x:Key="Settings.Title">Settings</x:String>
