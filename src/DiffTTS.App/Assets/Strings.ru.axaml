@@ -172,12 +172,10 @@
   <x:String x:Key="Dialog.Ustx">Проект OpenUtau (.ustx)</x:String>
   <x:String x:Key="Dialog.PickSinger">Папка сингера DiffSinger (с character.yaml и dsconfig.yaml)</x:String>
 
-  <x:String x:Key="Editor.Hint">Ctrl + колесо — масштаб, колесо — прокрутка, двойной клик по фонеме или слову — правка, ручки внизу — высота, полоса под фонемами — цвет голоса фонемы или слова</x:String>
+  <x:String x:Key="Editor.Hint">Ctrl + колесо — масштаб, колесо — прокрутка, двойной клик по фонеме или слову — правка, ручки внизу — высота, полоса «цвет» — точки фонем: тяните вверх-вниз, чтобы выбрать цвет голоса, Shift — выделить несколько точек</x:String>
   <x:String x:Key="Editor.ZoomIn">Приблизить</x:String>
   <x:String x:Key="Editor.ZoomOut">Отдалить</x:String>
   <x:String x:Key="Editor.ZoomFit">Вписать всю строку</x:String>
   <x:String x:Key="Editor.LineColor">Цвет строки</x:String>
-  <x:String x:Key="Editor.ColorPhoneme">Цвет фонемы</x:String>
-  <x:String x:Key="Editor.ColorWord">Цвет всего слова</x:String>
   <x:String x:Key="Editor.Empty">Выбери строку и сделай рендер, чтобы править фонемы</x:String>
 </ResourceDictionary>

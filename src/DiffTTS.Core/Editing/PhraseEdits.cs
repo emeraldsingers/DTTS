@@ -170,6 +170,29 @@ public static class PhraseEdits
         return timed with { PhonemeColors = colors.All(c => c is null) ? null : colors };
     }
 
+    /// <summary>
+    /// Gives every listed phoneme the voice color <paramref name="color"/>; null means the line's own color, even for a phoneme whose word has a color.
+    /// This is what the color canvas does: a point per phoneme, moved to a color.
+    /// </summary>
+    public static TimedPhrase SetPhonemeColors(TimedPhrase timed, IEnumerable<int> indexes, string? color)
+    {
+        var colors = new string?[timed.Layout.Phonemes.Count];
+        timed.PhonemeColors?.AsSpan(0, Math.Min(colors.Length, timed.PhonemeColors.Length)).CopyTo(colors);
+        foreach (var index in indexes.Where(i => i >= 1 && i < colors.Length && !timed.Layout.Phonemes[i].IsPause))
+        {
+            colors[index] = color ?? "";
+        }
+        // An explicit "line color" only matters where a word color would otherwise show through.
+        for (var i = 0; i < colors.Length; i++)
+        {
+            if (colors[i]?.Length == 0 && !(timed.WordColors is { } words && timed.Layout.Phonemes[i].WordIndex is var w and >= 0 && w < words.Length && words[w] is not null))
+            {
+                colors[i] = null;
+            }
+        }
+        return timed with { PhonemeColors = colors.All(c => c is null) ? null : colors };
+    }
+
     /// <summary>Carries per-phoneme colors over a change of one word's phonemes: phonemes before it keep their place, later ones move by <paramref name="shift"/>, the word's own start over.</summary>
     private static string?[]? RemapPhonemeColors(string?[]? old, List<int> newIndexes, int firstOld, int shift, int count)
     {

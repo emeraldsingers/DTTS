@@ -163,4 +163,37 @@ public class VoiceColorTests
         var restored = ProjectPhrase.From(longer).ToTimed(g2p);
         Assert.Equal(longer.PhonemeColors, restored.PhonemeColors);
     }
+
+    [Fact]
+    public void TheCanvasSetsSeveralPhonemesAtOnceAndNullMeansTheLineColor()
+    {
+        var (timed, _) = Phrase();
+        var soft = PhraseEdits.SetPhonemeColors(timed, [1, 2, 4], "soft");
+        Assert.Equal(["soft", "soft", null, "soft"], Enumerable.Range(1, 4).Select(soft.ColorOf));
+
+        // Back to the line's color: nothing is left to store.
+        Assert.Null(PhraseEdits.SetPhonemeColors(soft, [1, 2, 4], null).PhonemeColors);
+        // The leading SP has no point.
+        Assert.Null(PhraseEdits.SetPhonemeColors(timed, [0], "soft").PhonemeColors);
+    }
+
+    [Fact]
+    public void ALineColorPointOverridesAWordColor()
+    {
+        var (timed, _) = Phrase();
+        var word = PhraseEdits.SetWordColor(timed, 1, "power");
+        Assert.Equal("power", word.ColorOf(3));
+
+        var overridden = PhraseEdits.SetPhonemeColors(word, [3], null);
+
+        Assert.Null(overridden.ColorOf(3));
+        Assert.Equal("power", overridden.ColorOf(4));
+        // The canvas draws it on the line-color row, and rendering takes no power weight there.
+        var phrase = Frames(overridden);
+        phrase.Speakers = new SpeakerSelection("base");
+        phrase.Colors = PhraseRenderer.WordColorCurves(overridden, [.. phrase.Segments.Select(s => s.Frames)], n => new SpeakerSelection(n));
+        var rows = DsSpeakers.Weights(Table(), phrase, ModelRole.Acoustic, 0);
+        Assert.True(rows[33][1] < 0.01f);
+        Assert.True(rows[43][1] > 0.99f);
+    }
 }
