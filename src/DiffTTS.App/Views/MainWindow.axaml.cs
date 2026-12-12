@@ -59,6 +59,10 @@ public sealed partial class MainWindow : Window
             Model.AddLineCommand.Execute(null);
             FocusLine(Model.SelectedLine);
         }
+        else if (e.Key == Key.S && EditorArea.TrySplit())
+        {
+            e.Handled = true;
+        }
         else if (e.Key == Key.Space)
         {
             e.Handled = true;

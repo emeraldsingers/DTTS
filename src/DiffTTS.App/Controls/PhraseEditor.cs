@@ -1058,10 +1058,42 @@ public sealed class PhraseEditor : Control
         e.Pointer.Capture(this);
     }
 
+    private Point lastPointer;
+
+    /// <summary>The phoneme the S key splits: the one under the pointer, cut where the pointer is, else the selected one, cut in the middle.</summary>
+    public (int Phrase, int Index, double Fraction)? SplitTarget()
+    {
+        if (take is null)
+        {
+            return null;
+        }
+        var target = hover ?? selected;
+        if (target is not { } t || t.Phrase >= views.Count || t.Index < 1 || t.Index >= views[t.Phrase].Timed.Layout.Phonemes.Count || views[t.Phrase].Timed.Layout.Phonemes[t.Index].IsPause)
+        {
+            return null;
+        }
+        var view = views[t.Phrase];
+        var width = X(view.Timed.DurationsMs[t.Index]);
+        var fraction = hover == target && width > 0 ? Math.Clamp((lastPointer.X - X(view.Begin[t.Index])) / width, 0, 1) : 0.5;
+        return (t.Phrase, t.Index, fraction);
+    }
+
+    /// <summary>Opens the phoneme text box over a phoneme, as a double click does.</summary>
+    public void ActivatePhoneme(int phrase, int index)
+    {
+        if (phrase < views.Count && index < views[phrase].Timed.Layout.Phonemes.Count)
+        {
+            selected = (phrase, index);
+            PhonemeActivated?.Invoke(phrase, index, PhonemeRect(phrase, index));
+            InvalidateVisual();
+        }
+    }
+
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
         var p = e.GetPosition(this);
+        lastPointer = p;
         if (drag == DragKind.Boundary && dragOrigin is not null)
         {
             var delta = (p.X - dragStartX) / ppms;

@@ -65,6 +65,29 @@ public class PhraseEditsTests
     }
 
     [Fact]
+    public void SplitPhonemeCutsOneIntoTwoAndKeepsEverythingElse()
+    {
+        var (timed, g2p) = Phrase();
+        var edited = PhraseEdits.SplitPhoneme(timed, 3, 0.25, g2p);
+        Assert.Equal(["SP", "t", "a", "o", "o", "n"], edited.Layout.Phonemes.Select(p => p.Symbol));
+        Assert.Equal([0, 50, 100, 37.5, 112.5, 200], edited.DurationsMs);
+        Assert.Equal(edited.Layout.Phonemes.Count, edited.Pitch!.PerPhoneme.Length);
+        // The halves follow the old pitch of "o" (63) in time; phonemes of other words are untouched.
+        Assert.InRange(edited.Pitch.PerPhoneme[3][0], 62.9f, 63.5f);
+        Assert.InRange(edited.Pitch.PerPhoneme[4][^1], 62.9f, 63.8f);
+        Assert.Equal(timed.Pitch!.PerPhoneme[2], edited.Pitch.PerPhoneme[2]);
+    }
+
+    [Fact]
+    public void SplitPhonemeRefusesTooShortPhonemesAndTheLeadingSp()
+    {
+        var (timed, g2p) = Phrase();
+        var short15 = PhraseEdits.SetDuration(timed, 2, 15);
+        Assert.Throws<ArgumentException>(() => PhraseEdits.SplitPhoneme(short15, 2, 0.5, g2p));
+        Assert.Throws<ArgumentException>(() => PhraseEdits.SplitPhoneme(timed, 0, 0.5, g2p));
+    }
+
+    [Fact]
     public void MoveBoundaryKeepsTotalAndRespectsMinimum()
     {
         var (timed, _) = Phrase();

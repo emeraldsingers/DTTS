@@ -29,7 +29,37 @@ public static class PhraseEdits
     /// <summary>
     /// Gives a word new phonemes. The word keeps its total duration (split with vowels twice as long as consonants unless the count is unchanged) and its pitch contour.
     /// </summary>
-    public static TimedPhrase SetWordPhonemes(TimedPhrase timed, int wordIndex, string[] symbols, G2pSet g2p)
+    public static TimedPhrase SetWordPhonemes(TimedPhrase timed, int wordIndex, string[] symbols, G2pSet g2p) => SetWordPhonemes(timed, wordIndex, symbols, g2p, null);
+
+    /// <summary>
+    /// Cuts one phoneme in two at <paramref name="fraction"/> (0..1) of its length. Both halves are the same symbol; the second is meant to be replaced next
+    /// (for example a Russian vowel followed by a j glide). The word keeps its total duration and every other phoneme its own, and the pitch contour is kept.
+    /// </summary>
+    public static TimedPhrase SplitPhoneme(TimedPhrase timed, int index, double fraction, G2pSet g2p)
+    {
+        var phoneme = timed.Layout.Phonemes[index];
+        if (index < 1 || phoneme.WordIndex < 0 || timed.Layout.Words[phoneme.WordIndex].Kind == Text.TokenKind.Pause || phoneme.IsPause)
+        {
+            throw new ArgumentException("Pauses cannot be split.", nameof(index));
+        }
+        var length = timed.DurationsMs[index];
+        if (length < 2 * MinPhonemeMs)
+        {
+            throw new ArgumentException($"The phoneme is shorter than {2 * MinPhonemeMs} ms and cannot be split.", nameof(index));
+        }
+        var first = Math.Clamp(length * Math.Clamp(fraction, 0, 1), MinPhonemeMs, length - MinPhonemeMs);
+        var word = phoneme.WordIndex;
+        var wordStart = FirstIndexOfWord(timed.Layout, word);
+        var at = index - wordStart;
+        var symbols = timed.Layout.Words[word].Phonemes.ToList();
+        symbols.Insert(at, symbols[at]);
+        var durations = Enumerable.Range(wordStart, symbols.Count - 1).Select(i => timed.DurationsMs[i]).ToList();
+        durations[at] = first;
+        durations.Insert(at + 1, length - first);
+        return SetWordPhonemes(timed, word, [.. symbols], g2p, [.. durations]);
+    }
+
+    private static TimedPhrase SetWordPhonemes(TimedPhrase timed, int wordIndex, string[] symbols, G2pSet g2p, double[]? durationsOverride)
     {
         var layout = timed.Layout;
         var wordG2p = g2p.For(layout.Words[wordIndex].Lang.Length > 0 ? layout.Words[wordIndex].Lang : g2p.Primary);
@@ -46,7 +76,11 @@ public static class PhraseEdits
 
         var wordMs = oldIndexes.Sum(i => timed.DurationsMs[i]);
         double[] wordDurations;
-        if (newIndexes.Count == oldIndexes.Count)
+        if (durationsOverride is not null && durationsOverride.Length == newIndexes.Count)
+        {
+            wordDurations = durationsOverride;
+        }
+        else if (newIndexes.Count == oldIndexes.Count)
         {
             wordDurations = [.. oldIndexes.Select(i => timed.DurationsMs[i])];
         }

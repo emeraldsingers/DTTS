@@ -255,7 +255,7 @@
 
       <!-- Phrase editor -->
       <Border Grid.Row="2" x:Name="EditorHost" Classes="panel" BorderThickness="0,1,0,0">
-        <local:EditorPanel />
+        <local:EditorPanel x:Name="EditorArea" />
       </Border>
     </Grid>
 

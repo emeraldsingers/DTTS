@@ -377,6 +377,30 @@ public sealed partial class EditorPanel : UserControl
         }
     }
 
+    /// <summary>Cuts the phoneme under the pointer (or the selected one) in two and opens the second half for a new symbol. False when there is nothing to split.</summary>
+    public bool TrySplit()
+    {
+        if (Editor.SplitTarget() is not { } target || Model is null || line is null)
+        {
+            return false;
+        }
+        SplitAsync(target);
+        return true;
+    }
+
+    private async void SplitAsync((int Phrase, int Index, double Fraction) target)
+    {
+        if (Model is not { } model || line is not { } current || Editor.Phrase(target.Phrase) is not { } timed)
+        {
+            return;
+        }
+        if (await model.EditAsync(current, g2p => PhraseEdits.SplitPhoneme(timed, target.Index, target.Fraction, g2p)) is { } edited && current == line)
+        {
+            Editor.Replace(target.Phrase, edited);
+            Editor.ActivatePhoneme(target.Phrase, target.Index + 1);
+        }
+    }
+
     private async void CommitPhoneme(string? symbol)
     {
         if (committing || editing is not { } target || Model is not { } model || line is null || Editor.Phrase(target.Phrase) is not { } timed || string.IsNullOrWhiteSpace(symbol))
