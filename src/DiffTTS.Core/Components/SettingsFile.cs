@@ -35,6 +35,65 @@ public sealed class SettingsFile(string home)
         return changed;
     }
 
+    /// <summary>Takes the bindings of a component removed from <paramref name="targetDir"/> out of settings.json again. Returns the fields that changed.</summary>
+    public IReadOnlyList<string> Remove(string targetDir, IEnumerable<SettingBinding> bindings)
+    {
+        if (!File.Exists(Path))
+        {
+            return [];
+        }
+        var root = JsonNode.Parse(File.ReadAllText(Path), null, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip })?.AsObject() ?? new JsonObject();
+        var changed = new List<string>();
+        foreach (var binding in bindings)
+        {
+            var full = System.IO.Path.GetFullPath(System.IO.Path.Combine(targetDir, binding.Path));
+            if (Remove(root, binding, full))
+            {
+                changed.Add(binding.Key is null ? binding.Field : $"{binding.Field}.{binding.Key}");
+            }
+        }
+        if (changed.Count > 0)
+        {
+            var temp = Path + ".tmp";
+            File.WriteAllText(temp, root.ToJsonString(VoicePreset.JsonOptions));
+            File.Move(temp, Path, overwrite: true);
+        }
+        return changed;
+    }
+
+    private bool Remove(JsonObject root, SettingBinding binding, string full)
+    {
+        if (binding.Mode == BindingMode.Add)
+        {
+            if (root[binding.Field] is not JsonArray list)
+            {
+                return false;
+            }
+            var found = list.FirstOrDefault(item => item is JsonValue v && v.TryGetValue<string>(out var s) && Same(s, full));
+            return found is not null && list.Remove(found);
+        }
+        var holder = root;
+        if (binding.Key is not null)
+        {
+            if (root[binding.Field] is not JsonObject map)
+            {
+                return false;
+            }
+            holder = map;
+        }
+        var name = binding.Key ?? binding.Field;
+        if (holder[name] is JsonValue current && current.TryGetValue<string>(out var existing) && Same(existing, full))
+        {
+            holder.Remove(name);
+            if (binding.Key is not null && holder.Count == 0)
+            {
+                root.Remove(binding.Field);
+            }
+            return true;
+        }
+        return false;
+    }
+
     private bool Apply(JsonObject root, SettingBinding binding, string full)
     {
         if (binding.Mode == BindingMode.Add)

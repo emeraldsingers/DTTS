@@ -38,7 +38,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         {
             toolsChanged();
             _ = Voicevox.RefreshAsync();
-        });
+        }, voicevox.Stop);
         Sections = [Strings.Get("SettingsSection.General"), Strings.Get("SettingsSection.Render"), Strings.Get("SettingsSection.Engines"), Strings.Get("SettingsSection.Components")];
         Runners = [.. OnnxSessions.AvailableRunners.Select(r => new RunnerChoice(r.ToString().ToUpperInvariant(), r))];
         Sides = [Side(PanelSide.Left), Side(PanelSide.Right)];

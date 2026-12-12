@@ -90,7 +90,13 @@
   <x:String x:Key="Comp.InstallRecommended">Install recommended</x:String>
   <x:String x:Key="Comp.InstallSelected">Install checked</x:String>
   <x:String x:Key="Comp.Refresh">Refresh list</x:String>
-  <x:String x:Key="Comp.Install">Download and install</x:String>
+  <x:String x:Key="Comp.Go">Continue</x:String>
+  <x:String x:Key="Comp.RemoveSelected">Remove checked</x:String>
+  <x:String x:Key="Comp.NothingToRemove">Nothing checked can be removed: only components installed by the app are removed.</x:String>
+  <x:String x:Key="Comp.ConfirmRemove">Delete {0} component(s) from disk. Folder: {1}</x:String>
+  <x:String x:Key="Comp.Removing">Removing...</x:String>
+  <x:String x:Key="Comp.Removed">Components removed: {0}.</x:String>
+  <x:String x:Key="Comp.RemoveFailed">Could not remove: {0}</x:String>
   <x:String x:Key="Comp.Cancel">Cancel</x:String>
   <x:String x:Key="Comp.Installed">installed</x:String>
   <x:String x:Key="Comp.Damaged">damaged</x:String>

@@ -27,7 +27,20 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    private void OnOk(object? sender, RoutedEventArgs e) => Close(true);
+    /// <summary>Components that are ticked but not installed are offered for installation first; the dialog stays open for the confirmation.</summary>
+    private async void OnOk(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SettingsViewModel { Components: { } components } settings && (components.HasPendingInstall || components.IsConfirming))
+        {
+            settings.Section = 3;
+            if (!components.IsConfirming && components.IsIdle)
+            {
+                await components.InstallSelectedCommand.ExecuteAsync(null);
+            }
+            return;
+        }
+        Close(true);
+    }
 
     private void OnCancel(object? sender, RoutedEventArgs e) => Close(false);
 

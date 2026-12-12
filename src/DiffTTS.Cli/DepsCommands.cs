@@ -20,6 +20,32 @@ internal static class DepsCommands
         return 0;
     }
 
+    public static async Task<int> RemoveAsync(ComponentManager manager, IReadOnlyList<string> ids, bool yes, CancellationToken ct)
+    {
+        if (ids.Count == 0)
+        {
+            Console.Error.WriteLine("Name at least one component. See: difftts deps list");
+            return 2;
+        }
+        var plan = manager.UninstallPlan(ids);
+        if (plan.Count == 0)
+        {
+            Console.WriteLine("Nothing to remove: none of them is installed.");
+            return 0;
+        }
+        Console.WriteLine($"Will remove from {manager.DepsRoot}: {string.Join(", ", plan.Select(d => d.Id))}");
+        if (!yes && !Confirm("Remove them? [y/N] "))
+        {
+            Console.Error.WriteLine("Not confirmed; nothing was removed. Pass --yes to skip this question.");
+            return 1;
+        }
+        foreach (var result in await manager.UninstallAsync(ids, ct))
+        {
+            Console.WriteLine($"{result.Def.Id}: removed ({result.Location}){(result.SettingsChanged.Count > 0 ? "; settings cleared: " + string.Join(", ", result.SettingsChanged) : "")}");
+        }
+        return 0;
+    }
+
     public static async Task<int> InstallAsync(ComponentManager manager, IReadOnlyList<string> ids, bool yes, bool force, CancellationToken ct)
     {
         if (ids.Count == 0)

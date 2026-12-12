@@ -90,7 +90,13 @@
   <x:String x:Key="Comp.InstallRecommended">Встановити рекомендоване</x:String>
   <x:String x:Key="Comp.InstallSelected">Встановити позначене</x:String>
   <x:String x:Key="Comp.Refresh">Оновити список</x:String>
-  <x:String x:Key="Comp.Install">Завантажити й встановити</x:String>
+  <x:String x:Key="Comp.Go">Продовжити</x:String>
+  <x:String x:Key="Comp.RemoveSelected">Видалити позначене</x:String>
+  <x:String x:Key="Comp.NothingToRemove">Немає що видаляти: видаляються лише компоненти, встановлені застосунком.</x:String>
+  <x:String x:Key="Comp.ConfirmRemove">Видалити з диска компонентів: {0}. Тека: {1}</x:String>
+  <x:String x:Key="Comp.Removing">Видаляю...</x:String>
+  <x:String x:Key="Comp.Removed">Видалено компонентів: {0}.</x:String>
+  <x:String x:Key="Comp.RemoveFailed">Не вдалося видалити: {0}</x:String>
   <x:String x:Key="Comp.Cancel">Скасувати</x:String>
   <x:String x:Key="Comp.Installed">встановлено</x:String>
   <x:String x:Key="Comp.Damaged">пошкоджено</x:String>

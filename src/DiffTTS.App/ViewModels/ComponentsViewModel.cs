@@ -9,7 +9,7 @@ using Serilog;
 namespace DiffTTS.App.ViewModels;
 
 /// <summary>A component in the list: its state, size and license, and whether it is ticked for installation.</summary>
-public sealed partial class ComponentRow(ComponentStatus status, string state) : ObservableObject
+public sealed partial class ComponentRow(ComponentStatus status, string state, bool removable) : ObservableObject
 {
     public ComponentDef Def => status.Def;
     public string Title => Def.Title;
@@ -18,7 +18,13 @@ public sealed partial class ComponentRow(ComponentStatus status, string state) :
     public string Size => FormatBytes(Def.ApproxBytes > 0 ? Def.ApproxBytes : Def.DownloadBytes(), Def.ApproxBytes > 0);
     public string State { get; } = state;
     public bool IsInstalled => status.IsInstalled;
-    public bool CanSelect => status.State is not (InstallState.Unavailable or InstallState.Installed or InstallState.Found);
+    /// <summary>Not on disk (or damaged), so installing makes sense.</summary>
+    public bool CanInstall => status.State is InstallState.NotInstalled or InstallState.Damaged;
+
+    /// <summary>Installed by DiffTTS into its own folder; components found elsewhere are not ours to delete.</summary>
+    public bool IsRemovable => removable;
+
+    public bool CanSelect => CanInstall || removable;
     public bool IsRecommended => Def.Recommended;
 
     [ObservableProperty]
@@ -40,10 +46,14 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? cancel;
     private IReadOnlyList<PlannedComponent> plan = [];
 
-    public ComponentsViewModel(ComponentManager manager, Action onInstalled)
+    private bool removing;
+    private readonly Action beforeRemove;
+
+    public ComponentsViewModel(ComponentManager manager, Action onInstalled, Action beforeRemove)
     {
         this.manager = manager;
         this.onInstalled = onInstalled;
+        this.beforeRemove = beforeRemove;
         Refresh();
     }
 
@@ -84,7 +94,14 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool isFinished;
 
-    public bool IsIdle => !IsBusy && !IsConfirming;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    private bool isRemoving;
+
+    public bool IsIdle => !IsBusy && !IsConfirming && !IsRemoving;
+
+    /// <summary>Something not installed is ticked: pressing OK in the settings should offer to install it, not close the dialog.</summary>
+    public bool HasPendingInstall => Rows.Any(r => r.IsSelected && r.CanInstall);
 
     public string DepsFolder => manager.DepsRoot;
 
@@ -100,9 +117,12 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
                 InstallState.Unavailable => Strings.Get("Comp.Unavailable"),
                 _ => Strings.Get("Comp.NotInstalled"),
             };
-            Rows.Add(new ComponentRow(status, state));
+            Rows.Add(new ComponentRow(status, state, status.State is InstallState.Installed or InstallState.Damaged or InstallState.Found && status.Location is { } where && IsUnderDeps(where)));
         }
     }
+
+    private bool IsUnderDeps(string path) =>
+        Path.GetFullPath(path).TrimEnd('/', '\\').StartsWith(Path.GetFullPath(manager.DepsRoot).TrimEnd('/', '\\') + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     /// <summary>Ticks what the app needs to speak the main languages and asks for confirmation.</summary>
     [RelayCommand]
@@ -110,7 +130,7 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
     {
         foreach (var row in Rows)
         {
-            row.IsSelected = row.CanSelect && row.IsRecommended;
+            row.IsSelected = row.CanInstall && row.IsRecommended;
         }
         return Ask();
     }
@@ -120,7 +140,8 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
 
     private async Task Ask()
     {
-        var ids = Rows.Where(r => r.IsSelected && r.CanSelect).Select(r => r.Def.Id).ToList();
+        removing = false;
+        var ids = Rows.Where(r => r.IsSelected && r.CanInstall).Select(r => r.Def.Id).ToList();
         if (ids.Count == 0)
         {
             Message = Strings.Get("Comp.NothingSelected");
@@ -148,6 +169,51 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void RemoveSelected()
+    {
+        var ids = Rows.Where(r => r.IsSelected && r.IsRemovable).Select(r => r.Def.Id).ToList();
+        if (ids.Count == 0)
+        {
+            Message = Strings.Get("Comp.NothingToRemove");
+            return;
+        }
+        var doomed = manager.UninstallPlan(ids);
+        removing = true;
+        ConfirmText = Strings.Format("Comp.ConfirmRemove", doomed.Count, manager.DepsRoot) + "\n\n" + string.Join("\n", doomed.Select(d => d.Title));
+        Message = "";
+        IsConfirming = true;
+        plan = [];
+        removeIds = ids;
+    }
+
+    private IReadOnlyList<string> removeIds = [];
+
+    private async Task RemoveAsync()
+    {
+        IsConfirming = false;
+        IsRemoving = true;
+        Message = Strings.Get("Comp.Removing");
+        try
+        {
+            beforeRemove();
+            var done = await manager.UninstallAsync(removeIds);
+            Message = Strings.Format("Comp.Removed", done.Count);
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            Log.Error(e, "Component removal failed");
+            Message = Strings.Format("Comp.RemoveFailed", e.Message);
+        }
+        finally
+        {
+            IsRemoving = false;
+            removing = false;
+            Refresh();
+            onInstalled();
+        }
+    }
+
+    [RelayCommand]
     private void CancelConfirm()
     {
         IsConfirming = false;
@@ -157,6 +223,11 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task Confirm()
     {
+        if (removing)
+        {
+            await RemoveAsync();
+            return;
+        }
         IsConfirming = false;
         IsFinished = false;
         ItemText = "";

@@ -41,7 +41,7 @@ public sealed record VerifyResult(ComponentDef Def, ComponentStatus Status, IRea
 /// Installs the components of the manifest under the deps root (default "&lt;home&gt;/deps"), checks them and fills settings.json.
 /// One installation runs at a time. Reports progress through <see cref="IProgress{T}"/> and stops on cancellation; a cancelled download resumes next time.
 /// </summary>
-public sealed class ComponentManager : IDisposable
+public sealed partial class ComponentManager : IDisposable
 {
     private const long MinimumFreeBytes = 256L << 20;
 

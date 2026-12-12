@@ -100,7 +100,13 @@
   <x:String x:Key="Comp.InstallRecommended">Установить рекомендуемое</x:String>
   <x:String x:Key="Comp.InstallSelected">Установить отмеченное</x:String>
   <x:String x:Key="Comp.Refresh">Обновить список</x:String>
-  <x:String x:Key="Comp.Install">Скачать и установить</x:String>
+  <x:String x:Key="Comp.Go">Продолжить</x:String>
+  <x:String x:Key="Comp.RemoveSelected">Удалить отмеченное</x:String>
+  <x:String x:Key="Comp.NothingToRemove">Отмечено нечего удалять: удаляются только компоненты, установленные приложением.</x:String>
+  <x:String x:Key="Comp.ConfirmRemove">Удалить с диска компонентов: {0}. Папка: {1}</x:String>
+  <x:String x:Key="Comp.Removing">Удаляю…</x:String>
+  <x:String x:Key="Comp.Removed">Удалено компонентов: {0}.</x:String>
+  <x:String x:Key="Comp.RemoveFailed">Не удалось удалить: {0}</x:String>
   <x:String x:Key="Comp.Cancel">Отмена</x:String>
   <x:String x:Key="Comp.Installed">установлен</x:String>
   <x:String x:Key="Comp.Damaged">повреждён</x:String>

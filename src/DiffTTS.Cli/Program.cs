@@ -20,6 +20,7 @@ const string Usage = """
       difftts voicevox styles [--url http://127.0.0.1:50021]
       difftts deps list
       difftts deps install <id>... [--yes] [--force]
+      difftts deps remove <id>... [--yes]
       difftts deps verify [<id>...] [--full]
       difftts voice check <name|preset.json>
       difftts render (--voice <name|preset.json> | --singer <dir> [--speaker s] [--lang ru]) --text "..." [--speed 1.0] [--midi 57] --out out.wav
@@ -55,6 +56,7 @@ try
         ["voicevox", "styles"] => VoicevoxStyles(options, tools),
         ["deps", "list"] => DepsCommands.List(new ComponentManager(ToolPaths.Home)),
         ["deps", "install", .. var ids] => await DepsCommands.InstallAsync(new ComponentManager(ToolPaths.Home), ids, options.ContainsKey("yes"), options.ContainsKey("force"), Cancellation()),
+        ["deps", "remove", .. var ids] => await DepsCommands.RemoveAsync(new ComponentManager(ToolPaths.Home), ids, options.ContainsKey("yes"), Cancellation()),
         ["deps", "verify", .. var ids] => await DepsCommands.VerifyAsync(new ComponentManager(ToolPaths.Home), ids, options.ContainsKey("full"), Cancellation()),
         ["voice", "check", var name] => VoiceCheck(store.Load(name), deps),
         ["render"] => RenderText(options, store, deps, tools),
