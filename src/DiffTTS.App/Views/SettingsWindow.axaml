@@ -26,6 +26,9 @@
           <ComboBox ItemsSource="{Binding Sides}" SelectedItem="{Binding RailSide}" MinWidth="240" />
           <TextBlock Classes="caption" Text="{DynamicResource Settings.InspectorSide}" />
           <ComboBox ItemsSource="{Binding Sides}" SelectedItem="{Binding InspectorSide}" MinWidth="240" />
+          <TextBlock Classes="caption" Text="{DynamicResource Settings.Language}" />
+          <ComboBox ItemsSource="{Binding UiLanguages}" SelectedItem="{Binding UiLanguage}" MinWidth="240" />
+          <TextBlock Classes="dim" Text="{DynamicResource Settings.LanguageHint}" FontSize="11" />
           <CheckBox Content="{DynamicResource Settings.ShowPortrait}" IsChecked="{Binding ShowPortrait}" Margin="0,8,0,0" />
         </StackPanel>
 
@@ -79,13 +82,6 @@
                 <Button Classes="accent" Content="{DynamicResource Comp.Install}" Command="{Binding ConfirmCommand}" />
                 <Button Classes="flat" Content="{DynamicResource Comp.Cancel}" Command="{Binding CancelConfirmCommand}" />
               </StackPanel>
-            </StackPanel>
-          </Border>
-          <Border DockPanel.Dock="Top" Classes="raised" Padding="12" Margin="0,4,0,8" IsVisible="{Binding IsBusy}">
-            <StackPanel Spacing="8">
-              <TextBlock Text="{Binding ProgressText}" TextWrapping="Wrap" />
-              <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding !ProgressKnown}" />
-              <Button Classes="flat" Content="{DynamicResource Comp.Cancel}" Command="{Binding CancelInstallCommand}" HorizontalAlignment="Left" />
             </StackPanel>
           </Border>
           <ItemsControl ItemsSource="{Binding Rows}" IsEnabled="{Binding IsIdle}">

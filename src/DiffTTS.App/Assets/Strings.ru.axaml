@@ -120,6 +120,17 @@
   <x:String x:Key="Comp.Stage.Installing">установка</x:String>
   <x:String x:Key="Comp.Stage.Done">готово</x:String>
 
+  <x:String x:Key="Install.Title">Установка компонентов</x:String>
+  <x:String x:Key="Install.Item">Компонент {0} из {1}: {2}</x:String>
+  <x:String x:Key="Install.Close">Закрыть</x:String>
+
+  <x:String x:Key="Settings.Language">Язык интерфейса</x:String>
+  <x:String x:Key="Settings.LanguageHint">Применится после перезапуска приложения.</x:String>
+  <x:String x:Key="Language.Auto">Как в системе</x:String>
+  <x:String x:Key="Language.ru">Русский</x:String>
+  <x:String x:Key="Language.en">English</x:String>
+  <x:String x:Key="Language.uk">Українська</x:String>
+
   <x:String x:Key="Prosody.DsOnly">Только DiffSinger (без ТТС)</x:String>
 
   <x:String x:Key="Lang.auto">Авто</x:String>
@@ -133,6 +144,7 @@
   <x:String x:Key="Lang.de">Немецкий</x:String>
   <x:String x:Key="Lang.it">Итальянский</x:String>
   <x:String x:Key="Lang.pt">Португальский</x:String>
+  <x:String x:Key="Lang.uk">Украинский</x:String>
 
   <x:String x:Key="Status.NoVoices">Нет голосов. Нажми «Голос» и выбери папку сингера DiffSinger.</x:String>
   <x:String x:Key="Status.Ready">Готово</x:String>

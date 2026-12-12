@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DiffTTS.App.ViewModels"
+        x:Class="DiffTTS.App.Views.InstallWindow"
+        x:DataType="vm:ComponentsViewModel"
+        Title="{DynamicResource Install.Title}"
+        Width="520" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Margin="22,18" Spacing="10">
+    <TextBlock Classes="title" Text="{Binding ItemText}" TextWrapping="Wrap" />
+    <TextBlock Text="{Binding ProgressText}" TextWrapping="Wrap" IsVisible="{Binding !IsFinished}" />
+    <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding !ProgressKnown}" IsVisible="{Binding !IsFinished}" />
+    <TextBlock Classes="dim" Text="{Binding ByteText}" IsVisible="{Binding !IsFinished}" />
+    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding IsFinished}" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+      <Button Classes="flat" Content="{DynamicResource Comp.Cancel}" Command="{Binding CancelInstallCommand}" IsVisible="{Binding !IsFinished}" MinWidth="90" />
+      <Button Classes="accent" Content="{DynamicResource Install.Close}" Click="OnClose" IsVisible="{Binding IsFinished}" MinWidth="90" />
+    </StackPanel>
+  </StackPanel>
+</Window>

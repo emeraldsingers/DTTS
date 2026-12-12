@@ -72,6 +72,18 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string message = "";
 
+    /// <summary>"Component 2 of 5: title" while installing.</summary>
+    [ObservableProperty]
+    private string itemText = "";
+
+    /// <summary>Bytes done of total for the file or archive being processed.</summary>
+    [ObservableProperty]
+    private string byteText = "";
+
+    /// <summary>True when the installation ended (successfully or not) and the progress window shows its result.</summary>
+    [ObservableProperty]
+    private bool isFinished;
+
     public bool IsIdle => !IsBusy && !IsConfirming;
 
     public string DepsFolder => manager.DepsRoot;
@@ -146,6 +158,11 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
     private async Task Confirm()
     {
         IsConfirming = false;
+        IsFinished = false;
+        ItemText = "";
+        ByteText = "";
+        ProgressText = "";
+        Message = "";
         IsBusy = true;
         cancel = new CancellationTokenSource();
         var progress = new Progress<InstallProgress>(Report);
@@ -154,6 +171,7 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
         {
             foreach (var item in plan)
             {
+                ItemText = Strings.Format("Install.Item", done + 1, plan.Count, item.Def.Title);
                 await manager.InstallAsync(item.Def.Id, progress, false, cancel.Token);
                 done++;
             }
@@ -170,9 +188,12 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsBusy = false;
-            ProgressText = "";
             ProgressKnown = false;
+            ProgressValue = 100;
+            ProgressText = "";
+            ByteText = "";
+            IsFinished = true;
+            IsBusy = false;
             cancel.Dispose();
             cancel = null;
             plan = [];
@@ -190,6 +211,7 @@ public sealed partial class ComponentsViewModel : ObservableObject, IDisposable
         ProgressText = $"{p.ComponentId}: {stage}{(string.IsNullOrEmpty(p.Item) ? "" : " " + p.Item)}";
         ProgressKnown = p.Total > 0;
         ProgressValue = p.Total > 0 ? 100.0 * p.Done / p.Total : 0;
+        ByteText = p.Total > 0 ? $"{ComponentRow.FormatBytes(p.Done)} / {ComponentRow.FormatBytes(p.Total)}" : "";
     }
 
     public void Dispose() => cancel?.Cancel();

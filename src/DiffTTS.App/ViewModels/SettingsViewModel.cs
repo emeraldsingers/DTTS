@@ -20,6 +20,11 @@ public sealed record ThemeChoice(string Label, AppTheme Theme)
     public override string ToString() => Label;
 }
 
+public sealed record UiLanguageChoice(string Label, AppLanguage Language)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>Editable copy of the app settings for the settings dialog.</summary>
 public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 {
@@ -47,6 +52,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         inspectorSide = Sides.First(s => s.Side == settings.InspectorSide);
         showPortrait = settings.ShowPortrait;
         theme = Themes.First(t => t.Theme == settings.Theme);
+        UiLanguages = [new(Strings.Get("Language.Auto"), AppLanguage.Auto), new(Strings.Get("Language.ru"), AppLanguage.Ru), new(Strings.Get("Language.en"), AppLanguage.En), new(Strings.Get("Language.uk"), AppLanguage.Uk)];
+        uiLanguage = UiLanguages.First(l => l.Language == settings.Language);
     }
 
     public IReadOnlyList<string> Sections { get; }
@@ -63,6 +70,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public bool IsComponents => Section == 3;
 
     public void Dispose() => Components.Dispose();
+
+    public IReadOnlyList<UiLanguageChoice> UiLanguages { get; }
+
+    [ObservableProperty]
+    private UiLanguageChoice uiLanguage;
 
     public IReadOnlyList<RunnerChoice> Runners { get; }
     public IReadOnlyList<SideChoice> Sides { get; }
@@ -119,6 +131,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         InspectorSide = InspectorSide.Side,
         ShowPortrait = ShowPortrait,
         Theme = Theme.Theme,
+        Language = UiLanguage.Language,
     };
 
     private static SideChoice Side(PanelSide side) => new(Strings.Get("Side." + side), side);

@@ -18,6 +18,15 @@ public enum AppTheme
     Light,
 }
 
+/// <summary>Language of the interface; Auto follows the operating system.</summary>
+public enum AppLanguage
+{
+    Auto,
+    Ru,
+    En,
+    Uk,
+}
+
 /// <summary>Preferences of the app, stored as app.json in DIFFTTS_HOME.</summary>
 public sealed record AppSettings
 {
@@ -29,6 +38,7 @@ public sealed record AppSettings
 
     public double Depth { get; init; } = 1.0;
     public AppTheme Theme { get; init; } = AppTheme.Dark;
+    public AppLanguage Language { get; init; } = AppLanguage.Auto;
 
     /// <summary>Voice rail (voices and the portrait of the selected line's voice).</summary>
     public PanelSide RailSide { get; init; } = PanelSide.Left;

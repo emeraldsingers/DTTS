@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using DiffTTS.App.Services;
 using DiffTTS.App.ViewModels;
 using DiffTTS.App.Views;
 
@@ -14,6 +15,7 @@ public sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            Strings.Apply(this, AppSettings.Load().Language);
             var model = new MainViewModel();
             desktop.MainWindow = new MainWindow { DataContext = model };
             desktop.ShutdownRequested += (_, _) => model.Dispose();

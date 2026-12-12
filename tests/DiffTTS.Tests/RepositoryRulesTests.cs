@@ -62,4 +62,18 @@ public class RepositoryRulesTests
             .Distinct();
         Assert.Empty(used.Where(k => !defined.Contains(k)).Order());
     }
+
+    /// <summary>A language file may not define keys the base (Russian) file lacks, and should translate every key.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("uk")]
+    public void TranslationsHaveTheSameKeysAsTheRussianFile(string code)
+    {
+        var root = RepoRoot();
+        var ru = StringKeys(root).ToHashSet();
+        var other = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root, "src", "DiffTTS.App", "Assets", $"Strings.{code}.axaml")), "x:Key=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
+        Assert.Empty(other.GroupBy(k => k).Where(g => g.Count() > 1).Select(g => g.Key));
+        Assert.Empty(ru.Except(other).Order());
+        Assert.Empty(other.Except(ru).Order());
+    }
 }
