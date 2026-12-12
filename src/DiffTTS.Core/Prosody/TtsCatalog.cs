@@ -18,7 +18,7 @@ public static class TtsCatalog
     /// <summary>Russian speakers of the Silero v5 CIS base model (read from its package).</summary>
     public static readonly IReadOnlyList<string> SileroRussianVoices =
     [
-        "ru_aigul", "ru_albina", "ru_alexandr", "ru_alfia", "ru_bogdan", "ru_dmitriy", "ru_eduard", "ru_ekaterina", "ru_gamat", "ru_igor",
+        "ru_aigul", "ru_albina", "ru_alexandr", "ru_alfia", "ru_alfia2", "ru_bogdan", "ru_dmitriy", "ru_eduard", "ru_ekaterina", "ru_gamat", "ru_igor",
         "ru_karina", "ru_kejilgan", "ru_kermen", "ru_marat", "ru_miyau", "ru_nurgul", "ru_oksana", "ru_onaoy", "ru_ramilia", "ru_roman",
         "ru_safarhuja", "ru_saida", "ru_sibday", "ru_vika", "ru_zara", "ru_zhadyra", "ru_zhazira", "ru_zinaida",
     ];

@@ -14,7 +14,7 @@ public class TtsCatalogSileroTests
 
         var entries = TtsCatalog.Scan([root]);
 
-        Assert.Equal(28, entries.Count);
+        Assert.Equal(29, entries.Count);
         Assert.All(entries, e =>
         {
             Assert.Equal("silero", e.Voice.Engine);
