@@ -3,19 +3,47 @@ name: build
 on:
   workflow_dispatch:
     inputs:
-      release:
-        description: "Publish a GitHub release with the builds"
-        type: boolean
-        default: false
-      tag:
-        description: "Release tag, e.g. v0.1.0 (used when 'Publish a GitHub release' is on; created if it does not exist)"
+      version:
+        description: "Version of this build, e.g. 0.1.0 (a leading v is fine)"
         type: string
-        default: ""
+        default: "0.1.0"
+      release:
+        description: "Publish a GitHub release with the builds (creates the tag v<version>)"
+        type: boolean
+        default: true
   push:
     tags: ["v*"]
 
 jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      release: ${{ steps.meta.outputs.release }}
+    steps:
+      - id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_RELEASE: ${{ inputs.release }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="$GITHUB_REF_NAME"
+            release=true
+          else
+            version="${INPUT_VERSION#v}"
+            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+              echo "The version must look like 0.1.0 or 0.1.0-beta1; it is '$INPUT_VERSION'."
+              exit 1
+            fi
+            tag="v$version"
+            release="${INPUT_RELEASE:-false}"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Build $tag, release: $release"
+
   publish:
+    needs: meta
     strategy:
       fail-fast: false
       matrix:
@@ -25,8 +53,8 @@ jobs:
           - { name: linux-x64, rid: linux-x64, os: ubuntu-latest, provider: CUDA }
     runs-on: ${{ matrix.os }}
     env:
-      # v1.2.3 -> 1.2.3; builds that are not from a tag get a dev version. Not named VERSION: MSBuild reads every environment variable as a property, and "v1.2.3" is not a valid package version.
-      DIFFTTS_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.release && inputs.tag != '' && inputs.tag) || 'v0.0.0-dev' }}
+      # The tag of this build, e.g. v0.1.0. Not named VERSION: MSBuild reads every environment variable as a property, and "v1.2.3" is not a valid package version.
+      DIFFTTS_VERSION: ${{ needs.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -67,9 +95,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    # A pushed v* tag makes a release; a manual run makes one only when "Publish a GitHub release" is switched on, otherwise it leaves the builds as workflow artifacts.
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release)
-    needs: publish
+    # Runs for a pushed v* tag, and for a manual run with the release switch on (it is on by default).
+    if: needs.meta.outputs.release == 'true'
+    needs: [meta, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -99,7 +127,7 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
+          TAG: ${{ needs.meta.outputs.tag }}
         run: |
           if [[ "$TAG" != v* ]]; then echo "The release tag must start with v (for example v0.1.0); it is '$TAG'."; exit 1; fi
           flags=()
