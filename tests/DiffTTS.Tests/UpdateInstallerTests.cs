@@ -80,7 +80,7 @@ public sealed class UpdateInstallerTests
         using (var gzip = new GZipStream(buffer, CompressionLevel.Fastest, leaveOpen: true))
         using (var tar = new TarWriter(gzip, leaveOpen: true))
         {
-            foreach (var file in new[] { "DiffTTS", "DiffTTS.dll", "data/x.txt" })
+            foreach (var file in new[] { "DiffTTS", "DiffTTS.exe", "DiffTTS.dll", "data/x.txt" })
             {
                 tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, $"{root}/{file}") { DataStream = new MemoryStream("x"u8.ToArray()), Mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute });
             }
@@ -97,7 +97,7 @@ public sealed class UpdateInstallerTests
             var work = Path.Combine(Directory.CreateTempSubdirectory("difftts-upd").FullName, "w");
             var update = new UpdateInfo("0.2.0", "", url, "", sha, size);
             var staged = await UpdateInstaller.PrepareAsync(update, null, CancellationToken.None, work);
-            Assert.True(File.Exists(Path.Combine(staged, "DiffTTS")));
+            Assert.True(File.Exists(Path.Combine(staged, OperatingSystem.IsWindows() ? "DiffTTS.exe" : "DiffTTS")));
             Assert.True(File.Exists(Path.Combine(staged, "data", "x.txt")));
             Assert.Equal("linux-x64", Path.GetFileName(staged));
         }
