@@ -75,6 +75,19 @@ public class UstxExportTests
     }
 
     [Fact]
+    public void APhonemeColorOverridesTheLineColorInItsNote()
+    {
+        var timed = PhraseEdits.SetPhonemeColor(Phrase([60, 60, 60]), 3, "power");
+        var line = Line([60, 60, 60], "Soft") with { Phrases = [timed] };
+        var root = Parse(UstxExport.Build([line], "demo"));
+        var part = (Dictionary<object, object>)((List<object>)root["voice_parts"])[0];
+        var values = ((List<object>)part["notes"]).Cast<Dictionary<object, object>>()
+            .Select(n => (string)((Dictionary<object, object>)((List<object>)n["phoneme_expressions"])[0])["value"]).ToList();
+        // Colors sort as Power (0), Soft (1); the "o" note is Power, the others keep the line's Soft.
+        Assert.Equal(["1", "1", "0", "1"], values);
+    }
+
+    [Fact]
     public void RoundedNotesNeverOverlap()
     {
         // Durations that do not land on whole ticks: 33.3 ms each.

@@ -36,6 +36,23 @@ public sealed record TimedPhrase(PhraseLayout Layout, double[] DurationsMs, floa
     /// <summary>Voice color (speaker name as the line's colors are named) of each word of the layout; null entries use the line's color. Null means no word has its own.</summary>
     public string?[]? WordColors { get; init; }
 
+    /// <summary>Voice color of single phonemes, per layout phoneme; an entry overrides the color of its word. Null means no phoneme has its own.</summary>
+    public string?[]? PhonemeColors { get; init; }
+
+    /// <summary>The voice color of a layout phoneme: its own, else its word's, else null (the line's color).</summary>
+    public string? ColorOf(int phoneme)
+    {
+        if (PhonemeColors is { } own && phoneme < own.Length && own[phoneme] is { } color)
+        {
+            return color;
+        }
+        var word = Layout.Phonemes[phoneme].WordIndex;
+        return WordColors is { } words && word >= 0 && word < words.Length ? words[word] : null;
+    }
+
+    /// <summary>True when any word or phoneme has a voice color of its own.</summary>
+    public bool HasColors => WordColors is not null || PhonemeColors is not null;
+
     /// <summary>The same phrase with every group tone moved by <paramref name="semitones"/> (a change of the voice's pitch shift after the take was made).</summary>
     public TimedPhrase Shifted(float semitones) => semitones == 0 ? this : this with { GroupMidi = [.. GroupMidi.Select(m => m + semitones)] };
 }

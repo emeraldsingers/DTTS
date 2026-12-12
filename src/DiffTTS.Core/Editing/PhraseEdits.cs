@@ -105,7 +105,7 @@ public static class PhraseEdits
             .Select(i => phonemeTone[OldIndexOf(i)])
             .DefaultIfEmpty(float.NaN).First()).ToArray();
         PitchCurve.FillGaps(groupMidi, timed.GroupMidi.FirstOrDefault(57));
-        return new TimedPhrase(newLayout, durations, groupMidi) { Pitch = pitch is null ? null : new AnchoredPitch(pitch), PitchOffsets = offsets, WordColors = timed.WordColors };
+        return new TimedPhrase(newLayout, durations, groupMidi) { Pitch = pitch is null ? null : new AnchoredPitch(pitch), PitchOffsets = offsets, WordColors = timed.WordColors, PhonemeColors = RemapPhonemeColors(timed.PhonemeColors, newIndexes, firstOld, shift, newLayout.Phonemes.Count) };
     }
 
     /// <summary>Moves the boundary between phoneme <paramref name="index"/> and the next one; the total length stays.</summary>
@@ -141,13 +141,49 @@ public static class PhraseEdits
         return timed with { PitchOffsets = offsets };
     }
 
-    /// <summary>Gives one word a voice color (null: the line's color).</summary>
+    /// <summary>Gives one word a voice color (null: the line's color); colors of single phonemes in the word are dropped.</summary>
     public static TimedPhrase SetWordColor(TimedPhrase timed, int wordIndex, string? color)
     {
         var colors = new string?[timed.Layout.Words.Count];
         timed.WordColors?.AsSpan(0, Math.Min(colors.Length, timed.WordColors.Length)).CopyTo(colors);
         colors[wordIndex] = color;
-        return timed with { WordColors = colors.All(c => c is null) ? null : colors };
+        var own = timed.PhonemeColors?.ToArray();
+        if (own is not null)
+        {
+            for (var i = 0; i < own.Length && i < timed.Layout.Phonemes.Count; i++)
+            {
+                if (timed.Layout.Phonemes[i].WordIndex == wordIndex)
+                {
+                    own[i] = null;
+                }
+            }
+        }
+        return timed with { WordColors = colors.All(c => c is null) ? null : colors, PhonemeColors = own is null || own.All(c => c is null) ? null : own };
+    }
+
+    /// <summary>Gives one phoneme a voice color of its own (null: the color of its word).</summary>
+    public static TimedPhrase SetPhonemeColor(TimedPhrase timed, int index, string? color)
+    {
+        var colors = new string?[timed.Layout.Phonemes.Count];
+        timed.PhonemeColors?.AsSpan(0, Math.Min(colors.Length, timed.PhonemeColors.Length)).CopyTo(colors);
+        colors[index] = color;
+        return timed with { PhonemeColors = colors.All(c => c is null) ? null : colors };
+    }
+
+    /// <summary>Carries per-phoneme colors over a change of one word's phonemes: phonemes before it keep their place, later ones move by <paramref name="shift"/>, the word's own start over.</summary>
+    private static string?[]? RemapPhonemeColors(string?[]? old, List<int> newIndexes, int firstOld, int shift, int count)
+    {
+        if (old is null)
+        {
+            return null;
+        }
+        var colors = new string?[count];
+        for (var i = 0; i < count; i++)
+        {
+            var from = i < firstOld ? i : i - shift;
+            colors[i] = newIndexes.Contains(i) || from < 0 || from >= old.Length ? null : old[from];
+        }
+        return colors.All(c => c is null) ? null : colors;
     }
 
     /// <summary>Scales every duration (tempo) by <paramref name="factor"/>.</summary>

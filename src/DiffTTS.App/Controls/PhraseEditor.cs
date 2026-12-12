@@ -90,6 +90,7 @@ public sealed class PhraseEditor : Control
     public event Action<double>? CursorRequested;
 
     /// <summary>Raised when the color block of a word is clicked: sentence, word index, bounds in this control.</summary>
+    /// <summary>A phoneme's block in the color row was clicked: phrase, layout phoneme index and the block's rectangle.</summary>
     public event Action<int, int, Rect>? ColorRequested;
 
     /// <summary>The voice colors a word can take: speaker name as stored with the word, and the label to show.</summary>
@@ -379,19 +380,24 @@ public sealed class PhraseEditor : Control
         }
     }
 
-    /// <summary>Voice color row (CLR): one block per word; an empty outline keeps the line's color.</summary>
+    /// <summary>Voice color row (CLR): one block per phoneme (its own color, else its word's); an empty outline keeps the line's color.</summary>
     private void DrawColors(DrawingContext context, PhraseView view, double left, double right)
     {
         var layout = view.Timed.Layout;
-        for (var w = 0; w < layout.Words.Count; w++)
+        for (var i = 1; i < layout.Phonemes.Count; i++)
         {
-            if (layout.Words[w].Kind == DiffTTS.Core.Text.TokenKind.Pause || WordBounds(view, w) is not { } span || span.Right < left || span.Left > right)
+            if (layout.Phonemes[i].IsPause)
             {
                 continue;
             }
-            var rect = new Rect(span.Left + 0.5, ColorTop + 2, Math.Max(2, span.Right - span.Left - 1), ColorHeight - 4);
-            var key = view.Timed.WordColors is { } colors && w < colors.Length ? colors[w] : null;
-            if (key is null)
+            var from = X(view.Begin[i]);
+            var to = X(view.Begin[i] + view.Timed.DurationsMs[i]);
+            if (to < left || from > right)
+            {
+                continue;
+            }
+            var rect = new Rect(from + 0.5, ColorTop + 2, Math.Max(2, to - from - 1), ColorHeight - 4);
+            if (view.Timed.ColorOf(i) is not { } key)
             {
                 context.DrawRectangle(null, new Pen(Brush("Brush.Line"), 1), rect, 4, 4);
                 continue;
@@ -694,10 +700,10 @@ public sealed class PhraseEditor : Control
         }
         if (p.Y < ColorTop + ColorHeight)
         {
-            if (WordAt(p) is { } colored && views[colored.Phrase].Timed.Layout.Words[colored.Word].Kind != DiffTTS.Core.Text.TokenKind.Pause)
+            if (PhonemeAt(p) is { } colored && !views[colored.Phrase].Timed.Layout.Phonemes[colored.Index].IsPause)
             {
-                var rect = WordRect(colored.Phrase, colored.Word);
-                ColorRequested?.Invoke(colored.Phrase, colored.Word, new Rect(rect.X, ColorTop, rect.Width, ColorHeight));
+                var rect = PhonemeRect(colored.Phrase, colored.Index);
+                ColorRequested?.Invoke(colored.Phrase, colored.Index, new Rect(rect.X, ColorTop, rect.Width, ColorHeight));
             }
             return;
         }

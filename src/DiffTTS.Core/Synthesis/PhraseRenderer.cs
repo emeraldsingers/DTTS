@@ -89,23 +89,23 @@ public static class PhraseRenderer
         voice.Synthesizer.Render(ToFrames(timed, voice, speakers, settings, pitchSettings, colorSpeaker), settings);
 
     /// <summary>
-    /// One weight curve per color used by the words: 1 over the words of that color, ramping to its neighbours' colors across the phoneme joins
+    /// One weight curve per color used by the words and phonemes: 1 over the words of that color, ramping to its neighbours' colors across the phoneme joins
     /// (the same plateaus and ramps as pitch offsets), so voices cross-fade instead of switching.
     /// </summary>
     public static IReadOnlyList<SpeakerColor> WordColorCurves(TimedPhrase timed, IReadOnlyList<int> segmentFrames, Func<string, SpeakerSelection> colorSpeaker)
     {
-        if (timed.WordColors is not { } colors)
+        if (!timed.HasColors)
         {
             return [];
         }
+        var perPhoneme = Enumerable.Range(0, timed.Layout.Phonemes.Count).Select(timed.ColorOf).ToArray();
         var result = new List<SpeakerColor>();
-        foreach (var color in colors.Where(c => c is not null).Distinct())
+        foreach (var color in perPhoneme.Where(c => c is not null).Distinct())
         {
-            var values = new float[timed.Layout.Phonemes.Count];
+            var values = new float[perPhoneme.Length];
             for (var k = 1; k < values.Length; k++)
             {
-                var word = timed.Layout.Phonemes[k].WordIndex;
-                values[k] = word >= 0 && word < colors.Length && colors[word] == color ? 1 : 0;
+                values[k] = perPhoneme[k] == color ? 1 : 0;
             }
             result.Add(new SpeakerColor(colorSpeaker(color!), PitchCurve.OffsetCurve(segmentFrames, values)));
         }

@@ -113,4 +113,54 @@ public class VoiceColorTests
         var restored = ProjectPhrase.From(longer).ToTimed(g2p);
         Assert.Equal("soft,", string.Join(",", restored.WordColors!));
     }
+
+    [Fact]
+    public void APhonemeColorMixesOnlyOverThatPhoneme()
+    {
+        var (timed, _) = Phrase();
+        timed = PhraseEdits.SetPhonemeColor(timed, 3, "power"); // the "o" of "on"
+        var phrase = Frames(timed);
+        phrase.Speakers = new SpeakerSelection("base");
+        phrase.Colors = PhraseRenderer.WordColorCurves(timed, [.. phrase.Segments.Select(s => s.Frames)], n => new SpeakerSelection(n));
+        var rows = DsSpeakers.Weights(Table(), phrase, ModelRole.Acoustic, 0);
+
+        Assert.All(rows, r => Assert.Equal(1f, r.Sum(), 4));
+        // Phonemes t, a, o, n take 10 frames each after the 8 head frames; "o" is frames 28..37 after the 8 head frames, its middle half is fully "power".
+        Assert.True(rows[33][1] > 0.99f, "the colored phoneme is fully power");
+        Assert.True(rows[22][1] < 0.01f && rows[22][0] > 0.99f, "the first phoneme keeps the base speaker");
+        Assert.True(rows[43][1] < 0.01f, "the next phoneme of the same word keeps the base speaker");
+    }
+
+    [Fact]
+    public void APhonemeColorOverridesItsWordAndAWordColorClearsPhonemeColors()
+    {
+        var (timed, _) = Phrase();
+        var edited = PhraseEdits.SetWordColor(timed, 1, "soft");
+        edited = PhraseEdits.SetPhonemeColor(edited, 4, "power");
+        Assert.Equal("soft", edited.ColorOf(3));
+        Assert.Equal("power", edited.ColorOf(4));
+        Assert.Null(edited.ColorOf(1));
+
+        var again = PhraseEdits.SetWordColor(edited, 1, "soft");
+        Assert.Null(again.PhonemeColors);
+        Assert.Equal("soft", again.ColorOf(4));
+        Assert.Null(PhraseEdits.SetPhonemeColor(PhraseEdits.SetPhonemeColor(timed, 2, "x"), 2, null).PhonemeColors);
+    }
+
+    [Fact]
+    public void PhonemeColorsSurviveEditsOfOtherWordsAndSaving()
+    {
+        var (timed, g2p) = Phrase();
+        var colored = PhraseEdits.SetPhonemeColor(timed, 4, "power"); // the "n" of "on"
+        // Lengthening the first word moves "on" back by two phonemes; the color moves with it.
+        var longer = PhraseEdits.SetWordPhonemes(colored, 0, ["t", "a", "n", "a"], g2p);
+        Assert.Equal("power", longer.ColorOf(longer.Layout.Phonemes.Count - 1));
+        Assert.Null(longer.ColorOf(longer.Layout.Phonemes.Count - 2));
+        // Rewriting the colored word itself starts its phoneme colors over.
+        var rewritten = PhraseEdits.SetWordPhonemes(colored, 1, ["o", "n", "a"], g2p);
+        Assert.Null(rewritten.PhonemeColors);
+
+        var restored = ProjectPhrase.From(longer).ToTimed(g2p);
+        Assert.Equal(longer.PhonemeColors, restored.PhonemeColors);
+    }
 }

@@ -139,24 +139,35 @@ public sealed partial class EditorPanel : UserControl
     /// <summary>The name a word's color is stored under: the speaker (last part of the subbank suffix), as for the line's own color.</summary>
     private static string ColorKey(ColorItem color) => color.Speaker!.Replace('\\', '/').Split('/')[^1];
 
-    private void OnColorRequested(int phrase, int word, Rect rect)
+    /// <summary>Menu of the color row: colors for the clicked phoneme, and for its whole word.</summary>
+    private void OnColorRequested(int phrase, int phoneme, Rect rect)
     {
         if (line is null || Editor.Phrase(phrase) is not { } timed)
         {
             return;
         }
+        var word = timed.Layout.Phonemes[phoneme].WordIndex;
         var menu = new ContextMenu();
-        var current = timed.WordColors is { } colors && word < colors.Length ? colors[word] : null;
-        void Add(string label, string? key)
+        void AddSection(string headerKey, string group, string? current, Func<string?, TimedPhrase> apply)
         {
-            var item = new MenuItem { Header = label, IsChecked = current == key, ToggleType = MenuItemToggleType.Radio, GroupName = "wordcolor" };
-            item.Click += (_, _) => Editor.Replace(phrase, PhraseEdits.SetWordColor(timed, word, key));
-            menu.Items.Add(item);
+            menu.Items.Add(new MenuItem { Header = Strings.Get(headerKey), IsEnabled = false });
+            void Add(string label, string? key)
+            {
+                var item = new MenuItem { Header = label, IsChecked = current == key, ToggleType = MenuItemToggleType.Radio, GroupName = group };
+                item.Click += (_, _) => Editor.Replace(phrase, apply(key));
+                menu.Items.Add(item);
+            }
+            Add(Strings.Get("Editor.LineColor"), null);
+            foreach (var color in line.Voice.Colors.Where(c => c.Speaker is not null))
+            {
+                Add(color.Label, ColorKey(color));
+            }
         }
-        Add(Strings.Get("Editor.LineColor"), null);
-        foreach (var color in line.Voice.Colors.Where(c => c.Speaker is not null))
+        AddSection("Editor.ColorPhoneme", "phonemecolor", timed.PhonemeColors is { } own && phoneme < own.Length ? own[phoneme] : null, key => PhraseEdits.SetPhonemeColor(timed, phoneme, key));
+        if (word >= 0)
         {
-            Add(color.Label, ColorKey(color));
+            menu.Items.Add(new Separator());
+            AddSection("Editor.ColorWord", "wordcolor", timed.WordColors is { } colors && word < colors.Length ? colors[word] : null, key => PhraseEdits.SetWordColor(timed, word, key));
         }
         menu.Open(Editor);
     }

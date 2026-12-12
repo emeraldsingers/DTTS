@@ -122,6 +122,20 @@ public static class UstxExport
         ["voice_color_names"] = ColorNames(line.Subbanks) is { Length: > 0 } names ? names : [""],
     };
 
+    /// <summary>Index of the phoneme's voice color among the singer's colors: its own or its word's (stored as the speaker name), else the line's.</summary>
+    private static int PhonemeColorIndex(TimedPhrase phrase, int phoneme, UstxLine line, string[] colors, int lineColorIndex)
+    {
+        if (phrase.ColorOf(phoneme) is { } speaker)
+        {
+            var bank = line.Subbanks.FirstOrDefault(b => string.Equals(b.Suffix.Replace('\\', '/').Split('/')[^1], speaker, StringComparison.OrdinalIgnoreCase));
+            if (bank is not null)
+            {
+                return Array.IndexOf(colors, bank.Color);
+            }
+        }
+        return lineColorIndex;
+    }
+
     private static string[] ColorNames(IReadOnlyList<Subbank> subbanks) => [.. subbanks.Select(s => s.Color).Distinct().Order(StringComparer.CurrentCulture)];
 
     /// <summary>Notes and PITD points of one phrase placed <paramref name="offsetMs"/> into the line (points are in ticks of the part); also the phrase length in ms.</summary>
@@ -177,8 +191,8 @@ public static class UstxExport
                 },
                 ["vibrato"] = new Dictionary<string, object> { ["length"] = 0, ["period"] = 175, ["depth"] = 25, ["in"] = 10, ["out"] = 10, ["shift"] = 0, ["drift"] = 0, ["vol_link"] = 0 },
                 ["tuning"] = 0,
-                ["phoneme_expressions"] = colors.Length > 1 && colorIndex >= 0
-                    ? new List<object> { new Dictionary<string, object> { ["index"] = 0, ["abbr"] = "clr", ["value"] = colorIndex } }
+                ["phoneme_expressions"] = colors.Length > 1 && PhonemeColorIndex(phrase, i, line, colors, colorIndex) is >= 0 and var index
+                    ? new List<object> { new Dictionary<string, object> { ["index"] = 0, ["abbr"] = "clr", ["value"] = index } }
                     : new List<object>(),
                 ["phoneme_overrides"] = new List<object>(),
             });
